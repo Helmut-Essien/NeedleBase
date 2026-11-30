@@ -2874,3 +2874,56 @@ Removed `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — clean re-verify; gates PASS; no product/skill changes beyond this log.
+
+## Ralph Balanced — PlanNameCatalogue role-aware licence/plan copy (2026-11-30)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1
+
+### Step 0 Discovery
+- Repo: `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · tracks `origin/PlanNameCatalogue`
+- Slice (pre-commit): 49 files, +384/−98 — role-aware licence banners & plan refusals, pending-void badges (`LocalMoneyBadge`), `dd MMM yyyy`, expenses UI/UX skill docs
+- Projects: Application, Api, Mobile, Mobile.Data, Web + Domain/Application/Web/Mobile/Api tests + `.cursor/skills`
+- Gates: `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror`; lint = `-warnaserror`; `dotnet test` Domain/Application/Web/Mobile/Api `-c Release --no-build`; Postgres `:5435` up; JBR OK
+- Commit authorization: present in prompt (`commit: authorized`)
+
+### Snapshot (iteration 1, before commit)
+```
+cmd: git status --porcelain | wc -l
+out: 49
+cmd: git diff --stat | tail -1
+out: 49 files changed, 384 insertions(+), 98 deletions(-)
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read LicenseErrors/SubscriptionRules/LocalSubscriptionGate/AuthService/ExpenseUi; `dotnet test` | none P0–P2 | Clear() leaves `_role` (auth SetRole(null) on sign-out); expense list uses Voided+Not synced yet dual badges by design (ExpenseUi.cs:100-105) |
+| 2 Edge | PASS | BannerFor null StaffMessage fallback; GetCachedUserAsync sets role at MauiProgram startup | none | Old cached warning without StaffMessage hides staff banner until next pull (intentional vs showing Renew to staff) |
+| 3 Security | PASS | SubscriptionWriteGuard role detail; OwnerOnly still hidden via BannerFor; no secrets in diff | none | — |
+| 4 Senior | PASS | class C (copy/routing); tests extended (LicensingRules, ExpensesUi, LicenseGate, Web Expenses); API ReportsController/RecordErrorMessages still Owner-default detail (UI layers compensate) | none | API detail residual → Open P3 |
+| 5 UI/UX | PASS | Read Expenses cshtml, SubscriptionBanner, MorePage, ExpenseUi; content-and-states/IA/journeys/mobile-screens updated | none | content-and-states EXPENSES_NOT_ALLOWED line still Owner Upgrade wording for API detail |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `Build succeeded. 0 Warning(s) 0 Error(s)` BUILD_EXIT:0 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | Domain/App/Web/Mobile/Api `-c Release --no-build` | Domain 116, App 390, Web 247, Mobile 421, Api 389; Failed 0; TEST_PIPE:0 |
+| Perf | N/A | class C — message selection / date format / badge text; no harness | — |
+
+### Findings
+**Fixed:** none (no in-scope P0/P1/P2 requiring autonomy fix).
+**Dismissed:**
+- `LocalSubscriptionGate.Clear()` does not clear `_role` (`LocalSubscriptionGate.cs:77-85`) — AuthService.ClearTokensAsync calls `SetRole(null)` (`AuthService.cs:933`); intentional split.
+- Expense list dual badges vs payment single `LocalMoneyBadge` — ExpenseUi binds ShowPending+IsVoided; tests assert Description "Voided, Not synced yet".
+- BannerFor warning + null StaffMessage → null for staff — prefers no Renew copy over wrong action (`LicenseErrors.cs:51`).
+**Open (P3):**
+- `ReportsController` still returns `ReportRules.NotAllowedMessage` for all roles (`ReportsController.cs:60-61`); web else-branch / mobile Gate add AskOwner.
+- `RecordErrorMessages.For(ExpensesNotAllowed)` / `SubscriptionReadOnly` remain Owner/staff-default constants; UI maps codes to role-aware copy.
+**Out-of-scope:** landing copy sign-off noted in expenses-plan; photos/R2.
+
+### Teardown
+No `.cursor/ralph/` created this run. No temp/sentinel files. Working tree after feature commit clean except this log commit.
+
+### Status
+**COMPLETE** — mandatory gates PASS; no open P0/P1; committed slice as `35f761b`.
