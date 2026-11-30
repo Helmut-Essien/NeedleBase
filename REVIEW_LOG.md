@@ -2979,3 +2979,51 @@ Removed `/tmp/nb-ralph2-*.log`. No `.cursor/ralph/` this run.
 
 ### Status
 **COMPLETE** — clean re-verify of unpushed commits; gates PASS; no product changes.
+
+## Ralph Balanced — Free → online polish (working tree → 8388390) (2026-11-30)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` (was even with origin; dirty working tree)
+- Slice: Free upgrade UX — See plans site URL, PersonName, SaveFeedback/AppToast, Free limit nudge/up-front refusal, Licence chrome UK spelling, android-release `--site-url`
+- Projects: Application, Infrastructure, Mobile (+Android), Web, scripts + Application/Mobile/Web tests
+- Gates: `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror`; lint=`-warnaserror`; Domain/App/Web/Mobile/Api tests; Postgres `:5435` up
+- Commit auth: yes (this prompt)
+
+### Snapshot (before commit)
+```
+cmd: git status --porcelain | wc -l
+out: 37
+cmd: git diff --stat | tail -1
+out: 30 files changed, 396 insertions(+), 104 deletions(-)  (+ 7 untracked)
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read FreeUpgradeViewModel/FreeUpsell/SaveFeedback/NavigationService; CreateOrder HasTypedPrice path; DI registers IFreeModeLocalService | none P0–P2 | `_completed` blocks double register (`FreeUpgradeViewModel.cs:101`); optional freeMode null-safe |
+| 2 Edge | PASS | PlansUrl rejects `.invalid`/ftp; PersonName single name; NearLimitNudge 80%; LimitAlreadyReached swallows usage read errors | none | YourName MaxLength 100 ≤ First/Surname MaxLength 100 |
+| 3 Security | PASS | site URL https validation in android-release.sh; Browser opens only absolute http(s); Android queries for VIEW http/https; password cleared on success | none | — |
+| 4 Senior | PASS | class C; ReleaseSiteBaseUrl AssemblyMetadata; tests FreeUpgradeCopy/Fixes/FormFixes; Surname no longer `[Required]` + AuthService null-coalesce | none | standing-rules still say US "License" page name — Out-of-scope |
+| 5 UI/UX | PASS | FreeUpgradePage TextLink 48dp + SemanticProperties; Home nudge; More locked Money on Free; Register/License See plans | none | — |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=…/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `0 Warning(s) 0 Error(s)` BUILD_EXIT:0 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | Domain/App/Web/Mobile/Api `-c Release --no-build` | 116 / 403 / 247 / 463 / 389; Failed 0; TEST_PIPE:0 |
+| Perf | N/A | class C — copy, form UX, browser link, toasts | — |
+
+### Findings
+**Fixed:** none (no in-scope P0/P1/P2 requiring autonomy fix).
+**Dismissed:** DI optional freeMode — MauiProgram registers `IFreeModeLocalService` singleton so production gets upfront Free caps.
+**Open:** none blocking.
+**Out-of-scope:** `.cursor/skills/standing-rules.md` still says American spelling for the in-app **License** page name; UI/nav/title now use **Licence** (PolishG15 updated). Align standing-rules when asked.
+
+### Teardown
+Removed `/tmp/nb-ralph3-*.log` and `/tmp/nb-ralph3-diff.txt`. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — gates PASS; no open P0/P1; product committed as `8388390`.
