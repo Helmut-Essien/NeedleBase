@@ -2927,3 +2927,55 @@ No `.cursor/ralph/` created this run. No temp/sentinel files. Working tree after
 
 ### Status
 **COMPLETE** — mandatory gates PASS; no open P0/P1; committed slice as `35f761b`.
+
+## Ralph Balanced — re-verify unpushed role-aware licence copy (2026-11-30)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **2** commits
+  - `35f761b` Make licence and plan refusals role-aware, with pending-void badges.
+  - `fe0f7e4` Record Ralph Balanced clean pass for role-aware licence copy.
+- Product slice: same as prior run (49 files in `35f761b`); this run is clean re-verify
+- Gates: `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror`; lint=`-warnaserror`; Domain/App/Web/Mobile/Api tests; Postgres `:5435` up; JBR OK
+- Commit auth: yes (user: run the loop again on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: fe0f7e4 Record Ralph Balanced clean pass for role-aware licence copy.
+     35f761b Make licence and plan refusals role-aware, with pending-void badges.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read LicenseErrors.BannerFor; WriteGuard; AuthService SetRole; python spot-checks | none new | prior: Clear() leaves `_role` (SetRole null on ClearTokens) |
+| 2 Edge | PASS | BannerFor StaffMessage fallback `LicenseErrors.cs:51`; LocalMoneyBadge void+pending | none | prior: old warning without StaffMessage hides staff banner |
+| 3 Security | PASS | WriteGuard role detail; OwnerOnly still null for staff via BannerFor | none | — |
+| 4 Senior | PASS | class C; tests still assert role copy + Voided on this device; ReportsController Owner-default detail remains | none | Open P3 holds: `ReportsController.cs:60-61` |
+| 5 UI/UX | PASS | grep BannerFor/NotAllowedMessageFor/LocalMoneyBadge wiring still present | none | expense dual badges vs payment StatusBadge (by design) |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=…/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `0 Warning(s) 0 Error(s)` BUILD_EXIT:0 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | Domain/App/Web/Mobile/Api `-c Release --no-build` | 116 / 390 / 247 / 421 / 389; Failed 0; TEST_PIPE:0 |
+| Perf | N/A | class C | — |
+
+### Findings
+**Fixed:** none.
+**Dismissed:** holds from `fe0f7e4` / `35f761b` (Clear vs SetRole; dual expense badges; StaffMessage warning fallback).
+**Open (P3, unchanged):** ReportsController + RecordErrorMessages Owner-default API detail; UI compensates.
+**Out-of-scope:** push to origin; landing copy sign-off.
+
+### Teardown
+Removed `/tmp/nb-ralph2-*.log`. No `.cursor/ralph/` this run.
+
+### Status
+**COMPLETE** — clean re-verify of unpushed commits; gates PASS; no product changes.
