@@ -44,28 +44,32 @@ public static class SubscriptionRules
                 : business.LicenseIsTrial ? SubscriptionStates.Trial
                 : SubscriptionStates.Active;
             string? message = null;
+            string? staffMessage = null;
             if (!business.LicenseIsComplimentary && business.LicenseExpiresAtUtc is { } ends &&
                 ends > now && ends - now <= TimeSpan.FromDays(ExpiryWarningDays))
             {
-                message = business.LicenseIsTrial
-                    ? $"Your NeedleBase trial ends on {Day(ends)}. Renew to keep adding work."
-                    : $"Your NeedleBase licence ends on {Day(ends)}. Renew to keep adding work.";
+                var what = business.LicenseIsTrial ? "trial" : "licence";
+                message = $"Your NeedleBase {what} ends on {Day(ends)}. Renew to keep adding work.";
+                staffMessage = $"Your NeedleBase {what} ends on {Day(ends)}. Ask the shop owner to renew it.";
             }
 
-            return Base(business, state, message);
+            return Base(business, state, message, staffMessage);
         }
 
         var readOnlyFrom = ReadOnlyFrom(business, lockGraceDays)!.Value;
         var phrase = LicenseErrors.Phrase(business.LicenseReason);
         if (now >= readOnlyFrom)
         {
+            const string paused = "New changes are paused; you can still view your records and changes made earlier will still sync.";
             return Base(business, SubscriptionStates.ReadOnly,
-                $"Your NeedleBase licence {phrase}. New changes are paused; you can still view your records and changes made earlier will still sync. Renew to carry on.")
+                $"Your NeedleBase licence {phrase}. {paused} Renew to carry on.",
+                $"Your NeedleBase licence {phrase}. {paused} Ask the shop owner to renew it.")
                 with { IsReadOnly = true, ReadOnlyFromUtc = readOnlyFrom };
         }
 
         return Base(business, SubscriptionStates.Problem,
-                $"Your NeedleBase licence {phrase}. Renew before {Day(readOnlyFrom)} to keep adding new work.")
+                $"Your NeedleBase licence {phrase}. Renew before {Day(readOnlyFrom)} to keep adding new work.",
+                $"Your NeedleBase licence {phrase}. Ask the shop owner to renew it before {Day(readOnlyFrom)} to keep adding new work.")
             with { ReadOnlyFromUtc = readOnlyFrom };
     }
 
@@ -81,10 +85,11 @@ public static class SubscriptionRules
         return business.LicenseGraceUntilUtc is { } grace && grace > ours ? grace : ours;
     }
 
-    private static SubscriptionStatusDto Base(Business b, string state, string? message) => new()
+    private static SubscriptionStatusDto Base(Business b, string state, string? message, string? staffMessage) => new()
     {
         State = state,
         Message = message,
+        StaffMessage = staffMessage,
         Plan = b.LicensePlan,
         IsTrial = b.LicenseIsTrial,
         IsComplimentary = b.LicenseIsComplimentary,
@@ -95,7 +100,7 @@ public static class SubscriptionRules
 
     // Shops are in Ghana (GMT, no DST): the UTC date is the local date.
     private static string Day(DateTimeOffset when) =>
-        when.UtcDateTime.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
+        when.UtcDateTime.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
 
     /// <summary>"…ABCD" hint for a key (never more than the last 4 characters).</summary>
     public static string KeyHint(string key)

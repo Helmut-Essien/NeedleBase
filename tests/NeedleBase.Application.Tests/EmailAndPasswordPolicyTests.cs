@@ -30,7 +30,7 @@ public class EmailAndPasswordPolicyTests
         var m = EmailTemplates.Invite("esi@shop.gh", "Esi <script>", "Ama & Sons", "Tailor", "ABCD-EFGH-JKMN", Expires, "https://app.needlebase.test/");
         Assert.Contains("ABCD-EFGH-JKMN", m.TextBody);
         Assert.Contains("ABCD-EFGH-JKMN", m.HtmlBody);
-        Assert.Contains("Mon 2 Nov 2026, 14:05 GMT", m.TextBody);
+        Assert.Contains("Mon 02 Nov 2026, 14:05 GMT", m.TextBody);
         Assert.Contains("Ama &amp; Sons", m.HtmlBody);
         Assert.DoesNotContain("<script>", m.HtmlBody);
         Assert.Contains("https://app.needlebase.test/Account/AcceptInvite", m.TextBody);

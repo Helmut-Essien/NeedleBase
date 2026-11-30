@@ -18,6 +18,42 @@ public static class LicenseErrors
     public const string ReadOnlyMessage =
         "Your NeedleBase licence needs attention, so new changes are paused. You can still view your records. Ask the shop owner to renew it.";
 
+    /// <summary>Read-only copy for the Owner, who renews the licence themselves.</summary>
+    public const string ReadOnlyOwnerMessage =
+        "Your NeedleBase licence needs attention, so new changes are paused. You can still view your records. Renew your licence to carry on.";
+
+    /// <summary>Read-only copy for a role: the Owner renews it; everyone else asks the Owner.</summary>
+    public static string ReadOnlyMessageFor(string? role) =>
+        IsOwner(role) ? ReadOnlyOwnerMessage : ReadOnlyMessage;
+
+    /// <summary>
+    /// Banner text for the signed-in role: the Owner gets <see cref="NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto.Message"/> ("Renew…");
+    /// everyone else gets <see cref="NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto.StaffMessage"/> ("Ask the shop owner…"), and nothing for an
+    /// Owner-only task. A status saved before StaffMessage existed falls back to the plain read-only line for staff.
+    /// </summary>
+    public static string? BannerFor(NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto? status, string? role)
+    {
+        if (status?.Message is not { Length: > 0 } message)
+        {
+            return null;
+        }
+
+        if (IsOwner(role))
+        {
+            return message;
+        }
+
+        if (status.OwnerOnly)
+        {
+            return null;
+        }
+
+        return status.StaffMessage ?? (status.IsReadOnly ? ReadOnlyMessage : null);
+    }
+
+    private static bool IsOwner(string? role) =>
+        string.Equals(role, NeedleBase.Domain.Enums.BusinessRole.Owner, StringComparison.Ordinal);
+
     /// <summary>Copy for a code (null when the code isn't a license code).</summary>
     public static string? MessageFor(string? code) => code switch
     {

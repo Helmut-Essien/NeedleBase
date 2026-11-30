@@ -207,7 +207,7 @@ public partial class RecordExpenseViewModel : BaseViewModel, IQueryAttributable,
             var user = await _auth.GetCachedUserAsync();
             var businessId = await _auth.GetBusinessIdAsync();
             var blocked = ExpenseAccess.Gate(isFree, user?.Role, LocalSubscriptionGate.Current)
-                          ?? (ExpenseAccess.IsReadOnly ? ExpenseAccess.ReadOnlyMessage : null)
+                          ?? (ExpenseAccess.IsReadOnly ? ExpenseAccess.ReadOnlyMessageFor(user?.Role) : null)
                           ?? (string.IsNullOrWhiteSpace(businessId) ? "Sign in again to record expenses." : null);
             BlockedMessage = blocked;
             if (blocked is null && OrderId is not null)
@@ -397,7 +397,9 @@ public partial class RecordExpenseViewModel : BaseViewModel, IQueryAttributable,
             }, user?.UserId);
             if (!result.IsSuccess)
             {
-                ErrorMessage = result.Message ?? "Couldn't save the expense. Try again.";
+                ErrorMessage = result.Error == RecordError.SubscriptionReadOnly
+                    ? ExpenseAccess.ReadOnlyMessageFor(user?.Role)
+                    : result.Message ?? "Couldn't save the expense. Try again.";
                 return;
             }
 

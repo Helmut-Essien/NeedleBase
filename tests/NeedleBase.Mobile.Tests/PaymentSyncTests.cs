@@ -100,7 +100,7 @@ public partial class PaymentSyncTests
         Assert.True((await payments.VoidAsync(Biz, paymentId, "again")).IsSuccess);
         var money = (await payments.GetForOrderAsync(Biz, orderId))!;
         Assert.Equal(500m, money.Summary.Balance);
-        Assert.Equal("Voided", Assert.Single(money.Payments).StatusBadge);
+        Assert.Equal("Voided on this device", Assert.Single(money.Payments).StatusBadge); // the void is still queued
 
         await Engine(device, server).RunAsync(Biz);
         Assert.True(server.Payments[paymentId].IsVoided);

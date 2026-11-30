@@ -57,13 +57,13 @@ Skeletons: grey `Gray200` blocks matching the final layout. No shimmer animation
 
 ## 5. API errors to user copy
 
-Api returns **RFC 9457 ProblemDetails** (`application/problem+json`) for every error [code: `NeedleBase.Api/Http/ApiProblems.cs`, `AddProblemDetails` + `UseStatusCodePages` + `UseExceptionHandler` in Program.cs]. Fields: `title` (short, user-safe), `detail` (one user-safe sentence), `status`, `code` (stable machine id, e.g. `INVALID_CREDENTIALS`, `CUSTOMER_NOT_FOUND`, `MEASUREMENT_NOT_FOUND`, `CUSTOMER_CONFLICT`, `MEASUREMENT_CONFLICT`, `CUSTOMER_HAS_ORDERS`, `CUSTOMER_SAVE_FAILED`, `MEASUREMENT_SAVE_FAILED`, `ORDER_LOCKED`, `ORDER_STATUS_INVALID`, `ASSIGNEE_INVALID`, `ORDER_TOTAL_MISMATCH`, `SESSION_INVALID`, `VALIDATION_FAILED`, `RATE_LIMITED`, `LOGIN_THROTTLED`, `PHONE_INVALID`, `STALE_UPDATE`, `SYNC_MAINTENANCE`; device-only `STORAGE_FULL`), `errors` (validation only), `traceId`.
+Api returns **RFC 9457 ProblemDetails** (`application/problem+json`) for every error [code: `NeedleBase.Api/Http/ApiProblems.cs`, `AddProblemDetails` + `UseStatusCodePages` + `UseExceptionHandler` in Program.cs]. Fields: `title` (short, user-safe), `detail` (one user-safe sentence), `status`, `code` (stable machine id, e.g. `INVALID_CREDENTIALS`, `CUSTOMER_NOT_FOUND`, `MEASUREMENT_NOT_FOUND`, `CUSTOMER_CONFLICT`, `MEASUREMENT_CONFLICT`, `CUSTOMER_HAS_ORDERS`, `CUSTOMER_SAVE_FAILED`, `MEASUREMENT_SAVE_FAILED`, `ORDER_LOCKED`, `ORDER_STATUS_INVALID`, `ASSIGNEE_INVALID`, `ORDER_TOTAL_MISMATCH`, `SESSION_INVALID`, `VALIDATION_FAILED`, `RATE_LIMITED`, `LOGIN_THROTTLED`, `PHONE_INVALID`, `STALE_UPDATE`, `SYNC_MAINTENANCE`, `EXPENSE_NOT_FOUND`, `EXPENSE_CONFLICT`, `EXPENSE_INVALID`, `EXPENSE_ORDER_INVALID`, `EXPENSES_FORBIDDEN`, `EXPENSES_NOT_ALLOWED`, `ORDER_HAS_EXPENSES`, `SYNC_EXPENSE_MISMATCH`; device-only `STORAGE_FULL`), `errors` (validation only), `traceId`.
 Client rules:
 - Switch on `code` for behaviour. Show `detail` (or `title`) as copy; for `errors`, map each key to its field's inline error.
 - 409 conflicts appear inline on the relevant field when possible.
 - Network/timeout: "Couldn't reach NeedleBase. Check your connection." Never show exception text (`ex.Message`).
 - 5xx outside Development is always "Something went wrong on our side. Please try again."
-[code] Auth copy per `code` lives in one place: `NeedleBase.Application/Contracts/Errors/AuthErrorMessages.cs` (used by mobile `AuthService.LastErrorMessage` and web `ApiAuthService.LastErrorMessage`). Registration failures never reveal whether an email exists (`REGISTER_FAILED` is generic by design). Order copy per `code`: `OrderErrorMessages.cs` (API `detail` and mobile local errors use the same text).
+[code] Auth copy per `code` lives in one place: `NeedleBase.Application/Contracts/Errors/AuthErrorMessages.cs` (used by mobile `AuthService.LastErrorMessage` and web `ApiAuthService.LastErrorMessage`). Registration failures never reveal whether an email exists (`REGISTER_FAILED` is generic by design). Order copy per `code`: `OrderErrorMessages.cs` (API `detail` and mobile local errors use the same text). Expense and report copy lives in `ExpenseRules` / `ReportRules` (phone and web share it): `EXPENSES_NOT_ALLOWED` → "Expenses come with the Workshop and Production plans. Upgrade to see your profit after costs."; `EXPENSES_FORBIDDEN` → "Only the owner or a manager can see or record expenses."; void reason → "Say why you're voiding it (at least 3 characters)."; profit note → "Profit is money in minus the expenses you recorded for the month. Money still owed and costs you haven't recorded aren't counted." (no expenses: "No expenses recorded this month, so profit equals money in."). A read-only shop gets `SUBSCRIPTION_READ_ONLY` as everywhere else.
 
 ## 6. Status names and colours
 
@@ -123,6 +123,7 @@ Second-audit copy: past due date is allowed with the inline warning "Due date is
 
 - **Hide** what a role can't use. Don't show disabled items with no explanation. If a Tailor reaches a restricted page through a link, explain: "Only the owner or manager can record payments."
 - Role labels come from `BusinessRole` (`Owner`/`Manager`/`Tailor`) [code]. Explanations: Owner "runs the business", Manager "runs the shop day to day", Tailor "sees work assigned to them".
+- Money (Monthly reports, Expenses, order-detail expenses) is Owner/Manager only: Tailors see no link on phone or web; a direct web URL shows the forbidden message. Starter/trial/Free keep the entry point and show the upgrade message instead of the page.
 - Solo businesses never see staff setup. Role-limited UI is [planned Slice 7].
 
 ## 11. Accessibility (TalkBack, scaling, focus)

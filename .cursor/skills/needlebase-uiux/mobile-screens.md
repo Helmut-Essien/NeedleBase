@@ -104,7 +104,7 @@ Default currency GH₵.
 
 ## Staff & settings (More)
 
-**Built [code]:** More tab groups: **This device** (Sync details); **Your account** (Change password, Delete account); **About** (Terms and Conditions, Privacy Policy, Check for updates, app version); **Team** for owners/managers (Staff, WhatsApp). A Subscription / plan page on this tab is **not built**.
+**Built [code]:** More tab groups: **This device** (Sync details); **Your account** (Change password, Delete account); **About** (Terms and Conditions, Privacy Policy, Check for updates, app version); **Money** for owners/managers (Monthly reports, Expenses; upgrade message on Starter/trial/Free); **Team** for owners/managers (Staff, WhatsApp). A Subscription / plan page on this tab is **not built**.
 
 | Solo | Multi-employee |
 |------|----------------|
@@ -112,6 +112,22 @@ Default currency GH₵.
 | Settings: business, units, currency, notifications, sync diagnostics. A License / plan-usage page is not built on the phone | Same + assignment prefs |
 
 Hide staff complexity until needed.
+
+---
+
+## Money: monthly reports and expenses (More)
+
+**Built [code] (plan step 7b / expenses chunk 7):** Owner/Manager only; Tailors see no entry point anywhere.
+
+| Screen | Content | Notes |
+|--------|---------|-------|
+| Monthly reports (`ReportsPage`) | Month picker; Money in · Spent · Profit (or Loss); profit note; "See expenses" | Profit = money in − recorded expenses. No expenses → "No expenses recorded this month." |
+| Expenses (`ExpensesPage?month=` / `?orderId=`) | Month total, category filter, rows (amount `GH₵`, category, date `dd MMM yyyy`, linked order); Voided rows marked | Empty: "No expenses in {month}. Record fabric, staff pay, rent and other costs to see your profit." |
+| Record expense (`RecordExpensePage?orderId=`) | Amount, category, date, optional order link, note | Saves offline first: toast "Saved on this device" (online + synced: "Expense recorded"); badge "Not synced yet" until synced |
+| Expense detail (`ExpenseDetailPage?expenseId=`) | Amount, category, date, order, note, when it was recorded; Void with reason | Void needs a reason (3+ characters); a voided expense stays in the records and leaves the totals |
+| Order detail → "Expenses for this order" | Linked expenses + Record expense | Empty: "No expenses for this order yet." |
+
+Sync: expense changes wait in the queue while the plan is unknown or not Workshop/Production; Sync details shows "Expense · Waiting for the Workshop plan".
 
 ---
 

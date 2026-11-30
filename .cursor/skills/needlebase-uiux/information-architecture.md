@@ -42,7 +42,9 @@ Business (workspace)
 | **Customers** | Find & manage people | List → Profile (Overview, Measurements, Orders, Images/Notes) → Add/Edit | `People` | ✓ |
 | **Orders** | Daily production work | List/filter → Detail → Status update; Create multi-step | `ReceiptLong` | ✓ (Slice 3) |
 | **Payments** | Money in | Balances, record payment, history, receipt share | `Payments` | [code] Slice 5 (Owner/Manager only) |
-| **More** | Secondary | Sync details, Change password, Delete account, Terms, Privacy, Check for updates, Staff*, WhatsApp settings* | `Menu` | Built as listed. A License / plan-usage page is not built on the phone. Measurements stay under Customers, not as a More shortcut. |
+| **More** | Secondary | Sync details, Change password, Delete account, Terms, Privacy, Check for updates, Staff*, WhatsApp settings*, **Money**† (Monthly reports, Expenses) | `Menu` | Built as listed. A License / plan-usage page is not built on the phone. Measurements stay under Customers, not as a More shortcut. |
+
+†Money card: Owner/Manager only (Tailors never see it). On Starter, trial or Free the rows stay visible and tapping explains the upgrade ("Expenses come with the Workshop and Production plans…").
 
 Tab icons: MauiIcons.Material on Shell tabs — [tab-icons.md](../needlebase-mobile/tab-icons.md).
 
@@ -76,7 +78,7 @@ Offline explainer: one screen — “Works without internet. Saves on this devic
 | Measurements | Template picker, Entry form, History compare, Linked from customer/order |
 | Orders | List, Create (steps), Detail, Status sheet, Calendar (fitting/delivery) |
 | Payments | List/balances, Record payment, Receipt preview |
-| More | Staff list/invite/roles*, Settings, Sync details, License / plan usage (not built on the phone) |
+| More | Staff list/invite/roles*, Settings, Sync details, Money → Monthly reports, Expenses (list by month or order → Record expense → Expense detail / void), License / plan usage (not built on the phone) |
 | System | Empty, loading, error, conflict resolve, licence read-only banner (built) |
 
 ### Role-filtered mobile nav
@@ -88,6 +90,8 @@ Offline explainer: one screen — “Works without internet. Saves on this devic
 | Orders | ✓ | ✓ | ✓ assigned |
 | Payments | ✓ | ✓ | ✗ or view-only if policy allows (default: hide record) |
 | More → Staff | ✓ | ✓ | ✗ |
+| More → Money (Monthly reports, Expenses) | ✓ | ✓ | ✗ |
+| Order detail → Expenses for this order | ✓ | ✓ | ✗ |
 | More → Settings / License | ✓ | limited | profile + sync only |
 | New order | ✓ | ✓ | per permission (default ✓ if assigned work model allows create) |
 
@@ -97,7 +101,7 @@ Default MVP: Tailor can update production status; cannot manage staff or the Lic
 
 ## Web navigation map
 
-Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* · Staff* · WhatsApp* · Activity* · License (Owner). Measurements live on the customer pages (no Measurements nav item). Reports are **not built**. Top bar: business name, user, Sign out (no SyncChip or global search). Staff stays visible for a solo Owner so the invite entry point is reachable. \*Role-filtered.
+Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* · Reports* · Expenses* · Staff* · WhatsApp* · Activity* · License (Owner). Measurements live on the customer pages (no Measurements nav item). Reports and Expenses are Owner/Manager only; on Starter/trial/Free they show the upgrade message. Top bar: business name, user, Sign out (no SyncChip or global search). Staff stays visible for a solo Owner so the invite entry point is reachable. \*Role-filtered.
 
 | Nav item | Purpose |
 |----------|---------|
@@ -108,7 +112,8 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | **Production** | Board grouped by status; assignment; fitting/delivery calendar |
 | **Payments** | List, balances, receipts; simple outstanding/revenue summary |
 | **Staff** | Invite, roles, profiles, assignments |
-| **Reports** | Lightweight operational summaries (not full accounting) |
+| **Reports** | Monthly summary: money in, spent, profit or loss (not full accounting); "See expenses" opens the month's expenses |
+| **Expenses** | Money out by month, category or order; record an expense; detail with void (kept in the records) |
 | **Settings** | Business, units, currency, notifications, licence (usage meters not built on the phone), sync diagnostics |
 
 ### Web responsive nav
@@ -133,6 +138,7 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | Payments | ✓ | ✓ | ✗ (default) |
 | Staff | ✓ | ✓ | ✗ |
 | Reports | ✓ | ✓ | ✗ |
+| Expenses | ✓ | ✓ | ✗ |
 | Settings | ✓ full | ops prefs | account + sync |
 
 ---

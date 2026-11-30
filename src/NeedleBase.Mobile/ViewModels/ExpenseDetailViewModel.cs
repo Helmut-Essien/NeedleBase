@@ -2,6 +2,7 @@ using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Maui.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Expenses;
 using NeedleBase.Mobile.Data.Services;
@@ -233,7 +234,9 @@ public partial class ExpenseDetailViewModel : BaseViewModel, IQueryAttributable
             var result = await _expenses.VoidAsync(businessId!, ExpenseId, VoidReason.Trim(), user?.UserId);
             if (!result.IsSuccess)
             {
-                VoidError = result.Message ?? "Couldn't void the expense. Try again.";
+                VoidError = result.Error == RecordError.SubscriptionReadOnly
+                    ? ExpenseAccess.ReadOnlyMessageFor(user?.Role)
+                    : result.Message ?? "Couldn't void the expense. Try again.";
                 return;
             }
 

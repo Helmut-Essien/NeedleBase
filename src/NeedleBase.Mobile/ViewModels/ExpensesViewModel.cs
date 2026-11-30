@@ -35,13 +35,16 @@ public static class ExpenseAccess
             return ExpenseRules.ForbiddenMessage;
         }
 
-        return status?.CanReports == true ? null : ExpenseRules.NotAllowedMessage;
+        return status?.CanReports == true ? null : ExpenseRules.NotAllowedMessageFor(role);
     }
 
     /// <summary>Lapsed shop: view only.</summary>
     public static bool IsReadOnly => LocalSubscriptionGate.IsReadOnly;
 
     public static string ReadOnlyMessage => NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage;
+
+    /// <summary>Read-only copy for this role: the Owner renews it; a Manager asks the Owner (same as web).</summary>
+    public static string ReadOnlyMessageFor(string? role) => NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessageFor(role);
 
     public static string MonthLabel(DateOnly month) => month.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
 
@@ -73,7 +76,8 @@ public sealed record ExpenseRow(LocalExpense Item)
 
     public bool HasOrderChip => OrderChip is not null;
     public bool IsVoided => Item.IsVoided;
-    public bool ShowPending => Item.IsPending && !Item.IsVoided;
+    /// <summary>Queued for sync (a new expense or a void this phone hasn't sent yet), shown next to "Voided" too.</summary>
+    public bool ShowPending => Item.IsPending;
 
     /// <summary>Whole row for screen readers (status in words, not colour only).</summary>
     public string Description
@@ -188,7 +192,8 @@ public partial class ExpensesViewModel : BaseViewModel, IQueryAttributable
     /// <summary>"Record expense" shows only when allowed and not read-only.</summary>
     public bool CanRecord => Message is null && !IsReadOnly;
 
-    public string ReadOnlyMessage => ExpenseAccess.ReadOnlyMessage;
+    [ObservableProperty]
+    private string readOnlyMessage = ExpenseAccess.ReadOnlyMessage;
 
     public string OfflineMessage => "You're offline. These are the expenses on this phone; new ones sync when you're back online.";
 
@@ -240,6 +245,7 @@ public partial class ExpensesViewModel : BaseViewModel, IQueryAttributable
                 blocked = "Sign in again to see expenses.";
             }
 
+            ReadOnlyMessage = ExpenseAccess.ReadOnlyMessageFor(user?.Role);
             IsReadOnly = ExpenseAccess.IsReadOnly;
             IsOffline = !IsOnline();
             if (blocked is not null)

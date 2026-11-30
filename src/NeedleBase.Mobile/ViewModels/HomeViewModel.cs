@@ -118,15 +118,8 @@ public partial class HomeViewModel : BaseViewModel
         route => Shell.Current is null ? Task.CompletedTask : Shell.Current.GoToAsync(route);
 
     /// <summary>Banner copy for a status and the signed-in role (pure; unit tested).</summary>
-    public static string? LicenseBannerText(NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto? status, string? role)
-    {
-        if (status?.Message is not { Length: > 0 } message)
-        {
-            return null;
-        }
-
-        return status.OwnerOnly && role != BusinessRole.Owner ? null : message;
-    }
+    public static string? LicenseBannerText(NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto? status, string? role) =>
+        NeedleBase.Application.Licensing.LicenseErrors.BannerFor(status, role); // Owner: renew; staff: ask the shop owner
 
     private void UpdateLicenseBanner()
     {

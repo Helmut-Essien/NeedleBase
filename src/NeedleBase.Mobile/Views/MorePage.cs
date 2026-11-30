@@ -271,7 +271,7 @@ public sealed class MorePage : ContentPage
                         MaterialIcons.BarChart,
                         canReports
                             ? () => Shell.Current.GoToAsync(nameof(ReportsPage))
-                            : () => DisplayAlert("Monthly reports", ReportRules.NotAllowedMessage, "OK"),
+                            : () => DisplayAlert("Monthly reports", ReportRules.NotAllowedMessageFor(role), "OK"),
                         "MoreReports",
                         canReports
                             ? "Money in, money spent, profit and what customers still owe"
@@ -287,7 +287,7 @@ public sealed class MorePage : ContentPage
                     MaterialIcons.ReceiptLong,
                     canExpenses
                         ? () => Shell.Current.GoToAsync(nameof(ExpensesPage))
-                        : () => DisplayAlert("Expenses", NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessage, "OK"),
+                        : () => DisplayAlert("Expenses", NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(role), "OK"),
                     "MoreExpenses",
                     canExpenses ? ExpenseAccess.Subtitle : "Comes with the Workshop and Production plans"));
             }

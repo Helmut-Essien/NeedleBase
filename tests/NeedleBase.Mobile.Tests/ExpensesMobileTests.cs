@@ -160,7 +160,7 @@ public class ExpensesMobileTests
 
             var all = (await service.ListAsync(Biz, new ExpenseListQuery())).Value!;
             Assert.Equal((30m, 1, 2), (all.Total, all.Count, all.Items.Count)); // voided listed, never counted
-            Assert.Equal("Voided", all.Items.Single(i => i.Id == wrong.Id).StatusBadge);
+            Assert.Equal("Voided on this device", all.Items.Single(i => i.Id == wrong.Id).StatusBadge); // void still queued
             Assert.Single((await service.ListAsync(Biz, new ExpenseListQuery { IncludeVoided = false })).Value!.Items);
             Assert.Equal(keep.Id, Assert.Single((await service.ListAsync(Biz, new ExpenseListQuery { OrderId = orderId })).Value!.Items).Id);
             Assert.Empty((await service.ListAsync(Biz, new ExpenseListQuery { Category = ExpenseCategory.Transport })).Value!.Items);

@@ -134,7 +134,7 @@ public class CreateModel : AppPageModel
                 NeedsUpgrade = true;
                 break;
             case LicenseErrors.ReadOnly:
-                FormError = LicenseErrors.ReadOnlyMessage;
+                FormError = LicenseErrors.ReadOnlyMessageFor(User.Role());
                 break;
             case RecordErrorMessages.ExpenseOrderInvalid:
                 OrderError = result.Message;
@@ -229,7 +229,7 @@ public class CreateModel : AppPageModel
         var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
         if (status?.IsReadOnly == true)
         {
-            BlockedMessage = LicenseErrors.ReadOnlyMessage;
+            BlockedMessage = LicenseErrors.ReadOnlyMessageFor(User.Role());
         }
         else if (status is { CanReports: false })
         {

@@ -16,14 +16,10 @@
 {
     <section class="nb-card" aria-labelledby="upgrade-heading">
         <h2 id="upgrade-heading" class="nb-section-title">@ExpenseWeb.UpgradeTitle</h2>
-        <p>@ExpenseRules.NotAllowedMessage @ExpenseWeb.UpgradeBody</p>
+        <p>@ExpenseRules.NotAllowedMessageFor(User.Role()) @ExpenseWeb.UpgradeBody</p>
         @if (User.IsOwner())
         {
             <a class="btn nb-btn-primary" asp-page="/Settings/License">See your plan</a>
-        }
-        else
-        {
-            <p class="nb-meta mb-0">Ask the shop owner about moving to Workshop or Production.</p>
         }
     </section>
 }

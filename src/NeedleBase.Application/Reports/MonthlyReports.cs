@@ -19,6 +19,16 @@ public static class ReportRules
     public const string MonthInvalidCode = "REPORT_MONTH_INVALID";
 
     public const string NotAllowedMessage = "Monthly reports come with the Workshop and Production plans.";
+
+    /// <summary>Managers and Tailors can't change the plan: they ask the Owner instead of being told to upgrade.</summary>
+    public const string AskOwnerToUpgrade = "Ask the shop owner about moving to Workshop or Production.";
+
+    /// <summary>The plan line plus what a Manager can do about it.</summary>
+    public const string NotAllowedStaffMessage = NotAllowedMessage + " " + AskOwnerToUpgrade;
+
+    /// <summary>Plan refusal for a role: the Owner sees the plan line; staff are also told to ask the shop owner.</summary>
+    public static string NotAllowedMessageFor(string? role) =>
+        role == BusinessRole.Owner ? NotAllowedMessage : NotAllowedStaffMessage;
     public const string ForbiddenMessage = "Only the owner or a manager can see monthly reports.";
     public const string MonthInvalidMessage = "Pick a month from January 2020 up to this month.";
 

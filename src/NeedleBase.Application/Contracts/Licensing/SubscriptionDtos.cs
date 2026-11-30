@@ -14,8 +14,14 @@ public sealed record SubscriptionStatusDto
     /// <summary>New work is paused (view and sync of earlier offline changes still work).</summary>
     public bool IsReadOnly { get; init; }
 
-    /// <summary>Banner text, or null for no banner.</summary>
+    /// <summary>Banner text for the Owner (who renews), or null for no banner.</summary>
     public string? Message { get; init; }
+
+    /// <summary>
+    /// Same banner for Managers and Tailors, who can't renew ("Ask the shop owner…"). Null when the banner is
+    /// Owner-only or there is none; pick with <c>LicenseErrors.BannerFor(status, role)</c>.
+    /// </summary>
+    public string? StaffMessage { get; init; }
 
     /// <summary>The banner is an Owner task (attach a key) and is not shown to other staff.</summary>
     public bool OwnerOnly { get; init; }

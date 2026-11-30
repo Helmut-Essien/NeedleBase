@@ -1,7 +1,7 @@
 @model NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto
 @using NeedleBase.Web.Services
 <div class="alert @(Model.IsReadOnly ? "alert-danger" : "alert-warning") nb-license-banner" role="@(Model.IsReadOnly ? "alert" : "status")">
-    @Model.Message
+    @NeedleBase.Application.Licensing.LicenseErrors.BannerFor(Model, User.Role())
     @if (User.IsOwner())
     {
         <a asp-page="/Settings/License" class="alert-link ms-1">Open the License page</a>

@@ -133,7 +133,7 @@ public static class EmailTemplates
         businessName = OneLine(businessName) ?? "";
         var greet = string.IsNullOrWhiteSpace(toName) ? "Hello" : $"Hello {toName.Trim()}";
         var weekEnd = weekStart.AddDays(6);
-        var range = $"{weekStart.ToString("d MMM", CultureInfo.GetCultureInfo("en-GB"))} – {weekEnd.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}";
+        var range = $"{weekStart.ToString("d MMM", CultureInfo.GetCultureInfo("en-GB"))} – {weekEnd.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))}";
         var balances = outstanding <= 0
             ? "Balances owed: none"
             : $"Balances owed: {FormatMoney(outstanding)} across {ordersWithBalance} order{(ordersWithBalance == 1 ? "" : "s")}";
@@ -172,7 +172,7 @@ public static class EmailTemplates
         displayRef = OneLine(displayRef) ?? "";
         var greet = string.IsNullOrWhiteSpace(toName) ? "Hello" : $"Hello {toName.Trim()}";
         var due = dueDate is { } d
-            ? d.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))
+            ? d.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))
             : "No due date";
         var orders = Link(appBaseUrl, "/Orders");
         var text =
@@ -239,7 +239,7 @@ public static class EmailTemplates
         customerName = OneLine(customerName) ?? "a customer";
         displayRef = OneLine(displayRef) ?? "";
         var greet = string.IsNullOrWhiteSpace(toName) ? "Hello" : $"Hello {toName.Trim()}";
-        var due = dueDate.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
+        var due = dueDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
         var orders = Link(appBaseUrl, "/Orders");
         var text =
             $"{greet},\n\nOrder #{displayRef} for {customerName} is due today ({due}) at {businessName}.\n\n" +
@@ -353,7 +353,7 @@ public static class EmailTemplates
 
     /// <summary>"Mon 2 Nov 2026, 14:05 GMT" (Ghana is GMT all year).</summary>
     public static string FormatGmt(DateTimeOffset utc) =>
-        utc.ToUniversalTime().ToString("ddd d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " GMT";
+        utc.ToUniversalTime().ToString("ddd dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " GMT";
 
     private static string? Link(string? baseUrl, string path) =>
         Uri.TryCreate(baseUrl?.Trim(), UriKind.Absolute, out var b) && (b.Scheme == Uri.UriSchemeHttps || b.Scheme == Uri.UriSchemeHttp)

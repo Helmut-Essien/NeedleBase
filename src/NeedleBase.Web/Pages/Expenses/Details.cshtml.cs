@@ -104,7 +104,7 @@ public class DetailsModel : AppPageModel
         VoidError = result.Code switch
         {
             StaleUpdate.Code => StaleMessage,
-            LicenseErrors.ReadOnly => LicenseErrors.ReadOnlyMessage,
+            LicenseErrors.ReadOnly => LicenseErrors.ReadOnlyMessageFor(User.Role()),
             _ => result.Message
         };
         return reload ?? Page();

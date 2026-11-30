@@ -19,6 +19,14 @@ public static class ExpenseRules
     public const string NotAllowedMessage =
         "Expenses come with the Workshop and Production plans. Upgrade to see your profit after costs.";
 
+    /// <summary>Same refusal for Managers (they can't change the plan, so they ask the Owner instead of upgrading).</summary>
+    public const string NotAllowedStaffMessage =
+        "Expenses come with the Workshop and Production plans. " + NeedleBase.Application.Reports.ReportRules.AskOwnerToUpgrade;
+
+    /// <summary>Plan refusal for a role: the Owner is told to upgrade; everyone else to ask the shop owner.</summary>
+    public static string NotAllowedMessageFor(string? role) =>
+        role == BusinessRole.Owner ? NotAllowedMessage : NotAllowedStaffMessage;
+
     public const string ForbiddenMessage = "Only the owner or a manager can see or record expenses.";
 
     public const int VoidReasonMin = 3;

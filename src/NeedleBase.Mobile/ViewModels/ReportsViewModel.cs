@@ -83,7 +83,7 @@ public partial class ReportsViewModel : BaseViewModel
             return ReportRules.ForbiddenMessage;
         }
 
-        return status?.CanReports == true ? null : ReportRules.NotAllowedMessage;
+        return status?.CanReports == true ? null : ReportRules.NotAllowedMessageFor(role);
     }
 
     /// <summary>Load a month (<c>yyyy-MM</c>; null = this month).</summary>

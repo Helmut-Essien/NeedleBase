@@ -76,7 +76,7 @@ public class ReportsMobileTests
     [InlineData(false, BusinessRole.Tailor, true, ReportRules.ForbiddenMessage)]
     [InlineData(false, null, true, ReportRules.ForbiddenMessage)]
     [InlineData(false, BusinessRole.Owner, false, ReportRules.NotAllowedMessage)]
-    [InlineData(false, BusinessRole.Manager, false, ReportRules.NotAllowedMessage)]
+    [InlineData(false, BusinessRole.Manager, false, ReportRules.NotAllowedStaffMessage)]
     [InlineData(false, BusinessRole.Owner, true, null)]
     [InlineData(false, BusinessRole.Manager, true, null)]
     public void Gate_by_free_role_and_plan(bool isFree, string? role, bool canReports, string? expected) =>

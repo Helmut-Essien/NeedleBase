@@ -3,7 +3,7 @@
 @using NeedleBase.Application.Licensing
 @{
     ViewData["Title"] = "License";
-    string Date(DateTimeOffset? d) => d is { } v ? v.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "—";
+    string Date(DateTimeOffset? d) => d is { } v ? v.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "—";
     string StateName(string s) => s switch
     {
         SubscriptionStates.Active => "Active",

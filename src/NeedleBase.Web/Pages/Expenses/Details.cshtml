@@ -17,7 +17,7 @@
 {
     <section class="nb-card" aria-labelledby="upgrade-heading">
         <h2 id="upgrade-heading" class="nb-section-title">@ExpenseWeb.UpgradeTitle</h2>
-        <p>@ExpenseRules.NotAllowedMessage</p>
+        <p>@ExpenseRules.NotAllowedMessageFor(User.Role())</p>
         @if (User.IsOwner()) { <a class="btn nb-btn-primary" asp-page="/Settings/License">See your plan</a> }
     </section>
 }
@@ -63,7 +63,7 @@
     }
     else if (Model.IsReadOnly)
     {
-        <div class="alert alert-warning" role="status">@NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage</div>
+        <div class="alert alert-warning" role="status">@NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessageFor(User.Role())</div>
     }
     else if (Model.CanVoid)
     {

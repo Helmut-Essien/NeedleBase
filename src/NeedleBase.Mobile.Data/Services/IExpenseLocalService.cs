@@ -52,8 +52,8 @@ public sealed record LocalExpense(ExpenseDto Expense, bool IsPending)
         : Expense.OrderDisplayRef is { } displayRef ? $"Order #{displayRef} · {Expense.CustomerName}"
         : null;
 
-    /// <summary>Badge text, or null: "Recorded on this device" until the server has it.</summary>
-    public string? StatusBadge => Expense.IsVoided ? "Voided" : IsPending ? "Recorded on this device" : null;
+    /// <summary>Badge text, or null: "Recorded on this device" / "Voided on this device" until the server has it.</summary>
+    public string? StatusBadge => LocalMoneyBadge.Text(Expense.IsVoided, IsPending);
 
     public bool HasStatusBadge => StatusBadge is not null;
 }

@@ -134,7 +134,11 @@ public class ExpensesPageModelTests
 
         var create = Pages.With(new ExpenseCreate(api) { UtcNow = () => Now }, BusinessRole.Owner);
         await create.OnGetAsync(default);
-        Assert.Equal(LicenseErrors.ReadOnlyMessage, create.BlockedMessage);
+        Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, create.BlockedMessage);
+
+        var managerCreate = Pages.With(new ExpenseCreate(api) { UtcNow = () => Now }, BusinessRole.Manager);
+        await managerCreate.OnGetAsync(default);
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, managerCreate.BlockedMessage);
         Assert.False(create.ShowForm);
 
         var details = Pages.With(new ExpenseDetails(api) { Id = "e1" }, BusinessRole.Owner);
@@ -210,7 +214,10 @@ public class ExpensesPageModelTests
         api.RecordExpense = _ => Data.Problem<ExpenseDto>(HttpStatusCode.Forbidden, LicenseErrors.ReadOnly, LicenseErrors.ReadOnlyMessage);
         var ro = Pages.With(new ExpenseCreate(api) { UtcNow = () => Now, ClientId = "01JABCDEFGHJKMNPQRSTVWXYZ0", Amount = "60", Category = ExpenseCategory.Transport, SpentOn = "2026-11-27" }, BusinessRole.Owner);
         await ro.OnPostAsync(default);
-        Assert.Equal(LicenseErrors.ReadOnlyMessage, ro.FormError);
+        Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, ro.FormError);
+        var roManager = Pages.With(new ExpenseCreate(api) { UtcNow = () => Now, ClientId = "01JABCDEFGHJKMNPQRSTVWXYZ1", Amount = "60", Category = ExpenseCategory.Transport, SpentOn = "2026-11-27" }, BusinessRole.Manager);
+        await roManager.OnPostAsync(default);
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, roManager.FormError);
 
         api.RecordExpense = _ => Data.Problem<ExpenseDto>(HttpStatusCode.Unauthorized);
         var expired = Pages.With(new ExpenseCreate(api) { UtcNow = () => Now, ClientId = "x", Amount = "60", Category = ExpenseCategory.Transport, SpentOn = "2026-11-27" }, BusinessRole.Owner);

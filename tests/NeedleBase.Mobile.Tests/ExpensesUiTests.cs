@@ -6,6 +6,7 @@ using NeedleBase.Application.Contracts.Expenses;
 using NeedleBase.Application.Contracts.Licensing;
 using NeedleBase.Application.Contracts.Sync;
 using NeedleBase.Application.Expenses;
+using NeedleBase.Application.Licensing;
 using NeedleBase.Application.Reports;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Mobile.Data.Data;
@@ -139,6 +140,10 @@ public class ExpensesUiTests
             Assert.Null(vm.Message);
             Assert.True(vm.IsReadOnly);
             Assert.False(vm.CanRecord);
+            Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, vm.ReadOnlyMessage);
+            var manager = ListVm(phone, BusinessRole.Manager);
+            await manager.LoadAsync();
+            Assert.Equal(LicenseErrors.ReadOnlyMessage, manager.ReadOnlyMessage);
             string? went = null;
             vm.Navigate = r => { went = r; return Task.CompletedTask; };
             await vm.RecordCommand.ExecuteAsync(null);
@@ -260,7 +265,13 @@ public class ExpensesUiTests
             LocalSubscriptionGate.Set(Biz, Workshop with { IsReadOnly = true });
             var owner = RecordVm(phone);
             await owner.AppearAsync();
-            Assert.Equal(ExpenseAccess.ReadOnlyMessage, owner.BlockedMessage);
+            Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, owner.BlockedMessage);
+            Assert.DoesNotContain("Ask the shop owner", owner.BlockedMessage);
+
+            var manager = RecordVm(phone, BusinessRole.Manager);
+            await manager.AppearAsync();
+            Assert.Equal(LicenseErrors.ReadOnlyMessage, manager.BlockedMessage);
+            Assert.Contains("Ask the shop owner to renew it.", manager.BlockedMessage);
         }
         finally
         {
@@ -314,6 +325,66 @@ public class ExpensesUiTests
             LocalSubscriptionGate.Clear();
         }
     }
+
+    [Fact]
+    public async Task Void_not_synced_yet_shows_voided_and_not_synced_yet_on_list_and_detail()
+    {
+        try
+        {
+            await using var phone = await DeviceAsync(NewPath());
+            LocalSubscriptionGate.Set(Biz, Workshop);
+            var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+            var id = (await Expenses(phone).RecordAsync(Biz, Request(88.40m, ExpenseCategory.RentAndBills, null, today), "u1")).Value!.Id;
+
+            // The server has the expense: nothing queued, so no badge.
+            using (var scope = phone.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+                db.SyncQueue.RemoveRange(db.SyncQueue.Where(q => q.EntityId == id));
+                await db.SaveChangesAsync();
+            }
+
+            var list = ListVm(phone, BusinessRole.Owner);
+            await list.LoadAsync();
+            Assert.False(Assert.Single(list.Items).ShowPending);
+
+            // Voided offline: the void waits in the sync queue.
+            Assert.True((await Expenses(phone).VoidAsync(Biz, id, "Wrong amount", "u1")).IsSuccess);
+            await list.LoadAsync();
+            var row = Assert.Single(list.Items);
+            Assert.True(row.IsVoided);
+            Assert.True(row.ShowPending);
+            Assert.EndsWith("Voided, Not synced yet", row.Description);
+
+            var detail = new ExpenseDetailViewModel(Expenses(phone), new RoleAuth(BusinessRole.Owner));
+            detail.ApplyQueryAttributes(new Dictionary<string, object> { ["expenseId"] = id });
+            await detail.LoadAsync();
+            Assert.True(detail.IsVoided);
+            Assert.True(detail.HasSyncText);
+            Assert.Equal(ExpenseRow.PendingText, detail.SyncText);
+        }
+        finally
+        {
+            LocalSubscriptionGate.Clear();
+        }
+    }
+
+    [Fact]
+    public void Starter_tells_the_owner_to_upgrade_and_a_manager_to_ask_the_owner()
+    {
+        var starter = SubscriptionStatusDto.Unlocked with { CanReports = false };
+        Assert.Equal(ExpenseRules.NotAllowedMessage, ExpenseAccess.Gate(false, BusinessRole.Owner, starter));
+        Assert.Equal(ExpenseRules.NotAllowedStaffMessage, ExpenseAccess.Gate(false, BusinessRole.Manager, starter));
+        Assert.Equal(ReportRules.NotAllowedStaffMessage, ReportsViewModel.Gate(false, BusinessRole.Manager, starter));
+    }
+
+    [Theory]
+    [InlineData(false, false, null)]
+    [InlineData(false, true, "Recorded on this device")]
+    [InlineData(true, true, "Voided on this device")]
+    [InlineData(true, false, "Voided")]
+    public void Money_badges_say_when_a_void_has_not_synced(bool voided, bool pending, string? expected) =>
+        Assert.Equal(expected, LocalMoneyBadge.Text(voided, pending));
 
     // ------------------------------------------------------------------ reports + sync details
 

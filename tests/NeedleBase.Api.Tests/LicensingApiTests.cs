@@ -405,6 +405,9 @@ public sealed class LicensingApiTests : IClassFixture<NeedleBaseApiFactory>
         {
             Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
             Assert.Equal(LicenseErrors.ReadOnly, await CodeAsync(create));
+            var body = await create.Content.ReadAsStringAsync();
+            Assert.Contains("Renew to carry on.", body); // the Owner renews; staff would be told to ask the shop owner
+            Assert.DoesNotContain("Ask the shop owner", body);
         }
 
         using (var list = await client.SendAsync(Authorized(HttpMethod.Get, "/api/customers", token)))

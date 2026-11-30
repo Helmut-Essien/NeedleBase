@@ -78,7 +78,7 @@ public sealed class ExpenseLocalService : IExpenseLocalService
         }
         catch (SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {
@@ -125,7 +125,7 @@ public sealed class ExpenseLocalService : IExpenseLocalService
         }
         catch (SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {

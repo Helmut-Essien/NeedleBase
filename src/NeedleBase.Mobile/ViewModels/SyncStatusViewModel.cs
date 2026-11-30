@@ -110,7 +110,7 @@ public partial class SyncStatusViewModel : BaseViewModel
         ChipText = text;
         ChipDetail = detail;
         ChipColor = Color.FromArgb(color);
-        LastSyncText = s.LastSyncUtc is { } last ? $"Last synced {last.ToLocalTime():d MMM yyyy, HH:mm}" : "Not synced yet";
+        LastSyncText = s.LastSyncUtc is { } last ? $"Last synced {last.ToLocalTime():dd MMM yyyy, HH:mm}" : "Not synced yet";
         ConnectionText = _sync.IsOnline ? "Online" : "Offline";
         ErrorText = s.LastError;
         if (s.State != SyncChipState.Syncing)

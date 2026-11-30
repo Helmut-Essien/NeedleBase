@@ -29,17 +29,27 @@ public sealed class LicenseGateMobileTests : IDisposable
 
     private static readonly SubscriptionStatusDto ReadOnly = new()
     {
-        State = SubscriptionStates.ReadOnly, IsReadOnly = true, Message = "Your NeedleBase license has expired. New changes are paused."
+        State = SubscriptionStates.ReadOnly, IsReadOnly = true,
+        Message = "Your NeedleBase licence has expired. New changes are paused. Renew to carry on.",
+        StaffMessage = "Your NeedleBase licence has expired. New changes are paused. Ask the shop owner to renew it."
     };
 
     private static readonly SubscriptionStatusDto OwnerTask = new()
     {
-        State = SubscriptionStates.NotAttached, OwnerOnly = true, Message = "Add your NeedleBase license key."
+        State = SubscriptionStates.NotAttached, OwnerOnly = true, Message = "Add your NeedleBase licence key."
     };
 
-    public LicenseGateMobileTests() => LocalSubscriptionGate.Clear();
+    public LicenseGateMobileTests()
+    {
+        LocalSubscriptionGate.Clear();
+        LocalSubscriptionGate.SetRole(null);
+    }
 
-    public void Dispose() => LocalSubscriptionGate.Clear();
+    public void Dispose()
+    {
+        LocalSubscriptionGate.Clear();
+        LocalSubscriptionGate.SetRole(null);
+    }
 
     private static async Task<ServiceProvider> DeviceAsync()
     {
@@ -66,7 +76,17 @@ public sealed class LicenseGateMobileTests : IDisposable
         LocalSubscriptionGate.Set(Biz, ReadOnly);
         var refused = await customers.SaveAsync(Biz, Customer("Kofi Boateng"));
         Assert.Equal(RecordError.SubscriptionReadOnly, refused.Error);
-        Assert.Equal(LicenseErrors.ReadOnlyMessage, refused.Message);
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, refused.Message); // nobody signed in: the plain staff line
+
+        LocalSubscriptionGate.SetRole(BusinessRole.Owner);
+        var owner = await customers.SaveAsync(Biz, Customer("Kofi Boateng"));
+        Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, owner.Message);
+        Assert.DoesNotContain("Ask the shop owner", owner.Message);
+
+        LocalSubscriptionGate.SetRole(BusinessRole.Manager);
+        var manager = await customers.SaveAsync(Biz, Customer("Kofi Boateng"));
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, manager.Message);
+        LocalSubscriptionGate.SetRole(null);
 
         var update = await customers.UpdateAsync(Biz, before!.Id, new UpdateCustomerRequest("Efua M", "+233245550123", null, null));
         Assert.Equal(RecordError.SubscriptionReadOnly, update.Error);
@@ -179,7 +199,10 @@ public sealed class LicenseGateMobileTests : IDisposable
     public void Banner_owner_tasks_show_only_to_the_owner_problems_to_everyone(string role, bool ownerSees)
     {
         Assert.Equal(ownerSees, HomeViewModel.LicenseBannerText(OwnerTask, role) is not null);
-        Assert.Equal(ReadOnly.Message, HomeViewModel.LicenseBannerText(ReadOnly, role));
+        Assert.Equal(role == BusinessRole.Owner ? ReadOnly.Message : ReadOnly.StaffMessage, HomeViewModel.LicenseBannerText(ReadOnly, role));
+        // A status saved before StaffMessage existed: staff get the plain read-only line, never "Renew…".
+        var old = ReadOnly with { StaffMessage = null };
+        Assert.Equal(role == BusinessRole.Owner ? old.Message : LicenseErrors.ReadOnlyMessage, HomeViewModel.LicenseBannerText(old, role));
         Assert.Null(HomeViewModel.LicenseBannerText(SubscriptionStatusDto.Unlocked, role));
         Assert.Null(HomeViewModel.LicenseBannerText(null, role));
     }

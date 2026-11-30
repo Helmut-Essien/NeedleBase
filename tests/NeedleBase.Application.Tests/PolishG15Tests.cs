@@ -40,6 +40,18 @@ public class PolishG15Tests
         Assert.False(string.IsNullOrWhiteSpace(message));
         Assert.DoesNotMatch(UsSpelling, message!);
         Assert.DoesNotMatch(UsSpelling, LicenseErrors.ReadOnlyMessage);
+        Assert.DoesNotMatch(UsSpelling, LicenseErrors.ReadOnlyOwnerMessage);
+    }
+
+    [Fact]
+    public void Read_only_copy_is_role_aware()
+    {
+        Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, LicenseErrors.ReadOnlyMessageFor(NeedleBase.Domain.Enums.BusinessRole.Owner));
+        Assert.DoesNotContain("Ask the shop owner", LicenseErrors.ReadOnlyOwnerMessage);
+        Assert.Contains("Renew your licence", LicenseErrors.ReadOnlyOwnerMessage);
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, LicenseErrors.ReadOnlyMessageFor(NeedleBase.Domain.Enums.BusinessRole.Manager));
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, LicenseErrors.ReadOnlyMessageFor(null));
+        Assert.Contains("Ask the shop owner to renew it.", LicenseErrors.ReadOnlyMessage);
     }
 
     [Fact]

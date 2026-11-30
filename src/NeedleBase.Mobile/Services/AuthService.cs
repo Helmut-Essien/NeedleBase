@@ -615,6 +615,7 @@ public sealed class AuthService : IAuthService
         await _secureStorage.SetAsync(FirstNameKey, "Owner");
         await _secureStorage.SetAsync(SurnameKey, string.Empty);
         await _secureStorage.SetAsync(RoleKey, BusinessRole.Owner);
+        LocalSubscriptionGate.SetRole(BusinessRole.Owner);
         InvalidateUserCache();
         LocalFreeModeGate.Set(businessId);
 
@@ -851,6 +852,7 @@ public sealed class AuthService : IAuthService
         await _secureStorage.SetAsync(FirstNameKey, user.FirstName);
         await _secureStorage.SetAsync(SurnameKey, user.Surname);
         await _secureStorage.SetAsync(RoleKey, user.Role);
+        LocalSubscriptionGate.SetRole(user.Role);
         InvalidateUserCache();
         _secureStorage.Remove(FreeUpgradePendingKey);
         ClearFreeUpgradeIntent();
@@ -928,6 +930,7 @@ public sealed class AuthService : IAuthService
         _secureStorage.Remove(FirstNameKey);
         _secureStorage.Remove(SurnameKey);
         _secureStorage.Remove(RoleKey);
+        LocalSubscriptionGate.SetRole(null);
         return Task.CompletedTask;
     }
 
@@ -1049,6 +1052,7 @@ public sealed class AuthService : IAuthService
         await _secureStorage.SetAsync(FirstNameKey, user.FirstName);
         await _secureStorage.SetAsync(SurnameKey, user.Surname);
         await _secureStorage.SetAsync(RoleKey, user.Role);
+        LocalSubscriptionGate.SetRole(user.Role);
         InvalidateUserCache();
     }
 
@@ -1134,6 +1138,8 @@ public sealed class AuthService : IAuthService
         }
 
         var phone = await _secureStorage.GetAsync(BusinessPhoneKey);
+        var role = await _secureStorage.GetAsync(RoleKey) ?? string.Empty;
+        LocalSubscriptionGate.SetRole(role); // read-only copy on local saves follows who is signed in
         return new AuthUserDto(
             userId,
             await _secureStorage.GetAsync(EmailKey) ?? string.Empty,
@@ -1141,7 +1147,7 @@ public sealed class AuthService : IAuthService
             await _secureStorage.GetAsync(SurnameKey) ?? string.Empty,
             businessId,
             await _secureStorage.GetAsync(BusinessNameKey) ?? string.Empty,
-            await _secureStorage.GetAsync(RoleKey) ?? string.Empty,
+            role,
             string.IsNullOrWhiteSpace(phone) ? null : phone);
     }
 

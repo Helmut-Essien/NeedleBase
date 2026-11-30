@@ -332,7 +332,7 @@ public sealed class OrderLocalService : IOrderLocalService
 
             if (ex is NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
             {
-                return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+                return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
             }
 
             if (LocalStorageErrors.IsStorageFull(ex))
@@ -382,7 +382,7 @@ public sealed class OrderLocalService : IOrderLocalService
         }
         catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {
@@ -465,7 +465,7 @@ public sealed class OrderLocalService : IOrderLocalService
         }
         catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {
