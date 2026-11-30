@@ -3027,3 +3027,55 @@ Removed `/tmp/nb-ralph3-*.log` and `/tmp/nb-ralph3-diff.txt`. No `.cursor/ralph/
 
 ### Status
 **COMPLETE** — gates PASS; no open P0/P1; product committed as `8388390`.
+
+## Ralph Balanced — re-verify unpushed Free → online polish (2026-11-30)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **2** commits
+  - `8388390` Polish Free → online: See plans, shorter form, and clearer Free limits.
+  - `58bab12` Record Ralph Balanced clean pass for Free → online polish.
+- Product slice: Free upgrade UX (See plans, PersonName, Free limits, SaveFeedback, Licence chrome)
+- Gates: Release `-warnaserror`; Domain/App/Web/Mobile/Api; Postgres `:5435`; JBR
+- Commit auth: yes (user: run the loop again on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: 58bab12 Record Ralph Balanced clean pass for Free → online polish.
+     8388390 Polish Free → online: See plans, shorter form, and clearer Free limits.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | grep `_completed`/PlansUrl/NeedOneValue; python spot-checks (8/8 OK) | none new | holds: double-submit guard `FreeUpgradeViewModel.cs:101` |
+| 2 Edge | PASS | PlansUrl `.invalid` hide `FreeUpsell.cs:28`; NearLimitNudge/GoOnlineHint present | none | — |
+| 3 Security | PASS | Android https/http queries; site-url in android-release; PlansUrl scheme check | none | — |
+| 4 Senior | PASS | class C; prior residual standing-rules US "License" page name still Out-of-scope | none | — |
+| 5 UI/UX | PASS | Licence nav; SaveFeedback; Home/More Free paths still in tree | none | — |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=…/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `0 Warning(s) 0 Error(s)` BUILD_EXIT:0 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | Domain/App/Web/Mobile/Api `-c Release --no-build` | 116 / 403 / 247 / 463 / 389; Failed 0; TEST_PIPE:0 |
+| Perf | N/A | class C | — |
+
+### Findings
+**Fixed:** none.
+**Dismissed:** holds from `58bab12` / `8388390`.
+**Open:** none blocking.
+**Out-of-scope:** standing-rules.md still says American **License** for page chrome; UI uses **Licence**.
+
+### Teardown
+Removed `/tmp/nb-ralph4-*.log`. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — clean re-verify of unpushed commits; gates PASS; no product changes.
