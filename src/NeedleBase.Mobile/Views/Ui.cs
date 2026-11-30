@@ -182,6 +182,26 @@ internal static class Ui
         return view;
     }
 
+    /// <summary>Inline text link (e.g. "See plans"): 48dp tall tap target, left aligned, no button chrome.</summary>
+    internal static Button TextLink(string text, System.Windows.Input.ICommand command, string automationId, string description)
+    {
+        var link = new Button
+        {
+            Text = text,
+            Command = command,
+            BackgroundColor = Colors.Transparent,
+            TextColor = C("PrimaryDark", Colors.DarkGreen),
+            FontAttributes = FontAttributes.Bold,
+            FontSize = 14,
+            Padding = new Thickness(0),
+            MinimumHeightRequest = 48,
+            HorizontalOptions = LayoutOptions.Start,
+            AutomationId = automationId
+        };
+        SemanticProperties.SetDescription(link, description);
+        return link;
+    }
+
     internal static BoxView Divider() => new() { HeightRequest = 1, Color = C("Gray200", Colors.LightGray) };
 
     internal static ContentPage Chrome(ContentPage page, string title, View body, bool backButton)

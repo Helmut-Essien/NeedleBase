@@ -11,18 +11,16 @@ namespace NeedleBase.Mobile.ViewModels;
 public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAttributable
 {
     private bool _returnSelects;
-    private static string SavedCopy =>
-        NeedleBase.Mobile.Data.Sync.LocalFreeModeGate.IsActive
-            ? "Saved on this phone. Free does not sync — use Save a copy in More if you want a backup."
-            : "Saved on this device. Will sync when you're online.";
     private readonly ICustomerLocalService _customers;
     private readonly IAuthService _auth;
+    private readonly IFreeModeLocalService? _freeMode;
     private bool _initialized;
 
-    public CustomerEditViewModel(ICustomerLocalService customers, IAuthService auth)
+    public CustomerEditViewModel(ICustomerLocalService customers, IAuthService auth, IFreeModeLocalService? freeMode = null)
     {
         _customers = customers;
         _auth = auth;
+        _freeMode = freeMode;
         Title = "Add customer";
     }
 
@@ -124,6 +122,13 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
         if (string.IsNullOrWhiteSpace(CustomerId))
         {
             Title = "Add customer";
+            var limit = await NeedleBase.Mobile.Helpers.FreeUpsell.LimitAlreadyReachedAsync(_auth, _freeMode, customers: true);
+            if (limit is { } reached)
+            {
+                ErrorMessage = reached.Message;
+                await NeedleBase.Mobile.Helpers.FreeUpsell.OfferGoOnlineAfterLimitAsync(reached.Error, reached.Message);
+            }
+
             return;
         }
 
@@ -247,6 +252,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                 if (!result.IsSuccess)
                 {
                     ErrorMessage = result.Message ?? "Could not save customer.";
+                    await NeedleBase.Mobile.Helpers.FreeUpsell.OfferGoOnlineAfterLimitAsync(result.Error, ErrorMessage);
                     return;
                 }
 
@@ -261,7 +267,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                     return;
                 }
 
-                await Shell.Current.DisplayAlert("Saved", SavedCopy, "OK");
+                await NeedleBase.Mobile.Helpers.SaveFeedback.ShowAsync();
                 await Shell.Current.GoToAsync("..");
                 return;
             }
@@ -282,7 +288,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                 return;
             }
 
-            await Shell.Current.DisplayAlert("Saved", SavedCopy, "OK");
+            await NeedleBase.Mobile.Helpers.SaveFeedback.ShowAsync();
             await Shell.Current.GoToAsync("..");
         }
         finally

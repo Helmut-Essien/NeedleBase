@@ -35,13 +35,15 @@ public sealed class RegisterBusinessRequest
     [Required, MaxLength(100)]
     public string FirstName { get; set; } = string.Empty;
 
-    [Required, MaxLength(100)]
+    /// <summary>Optional: the phone asks for one "Your name" field and splits it (<see cref="PersonName.Split"/>);
+    /// some people use a single name.</summary>
+    [MaxLength(100)]
     public string Surname { get; set; } = string.Empty;
 
     [Required, MaxLength(200)]
     public string BusinessName { get; set; } = string.Empty;
 
-    /// <summary>Platform license key from the welcome email (required unless <c>Platform:RequireLicenseKey</c> is false).</summary>
+    /// <summary>Platform licence key that comes with a paid plan (required unless <c>Platform:RequireLicenseKey</c> is false).</summary>
     [MaxLength(200)]
     public string? LicenseKey { get; set; }
 

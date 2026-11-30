@@ -22,7 +22,7 @@ public static class SubscriptionRules
             {
                 State = SubscriptionStates.NotAttached,
                 OwnerOnly = true,
-                Message = "Add your NeedleBase licence key on the License page of the NeedleBase website to keep your shop covered."
+                Message = "Add your NeedleBase licence key on the Licence page of the NeedleBase website to keep your shop covered."
             };
         }
 
@@ -34,7 +34,7 @@ public static class SubscriptionRules
                 OwnerOnly = true,
                 KeyHint = business.LicenseKeyHint,
                 LastCheckedUtc = business.LicenseCheckedAtUtc,
-                Message = "Please enter your NeedleBase licence key again on the License page of the NeedleBase website."
+                Message = "Please enter your NeedleBase licence key again on the Licence page of the NeedleBase website."
             };
         }
 

@@ -658,7 +658,7 @@ public sealed class AuthService : IAuthService
 
         if (string.IsNullOrWhiteSpace(request.LicenseKey))
         {
-            LastErrorMessage = "Enter the licence key from your welcome email.";
+            LastErrorMessage = NeedleBase.Application.Licensing.LicenseErrors.MessageFor(NeedleBase.Application.Licensing.LicenseErrors.KeyRequired);
             return null;
         }
 

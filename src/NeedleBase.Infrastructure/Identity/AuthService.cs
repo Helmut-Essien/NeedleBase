@@ -125,7 +125,7 @@ public sealed partial class AuthService : IAuthService
             Email = email,
             EmailConfirmed = true,
             FirstName = request.FirstName.Trim(),
-            Surname = request.Surname.Trim(),
+            Surname = (request.Surname ?? string.Empty).Trim(),
             IsActive = true,
             CreatedAtUtc = now
         };
@@ -627,7 +627,7 @@ public sealed partial class AuthService : IAuthService
             // The invite code reached them, but nothing proved they own the address; there is no email flow yet.
             EmailConfirmed = false,
             FirstName = request.FirstName.Trim(),
-            Surname = request.Surname.Trim(),
+            Surname = (request.Surname ?? string.Empty).Trim(),
             IsActive = true,
             CreatedAtUtc = now
         };

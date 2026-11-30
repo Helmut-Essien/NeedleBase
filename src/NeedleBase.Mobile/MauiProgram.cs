@@ -33,11 +33,15 @@ public static class MauiProgram
             // Emulator without reverse: use http://10.0.2.2:5036/ instead.
 #if DEBUG
             options.BaseUrl = "http://localhost:5036/";
+            // Landing page (NeedleBase.Web); Android needs `adb reverse tcp:5272 tcp:5272`.
+            options.SiteBaseUrl = "http://localhost:5272/";
 #else
             // Release: from the build-time MSBuild property NeedleBaseReleaseApiBaseUrl
             // (placeholder .invalid host unless set; see NeedleBase.Mobile.csproj).
             options.BaseUrl = ApiEndpoint.ReleaseBaseUrl()
                 ?? "https://" + ApiEndpoint.PlaceholderHost + "/";
+            options.SiteBaseUrl = ApiEndpoint.ReleaseSiteBaseUrl()
+                ?? "https://" + ApiEndpoint.SitePlaceholderHost + "/";
 #endif
         });
 

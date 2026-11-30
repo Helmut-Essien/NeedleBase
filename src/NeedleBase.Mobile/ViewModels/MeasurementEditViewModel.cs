@@ -11,10 +11,8 @@ namespace NeedleBase.Mobile.ViewModels;
 
 public partial class MeasurementEditViewModel : BaseViewModel, IBackAware, IQueryAttributable
 {
-    private static string SavedCopy =>
-        NeedleBase.Mobile.Data.Sync.LocalFreeModeGate.IsActive
-            ? "Saved on this phone. Free does not sync — use Save a copy in More if you want a backup."
-            : "Saved on this device. Will sync when you're online.";
+    public const string NeedOneValueMessage = "Enter at least one measurement before saving.";
+
     private const decimal CmPerInch = 2.54m;
 
     private readonly IMeasurementLocalService _measurements;
@@ -92,6 +90,13 @@ public partial class MeasurementEditViewModel : BaseViewModel, IBackAware, IQuer
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
+        ReadQuery(query);
+        MainThread.BeginInvokeOnMainThread(async () => await InitializeAsync());
+    }
+
+    /// <summary>Route values only (customer, measurement, template); unit tests call this then InitializeAsync.</summary>
+    public void ReadQuery(IDictionary<string, object> query)
+    {
         if (query.TryGetValue("customerId", out var customer) && customer is not null)
         {
             CustomerId = Uri.UnescapeDataString(customer.ToString() ?? string.Empty);
@@ -106,8 +111,6 @@ public partial class MeasurementEditViewModel : BaseViewModel, IBackAware, IQuer
         {
             Template = Uri.UnescapeDataString(template.ToString() ?? GarmentTemplate.Dress);
         }
-
-        MainThread.BeginInvokeOnMainThread(async () => await InitializeAsync());
     }
 
     partial void OnUseInchesChanged(bool value)
@@ -245,6 +248,18 @@ public partial class MeasurementEditViewModel : BaseViewModel, IBackAware, IQuer
             fieldMap[field.Key] = number;
         }
 
+        if (fieldMap.Values.All(v => v is null))
+        {
+            // A blank measurement is no use at fitting time: ask for at least one value, next to the fields.
+            if (Fields.Count > 0)
+            {
+                Fields[0].Error = NeedOneValueMessage;
+            }
+
+            ErrorMessage = NeedOneValueMessage;
+            return;
+        }
+
         IsBusy = true;
         IsSaving = true;
         SetFieldsEnabled(false);
@@ -277,7 +292,7 @@ public partial class MeasurementEditViewModel : BaseViewModel, IBackAware, IQuer
                 return;
             }
 
-            await Shell.Current.DisplayAlert("Saved", SavedCopy, "OK");
+            await NeedleBase.Mobile.Helpers.SaveFeedback.ShowAsync();
             await Shell.Current.GoToAsync("..");
         }
         finally

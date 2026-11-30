@@ -1,5 +1,6 @@
 using NeedleBase.Domain.Common;
 using NeedleBase.Domain.Entities;
+using NeedleBase.Mobile.Helpers;
 using NeedleBase.Mobile.ViewModels;
 
 namespace NeedleBase.Mobile.Views;
@@ -8,7 +9,6 @@ namespace NeedleBase.Mobile.Views;
 public sealed class FreeUpgradePage : ContentPage
 {
     private readonly PasswordField _password;
-    private readonly PasswordField _confirm;
 
     public FreeUpgradePage(FreeUpgradeViewModel vm)
     {
@@ -21,28 +21,41 @@ public sealed class FreeUpgradePage : ContentPage
         email.AutomationId = "FreeUpgradeEmail";
         email.MaxLength = Invitation.EmailMax;
 
+        // One password box with Show/Hide (no confirm box): the toggle lets people check what they typed.
         _password = new PasswordField(
             "Choose a password", nameof(FreeUpgradeViewModel.Password), "Password", "FreeUpgradePassword");
-        _confirm = new PasswordField(
-            "Confirm password", nameof(FreeUpgradeViewModel.ConfirmPassword), "Confirm password", "FreeUpgradeConfirmPassword");
 
-        var first = Ui.Entry("First name", nameof(FreeUpgradeViewModel.FirstName), "First name");
-        first.MaxLength = Invitation.NameMax;
-        var surname = Ui.Entry("Surname", nameof(FreeUpgradeViewModel.Surname), "Surname");
-        surname.MaxLength = Invitation.NameMax;
+        var name = Ui.Entry("e.g. Ama Mensah", nameof(FreeUpgradeViewModel.YourName), "Your name");
+        name.AutomationId = "FreeUpgradeYourName";
+        name.MaxLength = Invitation.NameMax;
         var shop = Ui.Entry("Shop name", nameof(FreeUpgradeViewModel.BusinessName), "Shop name");
         shop.AutomationId = "FreeUpgradeShopName";
         shop.MaxLength = FieldLimits.CustomerName;
         var phone = Ui.Entry("+233… (optional)", nameof(FreeUpgradeViewModel.BusinessPhone), "Business phone optional", Keyboard.Telephone);
         phone.MaxLength = FieldLimits.Phone;
-        var key = Ui.Entry("Licence key from your welcome email", nameof(FreeUpgradeViewModel.LicenseKey), "Licence key");
+        var key = Ui.Entry("Your licence key", nameof(FreeUpgradeViewModel.LicenseKey), "Licence key");
         key.AutomationId = "FreeUpgradeLicenseKey";
         key.MaxLength = 128;
+
+        var seePlans = Ui.TextLink(FreeUpsell.SeePlansText, vm.SeePlansCommand, "FreeUpgradeSeePlans", FreeUpsell.SeePlansDescription);
+        seePlans.SetBinding(IsVisibleProperty, nameof(FreeUpgradeViewModel.CanSeePlans));
 
         var error = Ui.Body();
         error.TextColor = Ui.C("SemanticError", Colors.Red);
         error.SetBinding(Label.TextProperty, nameof(FreeUpgradeViewModel.ErrorMessage));
         error.SetBinding(IsVisibleProperty, nameof(FreeUpgradeViewModel.HasError));
+
+        // Key not recognised / missing: offer See plans right under the error too.
+        var errorSeePlans = Ui.TextLink(FreeUpsell.SeePlansText, vm.SeePlansCommand, "FreeUpgradeErrorSeePlans", FreeUpsell.SeePlansDescription);
+        errorSeePlans.IsVisible = false;
+        void SyncErrorLink() => errorSeePlans.IsVisible = vm.IsKeyError && vm.CanSeePlans;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(FreeUpgradeViewModel.ErrorMessage) or nameof(FreeUpgradeViewModel.IsKeyError))
+            {
+                SyncErrorLink();
+            }
+        };
 
         var termsError = Ui.Body();
         termsError.TextColor = Ui.C("SemanticError", Colors.Red);
@@ -53,11 +66,6 @@ public sealed class FreeUpgradePage : ContentPage
         passwordError.TextColor = Ui.C("SemanticError", Colors.Red);
         passwordError.SetBinding(Label.TextProperty, nameof(FreeUpgradeViewModel.PasswordError));
         passwordError.SetBinding(IsVisibleProperty, nameof(FreeUpgradeViewModel.HasPasswordError));
-
-        var confirmError = Ui.Body();
-        confirmError.TextColor = Ui.C("SemanticError", Colors.Red);
-        confirmError.SetBinding(Label.TextProperty, nameof(FreeUpgradeViewModel.ConfirmPasswordError));
-        confirmError.SetBinding(IsVisibleProperty, nameof(FreeUpgradeViewModel.HasConfirmPasswordError));
 
         var termsCheck = new CheckBox { VerticalOptions = LayoutOptions.Center };
         termsCheck.SetBinding(CheckBox.IsCheckedProperty, nameof(FreeUpgradeViewModel.AcceptTerms));
@@ -106,22 +114,17 @@ public sealed class FreeUpgradePage : ContentPage
             Children =
             {
                 Ui.Heading("Go online"),
-                Ui.Body(
-                    "Create your NeedleBase account with a licence key. Customers, orders and payments already on this phone move to your online shop and sync when you're connected. Free limits no longer apply."),
+                Ui.Body(FreeUpgradeViewModel.IntroText),
                 Ui.FieldLabel("Licence key"),
                 Ui.Field(key),
+                seePlans,
                 Ui.FieldLabel("Email"),
                 Ui.Field(email),
                 Ui.FieldLabel("Password"),
                 _password,
                 passwordError,
-                Ui.FieldLabel("Confirm password"),
-                _confirm,
-                confirmError,
-                Ui.FieldLabel("First name"),
-                Ui.Field(first),
-                Ui.FieldLabel("Surname"),
-                Ui.Field(surname),
+                Ui.FieldLabel("Your name"),
+                Ui.Field(name),
                 Ui.FieldLabel("Shop name"),
                 Ui.Field(shop),
                 Ui.FieldLabel("Business phone (optional)"),
@@ -129,6 +132,7 @@ public sealed class FreeUpgradePage : ContentPage
                 terms,
                 termsError,
                 error,
+                errorSeePlans,
                 busy,
                 go,
                 back
@@ -151,6 +155,5 @@ public sealed class FreeUpgradePage : ContentPage
     {
         base.OnDisappearing();
         _password.Remask();
-        _confirm.Remask();
     }
 }

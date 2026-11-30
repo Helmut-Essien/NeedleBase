@@ -1,9 +1,12 @@
 using MauiIcons.Material;
+using Microsoft.Extensions.Options;
 using NeedleBase.Application.Contracts.Licensing;
 using NeedleBase.Application.Licensing;
 using NeedleBase.Application.Reports;
 using NeedleBase.Application.Staff;
+using NeedleBase.Mobile.Configuration;
 using NeedleBase.Mobile.Data.Services;
+using NeedleBase.Mobile.Helpers;
 using NeedleBase.Mobile.Services;
 using NeedleBase.Mobile.Services.Updates;
 using NeedleBase.Mobile.ViewModels;
@@ -17,6 +20,7 @@ public sealed class MorePage : ContentPage
     private readonly IFreeModeLocalService _freeMode;
     private readonly IFreeCopyService _freeCopy;
     private readonly ShopExportApi _export;
+    private readonly string? _siteBaseUrl;
     private readonly ContentView _dynamicSlot = new();
     private string? _modeKey;
     private Label? _freeUsageLabel;
@@ -28,8 +32,10 @@ public sealed class MorePage : ContentPage
         AppUpdateService updates,
         IFreeModeLocalService freeMode,
         IFreeCopyService freeCopy,
-        ShopExportApi export)
+        ShopExportApi export,
+        IOptions<ApiSettings>? apiSettings = null)
     {
+        _siteBaseUrl = apiSettings?.Value.SiteBaseUrl;
         _auth = auth;
         _freeMode = freeMode;
         _freeCopy = freeCopy;
@@ -206,13 +212,47 @@ public sealed class MorePage : ContentPage
                         Ui.LinkRow("Go online with a licence key", MaterialIcons.CloudUpload,
                             () => Shell.Current.GoToAsync(nameof(FreeUpgradePage)), "MoreGoOnline",
                             "Keep the records on this phone and sync them to your online shop"),
+                        SeePlansLink("MoreSeePlans"),
                         Ui.Divider(),
                         Ui.Body(
                             "Free has no account, sync, website or staff invites until you go online with a licence key.")
                     }
+                }),
+                // Free shows what paid plans add (locked), the same way Starter does — never hidden.
+                Ui.Heading("Money", 2),
+                Ui.Card(new VerticalStackLayout
+                {
+                    Children =
+                    {
+                        Ui.LinkRow("Monthly reports", MaterialIcons.BarChart, () => ShowLockedAsync("Monthly reports"),
+                            "MoreReports", FreeUpsell.LockedSubtitle),
+                        Ui.Divider(),
+                        Ui.LinkRow("Expenses", MaterialIcons.ReceiptLong, () => ShowLockedAsync("Expenses"),
+                            "MoreExpenses", FreeUpsell.LockedSubtitle)
+                    }
                 })
             }
         };
+    }
+
+    private View SeePlansLink(string automationId)
+    {
+        var link = Ui.TextLink(
+            FreeUpsell.SeePlansText,
+            new Command(async () => await FreeUpsell.OpenPlansAsync(_siteBaseUrl)),
+            automationId,
+            FreeUpsell.SeePlansDescription);
+        link.IsVisible = FreeUpsell.PlansUrl(_siteBaseUrl) is not null;
+        return link;
+    }
+
+    /// <summary>Free tapped a paid feature: say which plans have it and offer Go online (which links to plans).</summary>
+    private async Task ShowLockedAsync(string feature)
+    {
+        if (await DisplayAlert(feature, FreeUpsell.LockedMessage(feature), "Go online", "Not now"))
+        {
+            await Shell.Current.GoToAsync(nameof(FreeUpgradePage));
+        }
     }
 
     private async Task FillFreeUsageAsync(Label label)
@@ -275,7 +315,7 @@ public sealed class MorePage : ContentPage
                         "MoreReports",
                         canReports
                             ? "Money in, money spent, profit and what customers still owe"
-                            : "Comes with the Workshop and Production plans")
+                            : FreeUpsell.LockedSubtitle)
                 }
             };
             if (NeedleBase.Application.Expenses.ExpenseRules.CanManage(role))
@@ -289,7 +329,7 @@ public sealed class MorePage : ContentPage
                         ? () => Shell.Current.GoToAsync(nameof(ExpensesPage))
                         : () => DisplayAlert("Expenses", NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(role), "OK"),
                     "MoreExpenses",
-                    canExpenses ? ExpenseAccess.Subtitle : "Comes with the Workshop and Production plans"));
+                    canExpenses ? ExpenseAccess.Subtitle : FreeUpsell.LockedSubtitle));
             }
 
             root.Add(Ui.Card(money));
@@ -297,7 +337,7 @@ public sealed class MorePage : ContentPage
 
         if (StaffRoles.CanManage(role))
         {
-            root.Add(Ui.Heading("License", 2));
+            root.Add(Ui.Heading("Licence", 2));
             var licenseChildren = new VerticalStackLayout { Children = { CreatePlanUsageLabel() } };
             if (ShouldOfferExport(NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.Current))
             {

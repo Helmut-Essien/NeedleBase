@@ -127,7 +127,7 @@ public class HomeViewModelTests
         public Task<AuthUserDto?> GetCachedUserAsync() => Task.FromResult(user);
     }
 
-    private sealed class StubCustomerLocalService : ICustomerLocalService
+    internal sealed class StubCustomerLocalService : ICustomerLocalService
     {
         public Task<IReadOnlyList<CustomerListItemDto>> SearchAsync(
             string businessId,
@@ -175,7 +175,7 @@ public class HomeViewModelTests
             throw new NotSupportedException();
     }
 
-    private sealed class StubOrderLocalService : IOrderLocalService
+    internal sealed class StubOrderLocalService : IOrderLocalService
     {
         public Task<IReadOnlyList<OrderListItemDto>> SearchAsync(
             string businessId,

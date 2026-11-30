@@ -8,6 +8,12 @@ public interface INavigationService
 {
     Task ShowLoginAsync();
     Task ShowMainAsync();
+
+    /// <summary>
+    /// Free → online done: clear every tab's stack (the Go online form must not stay under More), land on Home,
+    /// start syncing and say so with a toast.
+    /// </summary>
+    Task ShowMainAfterGoingOnlineAsync() => ShowMainAsync();
 }
 
 public sealed class NavigationService : INavigationService
@@ -61,6 +67,21 @@ public sealed class NavigationService : INavigationService
         await Shell.Current.GoToAsync("//main/HomePage");
         // Slice 4: sync on app start / after login (push then pull; offline-safe).
         ServiceHelper.GetRequiredService<SyncService>().Start();
+    }
+
+    public const string WentOnlineToast = "You're online. Your records are syncing.";
+
+    public async Task ShowMainAfterGoingOnlineAsync()
+    {
+        if (Shell.Current is null)
+        {
+            return;
+        }
+
+        WeakReferenceMessenger.Default.Send(new ClearAuthSensitiveStateMessage());
+        await DismissOverlaysAndPopToRootAsync(); // ends on //main/HomePage with every tab at its root
+        ServiceHelper.GetRequiredService<SyncService>().Start();
+        await NeedleBase.Mobile.Helpers.AppToast.ShowAsync(WentOnlineToast, longer: true);
     }
 
     private static async Task DismissOverlaysAndPopToRootAsync()

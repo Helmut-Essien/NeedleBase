@@ -132,6 +132,13 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Contains("Delete account", registerHtml);
         Assert.Contains("Terms and Conditions", registerHtml);
         Assert.Contains("I agree to the", registerHtml);
+        // No key yet: point to the landing page's plans section; never assume an email was sent.
+        Assert.Contains("href=\"/#pricing\"", registerHtml);
+        Assert.Contains("have a licence key yet?", registerHtml);
+        Assert.DoesNotContain("email we sent", registerHtml);
+
+        using var landing = await _anon.GetAsync("/");
+        Assert.Contains("id=\"pricing\"", await landing.Content.ReadAsStringAsync());
     }
 
     private static void AssertPublishedLegalCommon(string html, string lastUpdated)

@@ -45,10 +45,16 @@ public partial class HomeViewModel : BaseViewModel
     private readonly IAuthService _auth;
     private readonly ICustomerLocalService _customers;
     private readonly IOrderLocalService _orders;
+    private readonly IFreeModeLocalService? _freeMode;
 
-    public HomeViewModel(IAuthService auth, ICustomerLocalService customers, IOrderLocalService orders)
+    public HomeViewModel(
+        IAuthService auth,
+        ICustomerLocalService customers,
+        IOrderLocalService orders,
+        IFreeModeLocalService? freeMode = null)
     {
         _auth = auth;
+        _freeMode = freeMode;
         _customers = customers;
         _orders = orders;
         Title = "Home";
@@ -96,6 +102,26 @@ public partial class HomeViewModel : BaseViewModel
     private string? licenseBanner;
 
     public bool HasLicenseBanner => LicenseBanner is not null;
+
+    /// <summary>Free only: gentle nudge near the limits (8/10 customers or 16/20 orders), linking to Go online.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFreeLimitNudge))]
+    private string? freeLimitNudge;
+
+    public bool HasFreeLimitNudge => FreeLimitNudge is not null;
+
+    /// <summary>
+    /// Greeting line. Free has no person on the phone (its stored first name is a placeholder), so it says just
+    /// "Good afternoon" — the shop name is the big line under it.
+    /// </summary>
+    public static string BuildGreeting(int hour, string? firstName, bool isFree)
+    {
+        var dayPart = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+        return isFree || string.IsNullOrWhiteSpace(firstName) ? dayPart : $"{dayPart}, {firstName.Trim()}";
+    }
+
+    [RelayCommand]
+    private Task GoOnlineAsync() => NavigateTo(nameof(Views.FreeUpgradePage));
 
     private string? _role;
     private SynchronizationContext? _uiContext;
@@ -168,19 +194,39 @@ public partial class HomeViewModel : BaseViewModel
         try
         {
             var user = await _auth.GetCachedUserAsync();
+            var isFree = await _auth.IsFreeModeAsync();
             if (user is not null)
             {
-                var hour = DateTime.Now.Hour;
-                var dayPart = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-                Greeting = string.IsNullOrWhiteSpace(user.FirstName) ? dayPart : $"{dayPart}, {user.FirstName.Trim()}";
+                Greeting = BuildGreeting(DateTime.Now.Hour, user.FirstName, isFree);
                 BusinessName = string.IsNullOrWhiteSpace(user.BusinessName) ? "NeedleBase" : user.BusinessName.Trim();
-                UserInitials = BuildInitials(user.FirstName, user.Surname, user.BusinessName);
+                UserInitials = isFree
+                    ? BuildInitials(null, null, user.BusinessName)
+                    : BuildInitials(user.FirstName, user.Surname, user.BusinessName);
                 _role = user.Role;
                 CanManagePayments = CanRecordPayments(user.Role);
                 UpdateLicenseBanner();
             }
 
             var businessId = await _auth.GetBusinessIdAsync();
+            if (!isFree || string.IsNullOrWhiteSpace(businessId) || _freeMode is null)
+            {
+                FreeLimitNudge = null;
+            }
+            else
+            {
+                try
+                {
+                    var (usedCustomers, usedOrders) = await _freeMode.GetUsageAsync(businessId);
+                    FreeLimitNudge = NeedleBase.Application.Licensing.FreePlanLimits.NearLimitNudge(usedCustomers, usedOrders);
+                }
+                catch (Exception ex)
+                {
+                    // A nudge is optional: never turn a usage read failure into a Home error.
+                    System.Diagnostics.Debug.WriteLine($"Home Free nudge failed: {ex.Message}");
+                    FreeLimitNudge = null;
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(businessId))
             {
                 var customers = await _customers.SearchAsync(businessId, string.Empty);

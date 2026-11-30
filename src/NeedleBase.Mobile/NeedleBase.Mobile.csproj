@@ -44,9 +44,13 @@
 	     Debug builds ignore this and keep the localhost/adb-reverse behaviour. -->
 	<PropertyGroup>
 		<NeedleBaseReleaseApiBaseUrl Condition="'$(NeedleBaseReleaseApiBaseUrl)' == ''">https://api.needlebase-placeholder.invalid/</NeedleBaseReleaseApiBaseUrl>
+		<!-- Public website (landing page) for "See plans" (opens <site>/#pricing). Optional: while it is the .invalid
+		     placeholder the app hides the See plans link (the site-url option of scripts/android-release.sh sets it). -->
+		<NeedleBaseReleaseSiteBaseUrl Condition="'$(NeedleBaseReleaseSiteBaseUrl)' == ''">https://needlebase-placeholder.invalid/</NeedleBaseReleaseSiteBaseUrl>
 	</PropertyGroup>
 	<ItemGroup>
 		<AssemblyMetadata Include="NeedleBaseReleaseApiBaseUrl" Value="$(NeedleBaseReleaseApiBaseUrl)" />
+		<AssemblyMetadata Include="NeedleBaseReleaseSiteBaseUrl" Value="$(NeedleBaseReleaseSiteBaseUrl)" />
 	</ItemGroup>
 
 	<!-- Release startup speed: profiled AOT (startup paths precompiled to native code, the rest JIT), which keeps

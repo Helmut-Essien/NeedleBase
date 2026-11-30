@@ -129,13 +129,16 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             var (_, owner) = await GetAsync("/Dashboard", BusinessRole.Owner);
             Assert.Contains("nb-license-banner", owner);
             Assert.Contains("/Settings/License", owner);
-            Assert.Contains("Open the License page", owner);
+            Assert.Contains("Open the Licence page", owner);
+            Assert.DoesNotContain(">License<", owner); // nav shows UK "Licence"; the route stays /Settings/License
             var (_, tailor) = await GetAsync("/Dashboard", BusinessRole.Tailor);
             Assert.DoesNotContain("nb-license-banner", tailor);
             Assert.DoesNotContain("/Settings/License", tailor);
             var (status, page) = await GetAsync("/Settings/License", BusinessRole.Owner);
             Assert.Equal(HttpStatusCode.OK, status);
             Assert.Contains("Add your licence key", page);
+            Assert.Contains("<h1 class=\"nb-page-title\">Licence</h1>", page);
+            Assert.Contains("href=\"/#pricing\"", page); // no key yet: See plans
         }
         finally
         {

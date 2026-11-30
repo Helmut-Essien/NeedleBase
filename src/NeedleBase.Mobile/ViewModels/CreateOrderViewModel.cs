@@ -36,6 +36,7 @@ public partial class CreateOrderViewModel : BaseViewModel, IBackAware, IQueryAtt
     private readonly ICustomerLocalService _customers;
     private readonly IMeasurementLocalService _measurements;
     private readonly IAuthService _auth;
+    private readonly IFreeModeLocalService? _freeMode;
     private bool _initialized;
     private string? _clientOrderId;
     private string? _previousCustomerId;
@@ -44,12 +45,14 @@ public partial class CreateOrderViewModel : BaseViewModel, IBackAware, IQueryAtt
         IOrderLocalService orders,
         ICustomerLocalService customers,
         IMeasurementLocalService measurements,
-        IAuthService auth)
+        IAuthService auth,
+        IFreeModeLocalService? freeMode = null)
     {
         _orders = orders;
         _customers = customers;
         _measurements = measurements;
         _auth = auth;
+        _freeMode = freeMode;
         Title = "New order";
         foreach (var template in GarmentTemplate.All)
         {
@@ -318,6 +321,12 @@ public partial class CreateOrderViewModel : BaseViewModel, IBackAware, IQueryAtt
         _initialized = true;
         _clientOrderId ??= IdGenerator.NewId();
         await LoadCustomersAsync();
+        var limit = await NeedleBase.Mobile.Helpers.FreeUpsell.LimitAlreadyReachedAsync(_auth, _freeMode, customers: false);
+        if (limit is { } reached)
+        {
+            ErrorMessage = reached.Message;
+            await NeedleBase.Mobile.Helpers.FreeUpsell.OfferGoOnlineAfterLimitAsync(reached.Error, reached.Message);
+        }
     }
 
     protected override void OnBusyChanged() => OnPropertyChanged(nameof(CanGoBack));
@@ -451,9 +460,15 @@ public partial class CreateOrderViewModel : BaseViewModel, IBackAware, IQueryAtt
 
         if (Step == 1)
         {
+            if (Lines.Count == 0 && HasTypedPrice())
+            {
+                // Price typed but "Add" not tapped: add the line for them instead of blocking.
+                AddLine();
+            }
+
             if (Lines.Count == 0)
             {
-                ErrorMessage = "Add at least one garment line.";
+                ErrorMessage ??= "Add at least one garment line: choose the garment, type the price, then tap Add.";
                 return;
             }
 
@@ -464,6 +479,11 @@ public partial class CreateOrderViewModel : BaseViewModel, IBackAware, IQueryAtt
 
         await SaveAsync();
     }
+
+    /// <summary>Something other than the default "0" is in the price box (bad text still goes to AddLine for its message).</summary>
+    private bool HasTypedPrice() =>
+        !string.IsNullOrWhiteSpace(UnitPriceText) &&
+        !(DecimalInput.TryParse(UnitPriceText, out var price) && price == 0);
 
     [RelayCommand]
     private void AddLine()
@@ -628,6 +648,7 @@ public partial class CreateOrderViewModel : BaseViewModel, IBackAware, IQueryAtt
             if (!result.IsSuccess)
             {
                 ErrorMessage = result.Message ?? "Couldn't save the order.";
+                await NeedleBase.Mobile.Helpers.FreeUpsell.OfferGoOnlineAfterLimitAsync(result.Error, ErrorMessage);
                 return;
             }
 

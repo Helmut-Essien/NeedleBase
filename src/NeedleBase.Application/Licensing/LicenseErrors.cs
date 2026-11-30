@@ -57,8 +57,8 @@ public static class LicenseErrors
     /// <summary>Copy for a code (null when the code isn't a license code).</summary>
     public static string? MessageFor(string? code) => code switch
     {
-        KeyRequired => "Enter the licence key from the email we sent you.",
-        KeyInvalid => "That licence key wasn't recognised. Check it against the email we sent you and try again.",
+        KeyRequired => "Enter your licence key. You get one when you buy a NeedleBase plan.",
+        KeyInvalid => "That licence key wasn't recognised. Check it and try again.",
         KeyInUse => "This licence key is already used by another shop. Each key works for one shop — contact us if this is your key.",
         EmailMismatch => "This email doesn't match the licence. Use the email address the licence key was sent to.",
         Expired => "This licence has expired. Renew it, then try again.",

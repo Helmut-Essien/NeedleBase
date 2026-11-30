@@ -2,7 +2,7 @@
 @model NeedleBase.Web.Pages.Settings.LicenseModel
 @using NeedleBase.Application.Licensing
 @{
-    ViewData["Title"] = "License";
+    ViewData["Title"] = "Licence";
     string Date(DateTimeOffset? d) => d is { } v ? v.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "—";
     string StateName(string s) => s switch
     {
@@ -15,7 +15,7 @@
         _ => "No key yet"
     };
 }
-<h1 class="nb-page-title">License</h1>
+<h1 class="nb-page-title">Licence</h1>
 <p class="nb-meta">Your NeedleBase licence key came by email when your plan was set up. Only you, the owner, can see or change it here.</p>
 <partial name="_PageState" model="Model" />
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
@@ -86,6 +86,10 @@
     <section class="nb-card" aria-labelledby="key-heading">
         <h2 id="key-heading" class="nb-section-title">@(s.KeyHint is null ? "Add your licence key" : "Replace the licence key")</h2>
         <p class="nb-meta">The key must belong to the email address you sign in with.</p>
+        @if (s.KeyHint is null)
+        {
+            <p class="nb-meta">Don't have a licence key yet? <a href="/#pricing" data-see-plans>See plans</a></p>
+        }
         <form method="post" autocomplete="off">
             <div class="mb-3">
                 <label for="LicenseKey" class="form-label">Licence key</label>

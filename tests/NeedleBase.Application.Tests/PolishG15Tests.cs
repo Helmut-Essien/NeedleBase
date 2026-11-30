@@ -11,8 +11,8 @@ public class PolishG15Tests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
 
-    // "License" is only allowed as the page's name ("the License page").
-    private static readonly Regex UsSpelling = new(@"\blicense\b(?! page)", RegexOptions.IgnoreCase);
+    // User-facing prose is UK "licence" everywhere, including the page's name ("the Licence page").
+    private static readonly Regex UsSpelling = new(@"\blicense\b", RegexOptions.IgnoreCase);
 
     [Fact]
     public void Banner_uses_uk_licence_key_and_keeps_the_page_name()
@@ -20,7 +20,7 @@ public class PolishG15Tests
         var shop = Business.Create("01JBUSINESSG15000000000001", "Ama Stitches", null, Now.AddDays(-1));
         var message = SubscriptionRules.Compute(shop, Now, 7).Message!;
         Assert.Contains("licence key", message);
-        Assert.Contains("License page", message);
+        Assert.Contains("Licence page", message);
         Assert.DoesNotMatch(UsSpelling, message);
     }
 

@@ -49,6 +49,18 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Free near its limits: gentle nudge to go online (records come along) -->
+            <Border IsVisible="{Binding HasFreeLimitNudge}" BackgroundColor="#EEF7F1" Stroke="{StaticResource Primary}"
+                    StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14" AutomationId="HomeFreeNudge">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding FreeLimitNudge}" FontSize="14" TextColor="{StaticResource Charcoal}" LineBreakMode="WordWrap" />
+                    <Button Text="Go online" Command="{Binding GoOnlineCommand}" HorizontalOptions="Start"
+                            BackgroundColor="{StaticResource Primary}" TextColor="White" FontAttributes="Bold"
+                            CornerRadius="10" MinimumHeightRequest="44" Padding="16,0" AutomationId="HomeFreeNudgeGoOnline"
+                            SemanticProperties.Description="Go online with a licence key and keep your records" />
+                </VerticalStackLayout>
+            </Border>
+
             <!-- 2. SyncChip (Slice 4): honest sync state; tap for details (hidden in Free) -->
             <Border x:Name="SyncChip" x:DataType="vm:SyncStatusViewModel" BackgroundColor="White" Stroke="{StaticResource Gray300}"
                     StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14"
