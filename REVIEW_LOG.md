@@ -3628,3 +3628,51 @@ No temp artifacts. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — mandatory gates PASS; P2 fixture consistency fixed; commit authorized.
+
+## Ralph Balanced — re-verify unpushed D3 OfficeTools/ShopDisplay (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **1** commit
+  - `f883767` Add web-plan D3 OfficeTools/ShopDisplay entitlements and upsell UI.
+- Postgres accepting; commit auth: yes (user: rerun the loop on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: f883767 Add web-plan D3 OfficeTools/ShopDisplay entitlements and upsell UI.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read OfficeToolsRules/UpsellModel/Unlocked; fixture grep | none new | Starter fixtures clear office flags (holds from `f883767`) |
+| 2 Edge | PASS | PlanCatalog probe; OfficeToolsTests 44; Plan_gating 7 | none | starter F/F; workshop T/F; production T/T |
+| 3 Security | PASS | 403 helpers; fail-closed plan resolve | none | — |
+| 4 Senior | PASS | class C; Release warnaserror App/Web/Api | none | residual: no OW consumer yet |
+| 5 UI/UX | PASS | Upsell owner link / manager ask (probe + UpsellPartialTests) | none | Reports still uses `_ShowUpsell` |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Web/Api.Tests Release `-warnaserror` | 0W/0E |
+| Lint | PASS | same | 0 warnings |
+| Test | PASS | App 509; Web 276; Api Plan_gating 7 | all Passed |
+| Perf | N/A | class C | — |
+
+### Findings
+**Fixed:** none (clean re-verify).
+**Dismissed:** holds from `f883767` (fixture P2 closed; catalog matrix).
+**Open:** none blocking. Residual: feature endpoints not yet consuming gates.
+**Out-of-scope:** Who owes me / photos.
+
+### Teardown
+Removed `/tmp/nb-d3probe` scratch. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — clean re-verify of unpushed D3; no product changes.
