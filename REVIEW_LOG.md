@@ -3676,3 +3676,55 @@ Removed `/tmp/nb-d3probe` scratch. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — clean re-verify of unpushed D3; no product changes.
+
+## Ralph Balanced — re-verify recently pushed web D1–D3 stack (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: recently pushed on `origin/PlanNameCatalogue` — product `fb0d9be`..`f883767` (D1 documents, D2 filters, D3 entitlements)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` @ `56ed111` · **in sync** with origin (ahead 0)
+- `git fetch origin PlanNameCatalogue` — FETCH_HEAD matches HEAD
+- Range: shared infra group (web-plan order 1); ~47 files / +2087 (excl. REVIEW_LOG)
+- Postgres accepting; commit auth: yes (user: rerun the loop on recently pushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline fb0d9be^..f883767
+out: f883767 D3 OfficeTools/ShopDisplay
+     dd44c11 D2 re-verify
+     841d00d D2 filters
+     db1a874 D1 re-verify
+     fb0d9be D1 documents
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read QueryText/DownloadedDocument/OfficeToolsRules/_ShowUpsell | none new | prior P2s closed in product commits (path unescape, TextCut, Starter fixtures) |
+| 2 Edge | PASS | App filter 111; DocumentDownload/FilterQuery/Upsell/Reports 34 | none | no stale `Unlocked with { CanReports = false }` alone |
+| 3 Security | PASS | IsSafeApiPath still iterative unescape; EscapeDataString; plan fail-closed | none | — |
+| 4 Senior | PASS | class C; Release warnaserror App/Web/Api | none | no OW consumer yet (intentional) |
+| 5 UI/UX | PASS | print.css + _ShowUpsell aria-labelledby; Reports uses partial | none | — |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Web/Api.Tests Release `-warnaserror` | 0W/0E |
+| Lint | PASS | same | 0 warnings |
+| Test | PASS | App 509; Web 276; Api DocumentResponses+Plan_gating 10 | all Passed |
+| Perf | N/A | class C — shared helpers unused by hot endpoints | — |
+
+### Findings
+**Fixed:** none (clean re-verify of pushed stack).
+**Dismissed:** holds from `fb0d9be` / `841d00d` / `f883767` and prior unpushed re-verifies.
+**Open:** none blocking. Residual: D1–D3 have no OW/R/O feature consumers yet.
+**Out-of-scope:** photos; Who owes me implementation.
+
+### Teardown
+No temp artifacts. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — recently pushed D1–D3 clean; no product changes.
