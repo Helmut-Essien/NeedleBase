@@ -8,14 +8,14 @@
 
 **Effective date:** 1 January 2027
 
-**Last updated:** 26 November 2026
+**Last updated:** 1 December 2026
 
 ## 1. Definitions
 
 - **NeedleBase / the Service**: the NeedleBase software for tailors, seamstresses, dressmakers and fashion workshop owners, including the Android app, the website, and the application programming interface (API) that syncs them.
 - **Business**: a tailoring or fashion workshop that registers for NeedleBase.
 - **Owner**: the person who registers a Business and controls its account. **Staff**: people the Business authorises under roles such as Owner, Manager or Tailor.
-- **Business Data**: information entered by or for a Business, including customer records, body measurements, sewing orders and payment records.
+- **Business Data**: information entered by or for a Business, including customer records, body measurements, sewing orders, payment records and expense records.
 - **Licence key**: a key issued for a Business that allows it to use the Service, and that may carry a plan, a trial or complimentary period, or an expiry date.
 - **Personal data** has the meaning in the Data Protection Act, 2012 (Act 843): data about an individual who can be identified from that data, or from that data and other information.
 

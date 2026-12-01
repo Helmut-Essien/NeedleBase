@@ -33,13 +33,15 @@ The Terms include the published plan prices (excluding VAT), a 30-day notice bef
 
 **Customer email (26 November 2026):** Privacy Policy and Terms (all three copies each) describe optional customer email, a separate email opt-in, transactional order-status and payment-receipt emails (receipt may include a PDF attachment generated on send, not stored in blob), and that this is not marketing. Keep `docs/legal/`, web `/Privacy` `/Terms`, and MAUI Privacy/Terms pages in sync.
 
-**Still pending:** the Play Store privacy form. Free phone-only mode, "Save a copy", paid export, usage meters, upgrading from Free, paid-plan emails, PDF receipts (phone share) and customer email channel are built. Workshop step 7: photos (Cloudflare R2) and profit/monthly reports **not built**.
+**Expenses (1 December 2026, applied after the user's sign-off):** Terms "Business Data" definition now includes expense records (all three copies). Privacy Policy section 2 (all three copies) has an "Expense records" item: money paid out, type of cost, date, optional note and order link, who recorded or voided it, Owner and Managers only, and that a note may name a member of staff (e.g. "Kofi's pay") so notes should stay to what the shop needs. The landing Workshop highlight now reads "Monthly reports with profit after costs" (Production says "Everything in Workshop"). Prices unchanged. The final legal text should still be reviewed by the user or their lawyer.
+
+**Still pending:** the Play Store privacy form. Free phone-only mode, "Save a copy", paid export, usage meters, upgrading from Free, paid-plan emails, PDF receipts (phone share), customer email channel, profit/monthly reports and expenses are built. Workshop step 7: photos (Cloudflare R2) **not built**.
 
 ## Contacts and facts already confirmed
 
 - Legal operator: HelmutCode Solutions (brand: HelmutCode). Address: YN13 Flask Street, Ghana.
 - Email: helmutessien@gmail.com. WhatsApp: +233 50 078 5153 (also the data-protection contact; no named Data Protection Supervisor is claimed).
 - Hosting: MonsterASP.NET in Europe (needlebase.runasp.net). Email: Gmail SMTP or Resend. WhatsApp notices: Meta.
-- Licence keys are issued off the app after WhatsApp or email contact. The public landing page and the Terms show the published plan prices (excluding VAT). No in-app billing. Effective date of the published documents: 1 January 2027; do not present them as already in force before that date. Terms last updated: 26 November 2026. Privacy Policy last updated: 26 November 2026.
+- Licence keys are issued off the app after WhatsApp or email contact. The public landing page and the Terms show the published plan prices (excluding VAT). No in-app billing. Effective date of the published documents: 1 January 2027; do not present them as already in force before that date. Terms last updated: 1 December 2026. Privacy Policy last updated: 1 December 2026.
 - Shop data on the hosted service is kept one year after a shop stops using NeedleBase (if no deletion request), then deleted. Audit log default: 730 days. Verified deletion or copy requests: normally within 30 days.
 - Minimum age for shop accounts: 18.

@@ -38,7 +38,7 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
 
-        AssertPublishedLegalCommon(html, lastUpdated: "26 November 2026");
+        AssertPublishedLegalCommon(html, lastUpdated: "1 December 2026");
         Assert.Contains("<h1>NeedleBase Privacy Policy</h1>", html);
         Assert.Equal(1, CountIgnoreCase(html, "<h1"));
         Assert.Contains("do <strong>not</strong> include a way to take or upload a customer photo", html);
@@ -53,6 +53,48 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Contains("href=\"/account/delete\"", html);
         Assert.Contains("tailors, seamstresses, dressmakers and fashion workshop owners", html);
         Assert.DoesNotContain("sewing shops", html);
+        Assert.Contains("<strong>Expense records:</strong> money the shop paid out", html);
+        Assert.Contains("Only the Owner and Managers can see expense records.", html);
+        Assert.Contains("(including customer, measurement, order, payment and expense records, WhatsApp settings and staff sign-in accounts)", html);
+        Assert.Contains("(including customer, order, payment and expense records) for <strong>one year</strong>", html);
+        Assert.Contains("keep customer, measurement, order, payment and expense records", html);
+        Assert.Contains("A note may name a member of staff (for example \"Kofi's pay\"), so keep notes to what the shop needs", html);
+    }
+
+    [Fact]
+    public void Legal_copies_in_docs_and_the_phone_app_carry_the_expense_wording()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "NeedleBase.sln")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        Assert.NotNull(root);
+        string Read(string relative) => File.ReadAllText(Path.Combine(root!, relative));
+        const string businessData = "sewing orders, payment records and expense records.";
+        Assert.Contains(businessData, Read("docs/legal/terms-and-conditions.md"));
+        Assert.Contains(businessData, Read("src/NeedleBase.Mobile/Views/TermsPage.xaml"));
+        Assert.Contains("**Expense records:**", Read("docs/legal/privacy-policy.md"));
+        Assert.Contains("Expense records: money the shop paid out", Read("src/NeedleBase.Mobile/Views/PrivacyPage.xaml"));
+        const string deletion = "including customer, measurement, order, payment and expense records, WhatsApp settings and staff sign-in accounts";
+        Assert.Contains(deletion, Read("docs/legal/privacy-policy.md"));
+        Assert.Contains(deletion, Read("src/NeedleBase.Mobile/Views/PrivacyPage.xaml"));
+        const string oneYear = "including customer, order, payment and expense records";
+        Assert.Contains(oneYear, Read("docs/legal/privacy-policy.md"));
+        Assert.Contains(oneYear, Read("src/NeedleBase.Mobile/Views/PrivacyPage.xaml"));
+        const string purpose = "keep customer, measurement, order, payment and expense records";
+        Assert.Contains(purpose, Read("docs/legal/privacy-policy.md"));
+        Assert.Contains(purpose, Read("src/NeedleBase.Mobile/Views/PrivacyPage.xaml"));
+        foreach (var file in new[] { "docs/legal/terms-and-conditions.md", "docs/legal/privacy-policy.md" })
+        {
+            Assert.Contains("**Last updated:** 1 December 2026", Read(file));
+        }
+
+        foreach (var file in new[] { "src/NeedleBase.Mobile/Views/TermsPage.xaml", "src/NeedleBase.Mobile/Views/PrivacyPage.xaml" })
+        {
+            Assert.Contains("Last updated: 1 December 2026", Read(file));
+        }
     }
 
     [Fact]
@@ -62,7 +104,7 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
 
-        AssertPublishedLegalCommon(html, lastUpdated: "26 November 2026");
+        AssertPublishedLegalCommon(html, lastUpdated: "1 December 2026");
         Assert.Contains("<h1>NeedleBase Terms and Conditions</h1>", html);
         Assert.Equal(1, CountIgnoreCase(html, "<h1"));
         Assert.Contains("no in-app billing", html);
@@ -73,6 +115,7 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Contains("Free plan", html);
         Assert.Contains("Save a copy", html);
         Assert.Contains("view and export its Business Data", html);
+        Assert.Contains("sewing orders, payment records and expense records.", html);
         Assert.Contains("complimentary key or a different fee", html);
         Assert.Contains("Customer email updates are separate from WhatsApp", html);
         Assert.Contains("PDF attachment", html);

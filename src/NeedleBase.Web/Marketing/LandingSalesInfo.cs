@@ -95,7 +95,7 @@ public static class LandingSalesInfo
                 new("Staff job and due emails"),
                 new("A weekly summary with balances owed"),
                 new("PDF payment receipts"),
-                new("Monthly reports of money in and owed")
+                new("Monthly reports with profit after costs")
             ],
             ComingSoonNote: "Coming soon: photos",
             Featured: true),
