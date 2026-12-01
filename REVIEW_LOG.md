@@ -3283,3 +3283,53 @@ Removed `/tmp/nb-ralph-pdf2-*.log` and `/tmp/nb-ralph-pdf2-TestResults`. No `.cu
 
 ### Status
 **COMPLETE WITH NOTES** — clean re-verify of unpushed commits; gates PASS; no product changes.
+
+## Ralph Balanced — web portal + photos plans (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: working-tree skills/docs (web-plan*, photos-plan, uiux/phases pointers)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · in sync with origin before commit
+- Slice: new `photos-plan.md` + `web-plan.md` and feature docs; updates to plans/phases/uiux/web/standing-rules
+- Projects touched: **none** (`.cursor/skills` only)
+- Commands: CI `detect-changes.sh` treats `.cursor/*` and `*.md` as docs-only (`any=false`) — no Build/Test jobs
+- Runtime: N/A (no code/DB)
+- Commit auth: yes (this prompt)
+
+### Snapshot (iteration 1)
+```
+cmd: git status --porcelain
+out: 8 modified skills + 7 untracked plan docs under needlebase-plans/
+cmd: git diff --stat
+out: 8 files, 87 insertions(+), 13 deletions(-) (pre-untracked)
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | link crawl 161 OK/0 missing; Read CreateAsync; grep upload vs D14 | P2 High: `web-screens.md` said Order photos "view, upload, delete" vs photos D14 no web upload | `OrderService.CreateAsync` has no role gate (`OrderService.cs:159+`) — code-gaps P-3 claim holds |
+| 2 Edge | PASS | W13–W16 table order; journeys stubs say not run | P3 W13 listed after W16 (reordered) | — |
+| 3 Security | PASS | plans mark legal PROPOSED; no secrets in slice | none | R2/presign details are plan-only |
+| 4 Senior | PASS | class C; docs-only CI classification | none blocking | "Still to verify before building" left intentional |
+| 5 UI/UX | PASS | ia/journeys/web-screens planned stubs | fixed upload wording | Pass 5 applies to docs describing UI |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | N/A | docs-only paths (`.cursor/*`, `*.md`) per `detect-changes.sh` | `any=false` on 15 slice paths |
+| Lint | N/A | no skill markdown linter defined in repo | — |
+| Test | N/A | no test projects touched | — |
+| Perf | N/A | class C — documentation only | — |
+
+### Findings
+**Fixed:** P2 web-screens Order photos → "view + delete only; no web upload in 7c" (`web-screens.md:132`); W13–W16 table order in `web-plan.md`.
+**Dismissed:** relative links resolve; CreateAsync role claim verified; J7 already implies phone upload + web view/delete.
+**Open:** none blocking. Plans' § "Still to verify before building" remain pre-code checklist items.
+**Out-of-scope:** implementing any planned feature.
+
+### Teardown
+No temp artifacts. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — docs-only gates N/A with evidence; no open P0/P1; product committed as `3a9047e`.
