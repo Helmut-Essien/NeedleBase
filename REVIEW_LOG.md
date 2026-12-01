@@ -3229,3 +3229,57 @@ Removed `/tmp/nb-ralph-pdf-*.log` and `/tmp/nb-ralph-pdf-TestResults`. No `.curs
 
 ### Status
 **COMPLETE WITH NOTES** — gates PASS; product committed as `07c8192`; open product question on Starter PDF email entitlement.
+
+## Ralph Balanced — re-verify unpushed receipt PDF + void email (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **3** commits
+  - `07c8192` Polish receipt PDFs, void correction emails, and legal correction copy.
+  - `420af25` Record Ralph Balanced pass for receipt PDF and void correction email.
+  - `ef0a422` Gate receipt email PDFs on PdfReceipts and harden share copy.
+- Product slice: A5 Noto PDF, garments, void correction email, PdfReceipts gate, legal correction wording
+- Gates: Release `-warnaserror` App/Api/Web/Mobile; Domain/App/Api/Web/Mobile tests; Postgres `:5435`
+- Commit auth: yes (user: rerun the loop on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: ef0a422 Gate receipt email PDFs on PdfReceipts and harden share copy.
+     420af25 Record Ralph Balanced pass for receipt PDF and void correction email.
+     07c8192 Polish receipt PDFs, void correction emails, and legal correction copy.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | python holds: PdfReceipts gate, attachPdf, CancelledLine, void-strike null-guard | none new | SYNC_CHECKS PASS |
+| 2 Edge | PASS | Starter no-PDF + cancelled paths still in tree | none | — |
+| 3 Security | PASS | HtmlEncode present; font embed LogicalName | none | — |
+| 4 Senior | PASS | class C; prior residual opt-out-after-receipt still Open note | none blocking | — |
+| 5 UI/UX | PASS | A5 receipt + legal correction copies present | none | — |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Api/Web/Mobile.Tests Release `-warnaserror` | 0 Warning(s) 0 Error(s) |
+| Lint | PASS | same `-warnaserror` | 0 Warning(s) |
+| Test | PASS | Domain 116; App 431; Api 393; Web 248; Mobile 463 | Failed 0 |
+| Perf | N/A | class C | — |
+
+### Findings
+**Fixed:** none (clean re-verify).
+**Dismissed:** holds from `07c8192` / `ef0a422` (PdfReceipts gate, cancelled banner/line, void-strike guard).
+**Open:** opt-out after receipt still suppresses void correction (consent fail-closed; product/legal note).
+**Out-of-scope:** P3 layout Fit / hMetrics / font recompress.
+
+### Teardown
+Removed `/tmp/nb-ralph-pdf2-*.log` and `/tmp/nb-ralph-pdf2-TestResults`. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE WITH NOTES** — clean re-verify of unpushed commits; gates PASS; no product changes.
