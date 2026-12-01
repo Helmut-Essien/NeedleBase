@@ -3079,3 +3079,52 @@ Removed `/tmp/nb-ralph4-*.log`. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — clean re-verify of unpushed commits; gates PASS; no product changes.
+
+## Ralph Balanced — expenses legal + landing wording (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: working-tree diff (expenses Terms/Privacy + Workshop landing)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · up to date with origin before commit
+- Slice: docs/legal + web/MAUI Privacy/Terms + `LandingSalesInfo` Workshop highlight + Web.Tests + plans skill notes
+- Commands (from CI/README): `dotnet build … -c Release --no-incremental -warnaserror`; `dotnet test … -c Release --no-build`
+- Runtime: Java 17 present; Postgres CI port 5435 not required for Web.Tests; no browser needed
+- Commit auth: yes (this prompt)
+
+### Snapshot (iteration 1, pre-fix)
+```
+cmd: git status --porcelain
+out: 12 modified files (skills, docs/legal, Privacy/Terms web+mobile, LandingSalesInfo, LandingPageTests, LegalPagesTests)
+cmd: git diff --stat
+out: 12 files changed, 68 insertions(+), 27 deletions(-)
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | python sync check across 3 Privacy copies; Read LegalPagesTests | P2 High: one-year retention omitted expenses while Owner deletion listed them (`privacy-policy.md:67` pre-fix) | Landing old highlight gone (`LandingSalesInfo.cs`) |
+| 2 Edge | PASS | three-copy grep for Last updated / Business Data / Expense records | P2 Medium: Act 843 purpose still "order and payment records" only (`privacy-policy.md:40`) | §4 "payment and related records" still covers expenses via "related" |
+| 3 Security | PASS | Privacy/Terms.cshtml script/target=_blank check | none | 0 `<script>`; wa.me links keep `rel="noopener noreferrer"` |
+| 4 Senior | PASS | class C; LegalPagesTests lock docs+phone; expenses-plan §8 applied flags | none blocking | README.md still says reports record no costs — Out-of-scope |
+| 5 UI/UX | PASS | landing highlight + static legal Labels/cshtml | none | copy-only; LineBreakMode WordWrap unchanged |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `dotnet build tests/NeedleBase.Web.Tests/… -c Release --no-incremental -warnaserror` (+ Mobile.Tests same) | `0 Warning(s) 0 Error(s)` BUILD_EXIT:0 / MOBILE_BUILD_EXIT:0 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | `dotnet test tests/NeedleBase.Web.Tests/… -c Release --no-build` | Passed 248 Failed 0; TEST_EXIT:0 |
+| Perf | N/A | class C — static legal/marketing copy | — |
+
+### Findings
+**Fixed:** P2 one-year retention + purpose list now include expense records in all three Privacy copies; LegalPagesTests asserts both.
+**Dismissed:** §4 offline sentence uses "related records"; XSS sinks absent on legal pages.
+**Open:** none blocking. P3 residual: staff-delete parenthetical still says "customer, order and payment records stay" (expenses also stay; wording incomplete but accurate enough).
+**Out-of-scope:** root `README.md` Workshop status still says NeedleBase records no costs yet.
+
+### Teardown
+Removed `/tmp/nb-ralph-legal-*.log`, `/tmp/nb-ralph-legal-TestResults`. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; product committed as `b58816c`; residual P3 staff-stay wording + README costs line.
