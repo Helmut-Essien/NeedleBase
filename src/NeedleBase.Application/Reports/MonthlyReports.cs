@@ -17,6 +17,10 @@ public static class ReportRules
     public const string NotAllowedCode = "REPORTS_NOT_ALLOWED";
     public const string ForbiddenCode = "REPORTS_FORBIDDEN";
     public const string MonthInvalidCode = "REPORT_MONTH_INVALID";
+    public const string RangeInvalidCode = "REPORT_RANGE_INVALID";
+
+    /// <summary>Longest closed Accra date range for reports and office downloads (web-plan D2 / web-reports).</summary>
+    public const int MaxRangeMonths = 24;
 
     public const string NotAllowedMessage = "Monthly reports come with the Workshop and Production plans.";
 
@@ -31,6 +35,7 @@ public static class ReportRules
         role == BusinessRole.Owner ? NotAllowedMessage : NotAllowedStaffMessage;
     public const string ForbiddenMessage = "Only the owner or a manager can see monthly reports.";
     public const string MonthInvalidMessage = "Pick a month from January 2020 up to this month.";
+    public const string RangeInvalidMessage = "Choose a start date before the end date, up to 24 months apart.";
 
     /// <summary>Shown with the profit figure when the month has expenses.</summary>
     public const string ProfitNote =
@@ -92,6 +97,54 @@ public static class ReportRules
         month = FirstOfMonth(month);
         return (BusinessTime.StartOfDayUtc(month.AddMonths(-(TrendMonths - 1))), BusinessTime.StartOfDayUtc(month.AddMonths(1)));
     }
+
+    /// <summary>
+    /// Closed Accra date range for reports and downloads (web-plan D2). Both ends required (<c>yyyy-MM-dd</c>),
+    /// from ≤ to, not before <see cref="EarliestMonth"/>, not after today, and at most <see cref="MaxRangeMonths"/> apart.
+    /// </summary>
+    public static bool TryResolveRange(string? fromText, string? toText, DateOnly today, out DateOnly from, out DateOnly to)
+    {
+        from = default;
+        to = default;
+        var parsedFrom = FilterDates.TryParse(fromText);
+        var parsedTo = FilterDates.TryParse(toText);
+        if (parsedFrom is null || parsedTo is null)
+        {
+            return false;
+        }
+
+        return TryResolveRange(parsedFrom, parsedTo, today, out from, out to);
+    }
+
+    /// <summary>Same rules as the string overload when the dates are already parsed (or bound from the query).</summary>
+    public static bool TryResolveRange(DateOnly? fromValue, DateOnly? toValue, DateOnly today, out DateOnly from, out DateOnly to)
+    {
+        from = default;
+        to = default;
+        if (fromValue is not { } start || toValue is not { } end)
+        {
+            return false;
+        }
+
+        if (start < EarliestMonth || end < EarliestMonth || start > today || end > today || start > end)
+        {
+            return false;
+        }
+
+        // Inclusive: 1 Jan 2024 → 1 Jan 2026 is exactly 24 months; one day later is too long.
+        if (end > start.AddMonths(MaxRangeMonths))
+        {
+            return false;
+        }
+
+        from = start;
+        to = end;
+        return true;
+    }
+
+    /// <summary>"01 Nov 2026 to 30 Nov 2026" for headers and page titles (en-GH).</summary>
+    public static string RangeLabel(DateOnly from, DateOnly to) =>
+        $"{from.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GH"))} to {to.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GH"))}";
 }
 
 /// <summary>An order created in the report window. <see cref="PaidToDate"/> = all its non-voided payments, any date.</summary>

@@ -20,7 +20,7 @@ public class IndexModel : AppPageModel
     public PaginatedResponse<PaymentListItemDto>? Result { get; private set; }
 
     public PagerModel? Pager => Result is null ? null : new PagerModel("/Payments", Result.Page, Result.TotalPages, Result.TotalCount,
-        new Dictionary<string, string?>());
+        FilterQuery.Of());
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {

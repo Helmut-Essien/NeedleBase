@@ -70,17 +70,13 @@ public class IndexModel : AppPageModel
         Query(Category));
 
     /// <summary>Query values for links that keep the page's filters (category replaced by <paramref name="category"/>).</summary>
-    public Dictionary<string, string?> Query(string? category) => new()
-    {
-        ["month"] = IsOrderView ? null : MonthKey,
-        ["orderId"] = IsOrderView ? OrderId : null,
-        ["category"] = category,
-        ["voided"] = IncludeVoided ? null : "false"
-    };
+    public IReadOnlyDictionary<string, string?> Query(string? category) => FilterQuery.Of(
+        ("month", IsOrderView ? null : MonthKey),
+        ("orderId", IsOrderView ? OrderId : null),
+        ("category", category),
+        ("voided", IncludeVoided ? null : "false"));
 
-    public string FilterUrl(string? category) =>
-        "/Expenses?" + string.Join('&', Query(category).Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
-            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value!)}"));
+    public string FilterUrl(string? category) => FilterQuery.Path("/Expenses", Query(category));
 
     /// <summary>Same filters, another month.</summary>
     public string MonthUrl(string monthKey) =>

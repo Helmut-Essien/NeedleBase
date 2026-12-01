@@ -69,7 +69,7 @@ public class IndexModel : PageModel
 - `TokenRefreshHandler`: read the token from `ctx.User` (never `AuthenticateAsync` per call — pages fetch in parallel); refresh + sign-out only inside the per-user lock; retry only connection-refused (never replay a timed-out PATCH/POST). Bare 502/503/504 → `ApiResult.Offline`.  
 - `UnauthorizedRedirectHandler` only logs; the page redirects on 401 via `AppPageModel.Fail`.  
 - Signed-in Razor pages get `Cache-Control: no-store` (middleware, pages only). `UseForwardedHeaders` is the first middleware. Status-code pages re-execute `/Error?code=` (400 = expired form copy).  
-- Paging query key is `p` (Razor Pages reserves `page`); `_Pager` partial + `PagerModel`.  
+- Paging query key is `p` (Razor Pages reserves `page`); `_Pager` partial + `PagerModel` via `FilterQuery` (web-plan D2). Query text: `QueryText.Normalize`; Accra dates: `FilterDates` / `ReportRules.TryResolveRange` (max 24 months).  
 - Role gating: `User.CanSeePayments()` (Owner/Manager) **and** the Api's answer (e.g. dashboard `Money` null) must both allow money. Nav (`_NavLinks`) lists only built pages.  
 - Tables use `nb-table nb-table--cards` with `data-label` on each cell (cards below 768px). Status chips: `_StatusChip` partial.  
 - Tests: `tests/NeedleBase.Web.Tests` — `FakeApi` for page models; `RenderTests` boots the real app with a test auth scheme to render pages (no network, no data).  
@@ -89,7 +89,7 @@ Run **both** processes for local dev.
 
 - [needlebase-api](../needlebase-api/SKILL.md)  
 - [needlebase-architecture](../needlebase-architecture/SKILL.md)  
-- **Planned, not built:** web portal extras — [web-plan.md](../needlebase-plans/web-plan.md) (decided 1 Dec 2026: web create forms for customers/orders/payments, online-only, every paid plan; `OfficeTools` extras on Workshop/Production; `ShopDisplay` on Production) and order photos on Order details — [photos-plan.md](../needlebase-plans/photos-plan.md). Don't describe these as existing.
+- **Web portal extras:** [web-plan.md](../needlebase-plans/web-plan.md) — **D1–D2 built** (documents + filter/query helpers); D3 entitlements and feature groups still planned (web create forms, `OfficeTools`, `ShopDisplay`). Order photos — [photos-plan.md](../needlebase-plans/photos-plan.md), not started. Don't describe unbuilt features as existing.
 
 ## Activity (22 Oct 2026)
 

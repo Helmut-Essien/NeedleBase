@@ -3483,3 +3483,51 @@ Removed `/tmp/nb-pathprobe` probe scratch. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — clean re-verify of unpushed D1; no product changes.
+
+## Ralph Balanced — web-plan D2 filter/query helpers (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: working-tree D2 (QueryText, FilterDates, TryResolveRange, FilterQuery, list-page wiring)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` @ `db1a874` (tracks origin)
+- Dirty D2 slice + skill notes; Postgres `needlebase-postgres-1` :5435 accepting
+- Commands: `dotnet build … -c Release --no-incremental -warnaserror`; `dotnet test … -c Release` (ci.yml); lint = warnaserror
+- Projects: Application, Web (+ tests)
+- Commit auth: yes (this prompt)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: M skills + MonthlyReports + Activity/Customers/Expenses/Orders/Pager/Payments
+     ?? FilterDates.cs QueryText.cs FilterQuery.cs FilterQueryTests (App+Web)
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read QueryText/FilterDates/TryResolveRange/FilterQuery; Activity/Expenses wiring | P2: QueryText `t[..max]` could split emoji (`QueryText.cs`) | UtcWindow assumes from≤to — documented caller contract |
+| 2 Edge | PASS | FilterQueryTests (range 24mo, blank, future, emoji); Web FilterQuery tests | none after fix | leap AddMonths covered by 2024-01-31 case |
+| 3 Security | PASS | Path uses EscapeDataString; page paths hardcoded by callers | none | no secrets; filter text length-capped |
+| 4 Senior | PASS | class C; TextCut reuse; docs updated | none | Expenses.MonthUrl still hand-built (P3 residual) |
+| 5 UI/UX | PASS | no .cshtml/.css in slice; `_Pager` aria-label unchanged | none | URL builders only |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Web.Tests Release `--no-incremental -warnaserror` | 0W/0E |
+| Lint | PASS | same (`-warnaserror`) | 0 warnings |
+| Test | PASS | App 498; Web 272 | all Passed |
+| Perf | N/A | class C — string helpers / URL build | — |
+
+### Findings
+**Fixed:** P2 `QueryText.Normalize` uses `TextCut.Max` so length caps never leave a lone UTF-16 surrogate (`QueryText.cs:1-20`); test `Query_text_does_not_split_an_emoji`.
+**Dismissed:** TryResolveRange rules match web-reports copy; FilterQuery drops `p` from Of() so pager owns the page key.
+**Open:** none blocking. Residual P3: `Expenses.MonthUrl` still concatenates by hand; `FilterDates` duplicates 2020-01-01 floor vs `ReportRules.EarliestMonth`.
+**Out-of-scope:** D3 entitlements; OW/R feature consumers.
+
+### Teardown
+No temp artifacts. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — mandatory gates PASS; P2 surrogate fix closed; commit authorized.

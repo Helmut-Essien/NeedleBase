@@ -1,6 +1,6 @@
 # Web portal extras — umbrella plan (simple on the phone, rich on the web)
 
-**Status: plan written 1 Dec 2026; all decisions taken by the user 1 Dec 2026 (four explicit choices — web can create and record W1, import on every paid plan W11, email reminder drafts to any customer with an email W12, regulars/not-seen-lately numbers W13 — and every other recommendation accepted, including the `OfficeTools`/`ShopDisplay` plan flags W5); not started.** Single source of truth for the web portal extras. Feature detail lives in the linked docs; other skills only point here. Do not start coding until the user asks, and clear the "Still to verify before building" list in §11 first. Follow [standing-rules.md](../standing-rules.md). Legal wording in §9 is **PROPOSED, not applied**.
+**Status: plan written 1 Dec 2026; all decisions taken by the user 1 Dec 2026 (four explicit choices — web can create and record W1, import on every paid plan W11, email reminder drafts to any customer with an email W12, regulars/not-seen-lately numbers W13 — and every other recommendation accepted, including the `OfficeTools`/`ShopDisplay` plan flags W5); D1–D2 built 1 Dec 2026, remaining groups not started.** Single source of truth for the web portal extras. Feature detail lives in the linked docs; other skills only point here. Do not start the next group until the user asks, and clear the "Still to verify before building" list in §11 before feature work. Follow [standing-rules.md](../standing-rules.md). Legal wording in §9 is **PROPOSED, not applied**.
 
 Why: the phone is the tool at the counter and on the cutting table; it must stay quick and work offline. The owner's office work — chasing money, planning the week, reviewing staff, preparing figures for an accountant — is easier on a big screen. Making the web the "office desk" gives Workshop (GH₵150/month) clear extra value over Starter without taking anything away from the phone.
 
@@ -229,7 +229,7 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 - Print stylesheet `wwwroot/css/print.css` (`@media print`: hide sidebar/filters/buttons, black text, table borders, page-break rules, shop name + printed date header via CSS `@page` margin boxes where supported).
 - Audit: `export.csv_downloaded` / `document.pdf_downloaded` (what, filter summary; throttled like `access.*_viewed`).
 
-**D2 — Shared filter/query patterns:** query-string binding helpers, Accra date-range validation (`ReportRules.TryResolveRange`, max 24 months, from ≤ to, not before 2020-01-01), paging partial `_Pager` (exists).
+**D2 — Shared filter/query patterns** — **D2 built 1 Dec 2026**: `Application/Common/QueryText` (trim/length-cap), `FilterDates` (`yyyy-MM-dd` parse/format + Accra UTC half-open window); `ReportRules.TryResolveRange` / `RangeLabel` / `RangeInvalidCode` (`REPORT_RANGE_INVALID`, max 24 months, from ≤ to, not before `EarliestMonth`, not after today); web `FilterQuery` (omit blanks, page key `p`) + existing `_Pager` / `PagerModel` wired through it; Orders/Customers/Activity/Expenses/Payments list pages use the helpers. Tests: `Application.Tests/FilterQueryTests`, `Web.Tests/FilterQueryTests`. First feature consumers: OW, R2 range reports, O1 order filters.
 
 **D3 — Entitlements:** `PlanEntitlements.OfficeTools`, `.ShopDisplay`; `SubscriptionStatusDto.CanOfficeTools`, `.CanShopDisplay`; `IPlanAccess` checks; web `ShowUpsell` partial with role-aware copy. Error codes `OFFICE_TOOLS_NOT_ALLOWED`, `SHOP_DISPLAY_NOT_ALLOWED` (403).
 
@@ -250,7 +250,7 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 
 | Order | Chunk group | Effort | Depends on |
 |-------|-------------|--------|------------|
-| 1 | **D1–D3** shared documents, filters, entitlements — **D1 built 1 Dec 2026**; D2, D3 planned | M | — |
+| 1 | **D1–D3** shared documents, filters, entitlements — **D1–D2 built 1 Dec 2026**; D3 planned | M | — |
 | 2 | **Who owes me + statements + reminders** (OW1–OW6) | M | D1, D3 |
 | 3 | **Create on the web** (WC1–WC7): new/edit customer, new order + deposit, record payment, void, cancel | **L** | D3 (read-only/role checks exist); owes page for the "Record payment" row action; customer details page C2 is nice-to-have (WC2 ships a minimal one if C2 isn't built) |
 | 4 | **Orders filters, bulk, CSV; morning view** (O1–O4, M1–M2) | M | D1, D3; owes API for "Top owing" |

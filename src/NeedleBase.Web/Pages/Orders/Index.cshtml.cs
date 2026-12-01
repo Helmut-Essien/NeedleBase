@@ -35,13 +35,13 @@ public class IndexModel : AppPageModel
             .Concat(OrderStatus.All.Select(s => (s, OrderStatus.DisplayName(s)))).ToList();
 
     public PagerModel? Pager => Result is null ? null : new PagerModel("/Orders", Result.Page, Result.TotalPages, Result.TotalCount,
-        new Dictionary<string, string?> { ["search"] = Search, ["status"] = Status, ["assigned"] = MineOnly ? "me" : null });
+        FilterQuery.Of(("search", Search), ("status", Status), ("assigned", MineOnly ? "me" : null)));
 
     public bool Filtered => !string.IsNullOrWhiteSpace(Search) || !string.IsNullOrWhiteSpace(Status) || MineOnly;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        Search = Normalize(Search, 100);
+        Search = QueryText.Normalize(Search, 100);
         Status = StatusOptions.Any(o => o.Value == Status) ? Status : null; // unknown values are ignored, not sent
         Assigned = MineOnly ? "me" : null;
         var result = await _api.ListOrdersAsync(
@@ -56,9 +56,6 @@ public class IndexModel : AppPageModel
         return Page();
     }
 
-    internal static string? Normalize(string? text, int max)
-    {
-        var t = text?.Trim();
-        return string.IsNullOrEmpty(t) ? null : t.Length > max ? t[..max] : t;
-    }
+    /// <summary>Kept for existing tests; prefer <see cref="QueryText.Normalize"/>.</summary>
+    internal static string? Normalize(string? text, int max) => QueryText.Normalize(text, max);
 }
