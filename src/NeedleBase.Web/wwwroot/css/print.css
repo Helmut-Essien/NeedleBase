@@ -1,0 +1,133 @@
+/*
+  Print stylesheet for office documents (web-plan D1). Loaded with media="print" after site.css, so it only
+  applies when printing. Builds on the small print block in site.css: content only, black on white, clear
+  table borders, header rows repeated on every page, rows never split across pages.
+  Pages opt out of printing parts with .nb-no-print; print-only parts use Bootstrap's "d-none d-print-block".
+*/
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm 16mm;
+}
+
+@media print {
+  .nb-appbar, .nb-sidebar, .nb-scrim, .skip-link, .nb-footer, .nb-filters, .nb-pager, .nb-segmented,
+  .nb-no-print, .btn, button, nav, input[type="checkbox"], .alert-dismissible .btn-close {
+    display: none !important;
+  }
+
+  html, body, .nb-shell, .nb-content, .nb-main {
+    background: #fff !important;
+    color: #000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    display: block !important;
+    font-size: 10.5pt;
+    line-height: 1.35;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Print-only header: shop name and printed date (set in _Layout). */
+  .nb-print-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1.5pt solid #247a2b;
+    padding-bottom: 4pt;
+    margin-bottom: 10pt;
+    font-size: 9pt;
+  }
+
+  .nb-print-header b {
+    font-size: 12pt;
+  }
+
+  h1, .nb-page-title {
+    font-size: 15pt;
+    margin: 0 0 6pt;
+    color: #000 !important;
+  }
+
+  h2, h3, .nb-section-title {
+    font-size: 12pt;
+    margin: 10pt 0 4pt;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  a, a:visited {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+
+  /* Tables: real tables in print, even when they show as cards on a phone screen. */
+  table, .nb-table, .nb-table--cards {
+    display: table !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: #fff !important;
+    border: 0.75pt solid #555 !important;
+  }
+
+  .nb-table--cards thead {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    clip: auto !important;
+  }
+
+  thead { display: table-header-group !important; }
+  tfoot { display: table-footer-group !important; }
+  tbody { display: table-row-group !important; }
+  tr, .nb-table--cards tr { display: table-row !important; break-inside: avoid; page-break-inside: avoid; }
+
+  th, td, .nb-table--cards td {
+    display: table-cell !important;
+    border: 0.5pt solid #888 !important;
+    padding: 3pt 5pt !important;
+    color: #000 !important;
+    background: #fff !important;
+    vertical-align: top;
+  }
+
+  .nb-table--cards td::before { content: none !important; }
+
+  th {
+    background: #eee !important;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  td.text-end, th.text-end, .nb-money, .nb-num {
+    text-align: right !important;
+    white-space: nowrap;
+  }
+
+  /* Status chips keep their text; colours become a thin outline so they read in black and white. */
+  .nb-chip {
+    border: 0.5pt solid #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .nb-voided {
+    text-decoration: line-through;
+    color: #555 !important;
+  }
+
+  .nb-card, .nb-section, .nb-money-card, .nb-stat {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 0.75pt solid #999 !important;
+  }
+
+  .nb-page-break { break-before: page; page-break-before: always; }
+}

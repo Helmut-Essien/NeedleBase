@@ -87,6 +87,13 @@ public sealed class FakeApi : INeedleBaseApi
         return Task.FromResult(Export?.Invoke()
             ?? ApiResult<(byte[] Bytes, string FileName)>.Ok((System.Text.Encoding.UTF8.GetBytes("{}"), "export.json")));
     }
+    public Func<string, ApiResult<DownloadedDocument>>? Document { get; set; }
+    public Task<ApiResult<DownloadedDocument>> DownloadDocumentAsync(string apiPath, string fallbackFileName, CancellationToken c = default)
+    {
+        Calls.Enqueue("document:" + apiPath);
+        return Task.FromResult(Document?.Invoke(apiPath)
+            ?? ApiResult<DownloadedDocument>.Ok(new DownloadedDocument([], fallbackFileName, "text/csv; charset=utf-8", false)));
+    }
     public Func<string?, ApiResult<NeedleBase.Application.Contracts.Reports.MonthlyReportDto>> MonthlyReport { get; set; } =
         _ => ApiResult<NeedleBase.Application.Contracts.Reports.MonthlyReportDto>.Ok(Data.Report());
     public ConcurrentQueue<NeedleBase.Application.Contracts.Expenses.ExpenseListQuery> ExpenseQueries { get; } = new();

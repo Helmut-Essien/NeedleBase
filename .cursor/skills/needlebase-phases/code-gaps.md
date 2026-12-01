@@ -316,7 +316,7 @@ Not bugs: features the decided plans need that the code doesn't have yet. Don't 
 | P-2 No `OfficeTools` / `ShopDisplay` entitlements in `PlanCatalog` | [web-plan.md](../needlebase-plans/web-plan.md) D3 | Planned; add in one PlanCatalog change with the photo caps |
 | P-3 Web can't create customers or orders, or record/void payments (`INeedleBaseApi` lacks the calls; API endpoints exist) | web-plan §5A WC1–WC7 | Planned; verify the order-creation role check matches the phone first (no role check found in `OrderService.CreateAsync`) |
 | P-4 No web customer details page | web-customers C2 (minimal one in WC2) | Planned |
-| P-5 No CSV writer or A4 document layout; export is JSON only | web-plan D1 | Planned |
+| P-5 No CSV writer or A4 document layout; export is JSON only | web-plan D1 | **D1 built 1 Dec 2026** (`Application/Documents`, `Api/Http/DocumentResponses`, web `DownloadDocumentAsync`, `print.css`); no endpoint uses it yet — closes when the first CSV/PDF ships (OW5) |
 | P-6 No "who owes me" grouped query or payments index for it | web-owes OW1 | Planned |
 | P-7 Orders have no `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` | web-staff S1 | Planned; backfill from the activity log |
 | P-8 Reports are one month only; no range calculator | web-reports R1–R2 | Planned |

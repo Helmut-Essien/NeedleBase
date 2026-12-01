@@ -3385,3 +3385,51 @@ No temp artifacts. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — clean re-verify of unpushed plan docs; no product changes.
+
+## Ralph Balanced — web-plan D1 Document service (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: working-tree D1 documents slice (Application/Documents, Api DocumentResponses, Web download + print.css)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue`
+- Dirty tree: Documents D1 + skill notes (code-gaps, web-plan, SKILL)
+- Commands: `dotnet build … -c Release --no-incremental -warnaserror`; `dotnet test … -c Release` (ci.yml); no separate lint tool — lint = warnaserror
+- Projects: Application, Api, Web (+ tests); Postgres `needlebase-postgres-1` :5435 accepting
+- Commit auth: yes (this prompt)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: M skills/AuditActions/_Layout/INeedleBaseApi/NeedleBaseApi/TestSupport
+     ?? Documents/ DocumentResponses/ DownloadedDocument/ print.css / three test files
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read CsvWriter/A4/DocumentResponses/NeedleBaseApi | none blocking | TruncatedHeader needs `totalRows` — by design (headers before body) |
+| 2 Edge | PASS | DocumentServiceTests 30; formula/empty/cap/slug | none | empty CSV still BOM+header via Flush |
+| 3 Security | PASS | IsSafeApiPath; SafeExportFileName; formula guard | P2: `%2e%2e` / `%252e` bypass before harden | absolute URL/`../` already blocked; content-type allowlist |
+| 4 Senior | PASS | class C (infra not on hot path yet); warnaserror builds | none | no feature endpoint yet (OW5+) |
+| 5 UI/UX | PASS | print.css + _Layout media=print; DocumentDownloadTests | none | print-only header aria-hidden; A4 portrait |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Api/Web.Tests Release `-warnaserror` | 0 Warning(s) 0 Error(s) |
+| Lint | PASS | same as Build (`-warnaserror`; no `dotnet format` gate in CI) | 0 warnings |
+| Test | PASS | App 461; Api 396; Web 268 (DocumentDownload 21) | all Passed |
+| Perf | N/A | class C — document helpers unused by endpoints yet; no harness | — |
+
+### Findings
+**Fixed:** P2 `DownloadedDocument.IsSafeApiPath` (`DownloadedDocument.cs:22-48`) — iterative `Uri.UnescapeDataString` rejects `%2e%2e` and `%252e%252e`; tests in `DocumentDownloadTests.cs`.
+**Dismissed:** CSV truncated header only when `totalRows` known — documented in `DocumentResponses.cs:20-23`.
+**Open:** none blocking. Residual: callers must pass `totalRows` for TruncatedHeader; no production endpoint uses D1 yet.
+**Out-of-scope:** building OW5/R5/P5/O4 consumers.
+
+### Teardown
+No temp artifacts. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — mandatory gates PASS; P2 path harden fixed; commit authorized.

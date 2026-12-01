@@ -222,7 +222,7 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 
 ## 8. Shared infrastructure (build first)
 
-**D1 — Document service** (`Application/Documents/`):
+**D1 — Document service** (`Application/Documents/`) — **D1 built 1 Dec 2026**: `CsvWriter` + `CsvCell`, `A4Document` (+ `DocumentColumn`, `DocumentHeader`), `DocumentFiles` (file names, content types, truncated header/message), `DocumentAudit`; `AuditActions.CsvDownloaded`/`PdfDownloaded` with Activity groups "CSV downloads"/"PDF downloads"; Api `Http/DocumentResponses` (PDF result, streamed CSV with `X-NeedleBase-Truncated` when the row count is known to exceed the cap); web `INeedleBaseApi.DownloadDocumentAsync` + `DownloadedDocument` (relative `api/...` paths only; CSV/PDF types only); `wwwroot/css/print.css` linked `media="print"` in `_Layout` with a print-only shop name + printed date header. Tests: `Application.Tests/DocumentServiceTests`, `Api.Tests/DocumentResponsesTests`, `Web.Tests/DocumentDownloadTests`. No feature uses it yet (first users: OW5, R5, P5, O4). The shop name/printed date print header uses an HTML block rather than `@page` margin boxes (not reliable across browsers). Spec:
 - `CsvWriter` (W4 rules, streaming to the response, row cap, injection guard) + tests.
 - `A4DocumentLayout` on top of `PdfDocumentWriter`: page header (shop name, phone when `ShopPhoneOnReceipts`, document title, period), table helper with column widths, right-aligned money, repeated header rows on new pages, "Page i of N" footer, "Made with NeedleBase" small line. Reuses `TrueTypeFont`/Noto subset (already embedded; covers GH₵ and Ghanaian letters).
 - Web download pattern: Razor page handler `OnGetPdfAsync` / `OnGetCsvAsync` calling an API endpoint that returns `application/pdf` or `text/csv` (API generates; web streams bytes; same as `DownloadExportAsync`). File names `needlebase-{what}-{yyyy-MM-dd}.csv`.
@@ -250,7 +250,7 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 
 | Order | Chunk group | Effort | Depends on |
 |-------|-------------|--------|------------|
-| 1 | **D1–D3** shared documents, filters, entitlements | M | — |
+| 1 | **D1–D3** shared documents, filters, entitlements — **D1 built 1 Dec 2026**; D2, D3 planned | M | — |
 | 2 | **Who owes me + statements + reminders** (OW1–OW6) | M | D1, D3 |
 | 3 | **Create on the web** (WC1–WC7): new/edit customer, new order + deposit, record payment, void, cancel | **L** | D3 (read-only/role checks exist); owes page for the "Record payment" row action; customer details page C2 is nice-to-have (WC2 ships a minimal one if C2 isn't built) |
 | 4 | **Orders filters, bulk, CSV; morning view** (O1–O4, M1–M2) | M | D1, D3; owes API for "Top owing" |

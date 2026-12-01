@@ -173,6 +173,41 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         }
     }
 
+    public async Task<ApiResult<DownloadedDocument>> DownloadDocumentAsync(string apiPath, string fallbackFileName, CancellationToken cancellationToken = default)
+    {
+        if (!DownloadedDocument.IsSafeApiPath(apiPath))
+        {
+            throw new ArgumentException("Use a relative api/... path.", nameof(apiPath));
+        }
+
+        try
+        {
+            var client = _factory.CreateClient(ClientName);
+            using var response = await client.GetAsync(apiPath, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var problem = await ApiProblem.ReadAsync(response, cancellationToken).ConfigureAwait(false);
+                return IsUnreachable(problem)
+                    ? ApiResult<DownloadedDocument>.Offline()
+                    : ApiResult<DownloadedDocument>.Fail(problem);
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var raw = response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName;
+            var name = SafeExportFileName(raw) ?? SafeExportFileName(fallbackFileName) ?? "needlebase-download";
+            var type = response.Content.Headers.ContentType?.ToString();
+            var truncated = response.Headers.TryGetValues(NeedleBase.Application.Documents.DocumentFiles.TruncatedHeader, out var values)
+                && values.Any(v => string.Equals(v, "true", StringComparison.OrdinalIgnoreCase));
+            return ApiResult<DownloadedDocument>.Ok(new DownloadedDocument(bytes, name, DownloadedDocument.SafeContentType(type), truncated));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Document download failed");
+            return ApiResult<DownloadedDocument>.Offline();
+        }
+    }
+
     public Task<ApiResult<MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken cancellationToken = default)
     {
         var url = new StringBuilder("api/reports/monthly");

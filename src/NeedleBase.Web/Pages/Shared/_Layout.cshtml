@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/NeedleBase.Web.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/print.css" media="print" asp-append-version="true" />
 </head>
 <body>
     @using NeedleBase.Web.Services
@@ -53,6 +54,11 @@
             <main id="main-content" role="main" class="nb-main" tabindex="-1">
                 @if (signedIn)
                 {
+                    @* Print only (print.css): shop name and printed date at the top of every printed page's content. *@
+                    <div class="nb-print-header d-none d-print-block" aria-hidden="true">
+                        <b>@User.BusinessName()</b>
+                        <span>Printed @NeedleBase.Application.Common.BusinessTime.Today(DateTimeOffset.UtcNow).ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GH"))</span>
+                    </div>
                     @await Component.InvokeAsync("SubscriptionBanner")
                 }
                 @RenderBody()

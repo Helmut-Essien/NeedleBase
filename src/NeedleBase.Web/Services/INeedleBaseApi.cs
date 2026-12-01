@@ -76,6 +76,12 @@ public interface INeedleBaseApi
     /// <summary>Owner: download a JSON export of the shop's Business Data (works while read-only).</summary>
     Task<ApiResult<(byte[] Bytes, string FileName)>> DownloadExportAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Downloads a document the Api builds (CSV or PDF; web-plan D1). <paramref name="apiPath"/> is a relative
+    /// <c>api/...</c> path with its query string; the page streams the bytes on with <c>File(...)</c>.
+    /// </summary>
+    Task<ApiResult<DownloadedDocument>> DownloadDocumentAsync(string apiPath, string fallbackFileName, CancellationToken cancellationToken = default);
+
     /// <summary>Owner/Manager on Workshop+: one month's money and orders (<c>yyyy-MM</c>, blank = this month).</summary>
     Task<ApiResult<MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken cancellationToken = default);
 

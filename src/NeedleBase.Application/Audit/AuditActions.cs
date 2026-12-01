@@ -67,6 +67,12 @@ public static class AuditActions
     public const string PaymentsViewed = "access.payments_viewed";
     public const string ExpensesViewed = "access.expenses_viewed";
 
+    /// <summary>A CSV file was downloaded (web-plan D1; throttled per person and document kind).</summary>
+    public const string CsvDownloaded = "export.csv_downloaded";
+
+    /// <summary>A PDF document (statement, report, job sheet) was downloaded.</summary>
+    public const string PdfDownloaded = "document.pdf_downloaded";
+
     /// <summary>Security events (sign-in, tokens): Owner only in the activity log.</summary>
     public static bool IsSecurity(string action) => action.StartsWith("auth.", StringComparison.Ordinal);
 
@@ -134,6 +140,8 @@ public static class AuditActions
         SyncPull => "Phone synced",
         PaymentsViewed => "Viewed payments",
         ExpensesViewed => "Viewed expenses",
+        CsvDownloaded => "Downloaded a CSV file",
+        PdfDownloaded => "Downloaded a PDF",
         _ => action
     };
 
@@ -176,6 +184,8 @@ public static class AuditActions
         ("auth.", "Sign-in and security"),
         ("sync.", "Phone sync"),
         ("whatsapp.", "WhatsApp"),
-        ("access.", "Sensitive views")
+        ("access.", "Sensitive views"),
+        ("export.", "CSV downloads"),
+        ("document.", "PDF downloads")
     ];
 }
