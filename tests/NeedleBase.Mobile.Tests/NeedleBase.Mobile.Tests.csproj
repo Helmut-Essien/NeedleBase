@@ -27,4 +27,9 @@
     <ProjectReference Include="..\..\src\NeedleBase.Mobile\NeedleBase.Mobile.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Shared helper: read text back out of receipt PDFs. -->
+    <Compile Include="..\NeedleBase.Application.Tests\PdfText.cs" Link="PdfText.cs" />
+  </ItemGroup>
+
 </Project>

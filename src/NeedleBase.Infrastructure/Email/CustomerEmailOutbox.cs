@@ -3,6 +3,8 @@ using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Email;
+using NeedleBase.Application.Licensing;
+using NeedleBase.Application.Receipts;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Infrastructure.Persistence;
@@ -11,7 +13,7 @@ namespace NeedleBase.Infrastructure.Email;
 
 /// <summary>
 /// Queues transactional customer emails in the same SaveChanges as the order/payment change (REST, web, sync).
-/// Dedupe via <see cref="CustomerEmailSent"/>. Flush to <see cref="IEmailSender"/> after a successful commit.
+/// Status notices, payment receipts and void corrections. Dedupe via <see cref="CustomerEmailSent"/>. Flush to <see cref="IEmailSender"/> after a successful commit.
 /// </summary>
 internal static class CustomerEmailOutbox
 {
@@ -44,17 +46,26 @@ internal static class CustomerEmailOutbox
             .Select(e => e.Entity)
             .ToList();
 
-        if (statusChanges.Count == 0 && newPayments.Count == 0)
+        // A payment the shop has just voided (REST, web or sync all go through Payment.Void): false → true in this save.
+        var voidedPayments = db.ChangeTracker.Entries<Payment>()
+            .Where(e => e.State == EntityState.Modified && e.Entity.IsVoided &&
+                        e.Property(p => p.IsVoided).IsModified && !e.Property(p => p.IsVoided).OriginalValue)
+            .Select(e => e.Entity)
+            .ToList();
+
+        if (statusChanges.Count == 0 && newPayments.Count == 0 && voidedPayments.Count == 0)
         {
             return;
         }
 
         var businessIds = statusChanges.Select(c => c.Order.BusinessId)
             .Concat(newPayments.Select(p => p.BusinessId))
+            .Concat(voidedPayments.Select(p => p.BusinessId))
             .Distinct()
             .ToList();
         var customerIds = statusChanges.Select(c => c.Order.CustomerId)
             .Concat(newPayments.Select(p => p.CustomerId))
+            .Concat(voidedPayments.Select(p => p.CustomerId))
             .Distinct()
             .ToList();
 
@@ -79,9 +90,14 @@ internal static class CustomerEmailOutbox
 
         var businesses = await db.Businesses.IgnoreQueryFilters().AsNoTracking()
             .Where(b => businessIds.Contains(b.Id))
-            .Select(b => new { b.Id, b.Name, b.Phone })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var byBiz = businesses.ToDictionary(b => b.Id);
+        var byBiz = businesses.ToDictionary(
+            b => b.Id,
+            b => new BizInfo(
+                b.Name,
+                b.Phone,
+                // Receipts show the shop phone only when the plan includes it (every paid plan does today).
+                PlanCatalog.Resolve(b).Entitlements.ShopPhoneOnReceipts ? b.Phone : null));
 
         var waSettings = await db.WhatsAppSettings.IgnoreQueryFilters().AsNoTracking()
             .Where(s => businessIds.Contains(s.BusinessId))
@@ -124,25 +140,39 @@ internal static class CustomerEmailOutbox
             }
         }
 
-        if (newPayments.Count > 0)
+        if (newPayments.Count > 0 || voidedPayments.Count > 0)
         {
-            var paymentIds = newPayments.Select(p => p.Id).ToList();
-            var alreadyPay = await db.CustomerEmailSents.IgnoreQueryFilters().AsNoTracking()
-                .Where(s => s.Kind == CustomerEmailSent.KindReceipt && paymentIds.Contains(s.RefId))
-                .Select(s => s.RefId)
+            var paymentIds = newPayments.Select(p => p.Id).Concat(voidedPayments.Select(p => p.Id)).ToList();
+            var sentForPayments = await db.CustomerEmailSents.IgnoreQueryFilters().AsNoTracking()
+                .Where(s => (s.Kind == CustomerEmailSent.KindReceipt || s.Kind == CustomerEmailSent.KindReceiptVoid) &&
+                            paymentIds.Contains(s.RefId))
+                .Select(s => new { s.Kind, s.RefId })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
+            var receiptSent = sentForPayments.Where(s => s.Kind == CustomerEmailSent.KindReceipt).Select(s => s.RefId).ToHashSet();
+            var voidSent = sentForPayments.Where(s => s.Kind == CustomerEmailSent.KindReceiptVoid).Select(s => s.RefId).ToHashSet();
 
-            var orderIds = newPayments.Select(p => p.OrderId).Distinct().ToList();
+            var orderIds = newPayments.Select(p => p.OrderId).Concat(voidedPayments.Select(p => p.OrderId)).Distinct().ToList();
             var orders = await db.Orders.IgnoreQueryFilters().AsNoTracking()
                 .Where(o => orderIds.Contains(o.Id))
-                .Select(o => new { o.Id, o.DisplayRef, o.TotalAmount })
+                .Select(o => new { o.Id, o.DisplayRef, o.TotalAmount, o.Status })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             var orderMap = orders.ToDictionary(o => o.Id);
+            var lines = await db.OrderLines.IgnoreQueryFilters().AsNoTracking()
+                .Where(l => orderIds.Contains(l.OrderId))
+                .OrderBy(l => l.SortOrder)
+                .Select(l => new { l.OrderId, l.GarmentTemplate, l.Quantity, l.UnitPrice })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            var garmentsByOrder = lines
+                .GroupBy(l => l.OrderId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyList<PaymentReceiptLine>)g.Select(l => PaymentReceiptLine.From(l.GarmentTemplate, l.Quantity, l.UnitPrice)).ToList());
 
-            // DB sum excludes Added rows still in the tracker; include every new payment on the order so
-            // multi-payment SaveChanges (sync batch) shows the correct paid-so-far on each receipt.
+            // The database still holds the pre-save state: leave out payments voided in this save, add the ones being
+            // added, so a multi-payment sync batch (or a void plus a new payment) shows the right paid-so-far everywhere.
+            var voidedIds = voidedPayments.Select(p => p.Id).ToList();
             var paidInDb = await db.Payments.IgnoreQueryFilters().AsNoTracking()
-                .Where(p => orderIds.Contains(p.OrderId) && !p.IsVoided)
+                .Where(p => orderIds.Contains(p.OrderId) && !p.IsVoided && !voidedIds.Contains(p.Id))
                 .GroupBy(p => p.OrderId)
                 .Select(g => new { OrderId = g.Key, Sum = g.Sum(p => p.Amount) })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -153,33 +183,49 @@ internal static class CustomerEmailOutbox
 
             foreach (var pay in newPayments)
             {
-                if (alreadyPay.Contains(pay.Id))
-                {
-                    continue;
-                }
-
-                if (!byCustomer.TryGetValue(pay.CustomerId, out var cust) || cust.Email is null)
-                {
-                    continue;
-                }
-
-                if (!orderMap.TryGetValue(pay.OrderId, out var ord))
+                if (receiptSent.Contains(pay.Id) ||
+                    !byCustomer.TryGetValue(pay.CustomerId, out var cust) || cust.Email is null ||
+                    !orderMap.TryGetValue(pay.OrderId, out var ord))
                 {
                     continue;
                 }
 
                 var paid = paidDbMap.GetValueOrDefault(pay.OrderId) + paidNewMap.GetValueOrDefault(pay.OrderId);
-                var balance = ord.TotalAmount - paid;
-                var balanceLine = balance > 0
-                    ? $"Balance: {Money.Format(balance)}"
-                    : balance < 0 ? $"Overpaid: {Money.Format(-balance)}" : "Paid in full";
+                var balanceLine = PaymentReceiptShare.BalanceLine(ord.TotalAmount, paid, ord.Status == OrderStatus.Cancelled);
 
                 db.CustomerEmailSents.Add(CustomerEmailSent.ForReceipt(IdGenerator.NewId(), pay.BusinessId, pay.Id, now));
                 byBiz.TryGetValue(pay.BusinessId, out var biz);
                 var msg = EmailTemplates.CustomerPaymentReceipt(
-                    cust.Email, cust.Name, biz?.Name ?? "your shop", biz?.Phone, ord.DisplayRef,
+                    cust.Email, cust.Name, biz?.Name ?? "your shop", biz?.ReceiptPhone, ord.DisplayRef,
                     Money.Date(pay.RecordedAtUtc), Money.Format(pay.Amount), PaymentMethod.DisplayName(pay.Method),
-                    Money.Format(ord.TotalAmount), Money.Format(paid), balanceLine);
+                    Money.Format(ord.TotalAmount), Money.Format(paid), balanceLine,
+                    garmentsByOrder.GetValueOrDefault(pay.OrderId),
+                    orderCancelled: ord.Status == OrderStatus.Cancelled);
+                (pending ??= []).Add(msg);
+            }
+
+            // Correction only for a payment whose receipt email was queued: the customer has nothing to correct otherwise.
+            // Exactly once per payment (dedupe row + unique index; the void itself runs under the payment lock).
+            foreach (var pay in voidedPayments.DistinctBy(p => p.Id))
+            {
+                if (!receiptSent.Contains(pay.Id) || voidSent.Contains(pay.Id) ||
+                    !byCustomer.TryGetValue(pay.CustomerId, out var cust) || cust.Email is null ||
+                    !orderMap.TryGetValue(pay.OrderId, out var ord))
+                {
+                    continue;
+                }
+
+                var paid = paidDbMap.GetValueOrDefault(pay.OrderId) + paidNewMap.GetValueOrDefault(pay.OrderId);
+                var balanceLine = PaymentReceiptShare.BalanceLine(ord.TotalAmount, paid, ord.Status == OrderStatus.Cancelled);
+
+                db.CustomerEmailSents.Add(CustomerEmailSent.ForReceiptVoid(IdGenerator.NewId(), pay.BusinessId, pay.Id, now));
+                byBiz.TryGetValue(pay.BusinessId, out var biz);
+                var msg = EmailTemplates.CustomerPaymentVoided(
+                    cust.Email, cust.Name, biz?.Name ?? "your shop", biz?.ReceiptPhone, ord.DisplayRef,
+                    Money.Date(pay.RecordedAtUtc), Money.Format(pay.Amount), PaymentMethod.DisplayName(pay.Method),
+                    Money.Format(ord.TotalAmount), Money.Format(paid), balanceLine,
+                    garmentsByOrder.GetValueOrDefault(pay.OrderId),
+                    orderCancelled: ord.Status == OrderStatus.Cancelled);
                 (pending ??= []).Add(msg);
             }
         }
@@ -218,6 +264,8 @@ internal static class CustomerEmailOutbox
         return CustomerEmailAmbient.AppBaseUrl;
     }
 }
+
+internal sealed record BizInfo(string Name, string? Phone, string? ReceiptPhone);
 
 /// <summary>Request-scoped ambient values for customer email templates (set by the interceptor).</summary>
 internal static class CustomerEmailAmbient

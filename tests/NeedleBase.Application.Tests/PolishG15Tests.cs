@@ -60,7 +60,7 @@ public class PolishG15Tests
         var model = new PaymentReceiptShareModel("Ama Stitches", "0245550123", "Efua Mensah", "DWQ0MXHM", "26 Nov 2026",
             "GH₵ 100.00", "Cash", false, "GH₵ 800.00", "GH₵ 500.00", "GH₵ 300.00 left", false);
         Assert.Contains("\n+233 24 555 0123\n", PaymentReceiptShare.ToShareText(model));
-        Assert.Contains("+233 24 555 0123", System.Text.Encoding.ASCII.GetString(PaymentReceiptShare.ToPdf(model)));
+        Assert.Contains("+233 24 555 0123\n", NeedleBase.TestSupport.PdfText.Extract(PaymentReceiptShare.ToPdf(model)));
     }
 
     [Fact]
@@ -72,6 +72,6 @@ public class PolishG15Tests
         Assert.Contains("+233 24 555 0123", receipt.HtmlBody);
 
         var status = EmailTemplates.CustomerOrderStatus("efua@example.test", "Efua", "Ama Stitches", "+44 20 7946 0958", "DWQ0MXHM", "Ready", null);
-        Assert.Contains("Shop phone: +44 20 7946 0958", status.TextBody); // not a Ghana number: shown as entered
+        Assert.Contains("call or WhatsApp us on +44 20 7946 0958", status.TextBody); // not a Ghana number: shown as entered
     }
 }

@@ -9,10 +9,13 @@ public class CustomerEmailSent : Entity, IBusinessScoped
     public const string KindStatus = "status";
     public const string KindReceipt = "receipt";
 
+    /// <summary>Correction after a payment with a receipt email was voided (one per payment).</summary>
+    public const string KindReceiptVoid = "receipt_void";
+
     public string BusinessId { get; private set; } = string.Empty;
     public string Kind { get; private set; } = string.Empty;
 
-    /// <summary>Order id (status) or payment id (receipt).</summary>
+    /// <summary>Order id (status) or payment id (receipt and receipt void).</summary>
     public string RefId { get; private set; } = string.Empty;
 
     /// <summary>Order status for <see cref="KindStatus"/>; empty for receipts.</summary>
@@ -43,6 +46,18 @@ public class CustomerEmailSent : Entity, IBusinessScoped
             Id = id,
             BusinessId = businessId,
             Kind = KindReceipt,
+            RefId = paymentId,
+            StatusKey = string.Empty,
+            CreatedAtUtc = now
+        };
+
+    public static CustomerEmailSent ForReceiptVoid(
+        string id, string businessId, string paymentId, DateTimeOffset now) =>
+        new()
+        {
+            Id = id,
+            BusinessId = businessId,
+            Kind = KindReceiptVoid,
             RefId = paymentId,
             StatusKey = string.Empty,
             CreatedAtUtc = now

@@ -14,6 +14,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Noto Sans subsets for the receipt PDF (OFL 1.1, see Receipts/Fonts/FONTS.md). -->
+    <EmbeddedResource Include="Receipts\Fonts\*.ttf" LogicalName="NeedleBase.Receipts.Fonts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\NeedleBase.Domain\NeedleBase.Domain.csproj" />
   </ItemGroup>
 

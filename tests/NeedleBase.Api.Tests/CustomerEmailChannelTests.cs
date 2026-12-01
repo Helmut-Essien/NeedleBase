@@ -13,6 +13,7 @@ using NeedleBase.Application.Contracts.Auth;
 using NeedleBase.Application.Contracts.Customers;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Contracts.Payments;
+using NeedleBase.Application.Contracts.Sync;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Infrastructure.Email;
@@ -78,6 +79,16 @@ public class CustomerEmailChannelTests : IClassFixture<NeedleBaseApiFactory>
         var receipt = await mail.WaitForAsync("efua.ce1@example.com", "customer_payment_receipt");
         Assert.Contains("Payment receipt", receipt.TextBody);
         Assert.Contains("A PDF copy is attached.", receipt.TextBody);
+        Assert.StartsWith("Hello Efua,", receipt.TextBody); // first name, like WhatsApp
+        Assert.Contains("Garments:\n1× Shirt — GH₵ 800.00\n", receipt.TextBody);
+        Assert.Contains("Thank you,\nAma Stitches ce1 ", receipt.TextBody); // signed by the shop
+        Assert.EndsWith("--\nSent with NeedleBase", receipt.TextBody);
+        Assert.StartsWith("Hello Efua,", statusMail.TextBody);
+        Assert.Contains("Thank you,\nAma Stitches ce1 ", statusMail.TextBody);
+        var pdfText = NeedleBase.TestSupport.PdfText.Extract(receipt.Attachments![0].Content);
+        Assert.Contains("AMOUNT PAID\nGH₵ 300.00\n", pdfText);
+        Assert.Contains("Shirt\n1\nGH₵ 800.00\nGH₵ 800.00\n", pdfText);
+        Assert.Contains("+233 20 000 0000\n", pdfText); // Starter (keyless) plan shows the shop phone
         Assert.NotNull(receipt.Attachments);
         Assert.Single(receipt.Attachments!);
         Assert.Equal("application/pdf", receipt.Attachments![0].ContentType);
@@ -154,6 +165,122 @@ public class CustomerEmailChannelTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal(2, receipts.Count);
         Assert.All(receipts, r => Assert.Contains("Paid so far: GH₵ 500.00", r.TextBody));
         Assert.All(receipts, r => Assert.Contains("Paid in full", r.TextBody));
+    }
+
+    [Fact]
+    public async Task VoidViaApi_SendsOneCorrection_WithVoidedPdf_EvenWhenVoidedTwice()
+    {
+        var mail = UseEmail();
+        var (token, businessId) = await RegisterAsync("cev");
+        var to = "efua.cev@example.com";
+        var customerId = await CreateCustomerAsync(token, "Efua Mensah", "+233245550204", to);
+        await SetEmailConsentAsync(token, customerId, optedIn: true);
+        var orderId = await CreateOrderAsync(token, customerId, 800m);
+        var (_, payment) = await RecordAsync(token, orderId, 300m, PaymentMethod.MoMo);
+        await mail.WaitForAsync(to, "customer_payment_receipt");
+
+        await VoidAsync(token, payment!.Id);
+        var correction = await mail.WaitForAsync(to, "customer_payment_voided");
+        await VoidAsync(token, payment.Id); // second void is a no-op
+        await Task.Delay(400);
+
+        Assert.Single(mail.Sent, m => m.ToAddress == to && m.Kind == "customer_payment_voided");
+        Assert.StartsWith("Hello Efua,\n\nThis is a correction to a receipt we sent you.", correction.TextBody);
+        Assert.Contains("The payment of GH₵ 300.00 (Mobile Money) recorded on ", correction.TextBody);
+        Assert.Contains("has been voided.", correction.TextBody);
+        Assert.Contains("Paid so far: GH₵ 0.00\nBalance: GH₵ 800.00", correction.TextBody);
+        Assert.DoesNotContain("customer typed", correction.TextBody); // the void reason stays private
+        var pdf = Assert.Single(correction.Attachments!);
+        Assert.EndsWith("-voided.pdf", pdf.FileName);
+        Assert.Contains("VOIDED\n", NeedleBase.TestSupport.PdfText.Extract(pdf.Content));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.CurrentBusinessId = businessId;
+        Assert.Single(await db.CustomerEmailSents.AsNoTracking()
+            .Where(s => s.BusinessId == businessId && s.Kind == CustomerEmailSent.KindReceiptVoid && s.RefId == payment.Id)
+            .ToListAsync());
+    }
+
+    [Fact]
+    public async Task VoidViaSync_SendsOneCorrection_EvenWhenReplayed()
+    {
+        var mail = UseEmail();
+        var (token, _) = await RegisterAsync("cevs");
+        var to = "kofi.cevs@example.com";
+        var customerId = await CreateCustomerAsync(token, "Kofi Asante", "+233245550205", to);
+        await SetEmailConsentAsync(token, customerId, optedIn: true);
+        var orderId = await CreateOrderAsync(token, customerId, 500m);
+
+        var now = DateTimeOffset.UtcNow;
+        var payment = new SyncPaymentDto(IdGenerator.NewId(), orderId, customerId, 200m, PaymentMethod.Cash, null, now, false, null, null, now, now);
+        Assert.Equal(SyncOpStatus.Applied, (await PushAsync(token, PaymentOp(payment))).Status);
+        await mail.WaitForAsync(to, "customer_payment_receipt");
+
+        var voided = payment with { IsVoided = true, VoidedAtUtc = now.AddMinutes(1), VoidReason = "wrong order" };
+        Assert.Equal(SyncOpStatus.Applied, (await PushAsync(token, PaymentOp(voided))).Status);
+        var correction = await mail.WaitForAsync(to, "customer_payment_voided");
+        Assert.Equal(SyncOpStatus.Applied, (await PushAsync(token, PaymentOp(voided))).Status); // replay
+        await Task.Delay(400);
+
+        Assert.Single(mail.Sent, m => m.ToAddress == to && m.Kind == "customer_payment_voided");
+        Assert.StartsWith("Hello Kofi,", correction.TextBody);
+        Assert.Contains("The payment of GH₵ 200.00 (Cash) recorded on ", correction.TextBody);
+        Assert.Contains("Balance: GH₵ 500.00", correction.TextBody);
+        Assert.DoesNotContain("wrong order", correction.TextBody);
+    }
+
+    [Fact]
+    public async Task Void_WithoutAnEarlierReceiptEmail_SendsNoCorrection()
+    {
+        var mail = UseEmail();
+        var (token, _) = await RegisterAsync("cevn");
+        var to = "ama.cevn@example.com";
+        var customerId = await CreateCustomerAsync(token, "Ama Boateng", "+233245550206", to);
+        var orderId = await CreateOrderAsync(token, customerId, 400m);
+        var (_, payment) = await RecordAsync(token, orderId, 100m, PaymentMethod.Cash); // not opted in: no receipt email
+
+        await SetEmailConsentAsync(token, customerId, optedIn: true);
+        await VoidAsync(token, payment!.Id);
+        await Task.Delay(400);
+
+        Assert.DoesNotContain(mail.Sent, m => m.ToAddress == to);
+    }
+
+    private async Task VoidAsync(string token, string paymentId)
+    {
+        using var request = Authorized(HttpMethod.Post, $"/api/payments/{paymentId}/void", token,
+            new VoidPaymentRequest { Reason = "customer typed wrong amount" });
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static SyncPushOperation PaymentOp(SyncPaymentDto payment) => new()
+    {
+        OpId = IdGenerator.NewId(),
+        EntityType = SyncEntityType.Payment,
+        EntityId = payment.Id,
+        Payment = payment
+    };
+
+    private async Task<SyncPushResult> PushAsync(string token, SyncPushOperation op)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var request = Authorized(HttpMethod.Post, "/api/sync/push", token, new SyncPushRequest { Operations = [op] });
+            using var response = await _client.SendAsync(request);
+            if (response.StatusCode == HttpStatusCode.ServiceUnavailable && attempt < 5)
+            {
+                // Another test bumped the sync epoch (SYNC_MAINTENANCE): the real client retries too.
+                await ApplicationDbContext.WaitForEpochBumpAsync().WaitAsync(TimeSpan.FromSeconds(60));
+                await Task.Delay(50);
+                continue;
+            }
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<SyncPushResponse>(JsonOptions);
+            return Assert.Single(body!.Results);
+        }
     }
 
     private async Task<(string AccessToken, string BusinessId)> RegisterAsync(string label)

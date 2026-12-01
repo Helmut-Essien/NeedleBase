@@ -252,7 +252,7 @@ public static class EmailTemplates
         return new EmailMessage(toEmail, toName, $"{businessName}: order #{displayRef} is due today", text, html, "order_due");
     }
 
-    /// <summary>Customer order-status notice (Ready to collect, etc.).</summary>
+    /// <summary>Customer order-status notice (Ready to collect, etc.). Greets by first name, signed by the shop.</summary>
     public static EmailMessage CustomerOrderStatus(
         string toEmail,
         string? toName,
@@ -266,21 +266,24 @@ public static class EmailTemplates
         businessName = OneLine(businessName) ?? "";
         displayRef = OneLine(displayRef) ?? "";
         statusDisplay = OneLine(statusDisplay) ?? "";
-        var greet = string.IsNullOrWhiteSpace(toName) ? "Hello" : $"Hello {toName.Trim()}";
-        var phone = OneLine(businessPhone) is { Length: > 0 } onePhone ? NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(onePhone) : null;
+        var greet = CustomerGreeting(toName);
+        var phone = OnePhone(businessPhone);
         var text =
             $"{greet},\n\nYour order #{displayRef} at {businessName} is now: {statusDisplay}.\n\n" +
-            (phone is null ? "" : $"Shop phone: {phone}\n\n") +
-            "If you have questions, contact the shop.\n\nNeedleBase";
-        var html = Wrap(
+            (phone is null ? "If you have questions, please contact us.\n\n" : $"If you have questions, call or WhatsApp us on {phone}.\n\n") +
+            CustomerSignOffText(businessName);
+        var html = WrapCustomer(
             $"<p>{H(greet)},</p><p>Your order <strong>#{H(displayRef)}</strong> at <strong>{H(businessName)}</strong> is now: <strong>{H(statusDisplay)}</strong>.</p>" +
-            (phone is null ? "" : $"<p>Shop phone: {H(phone)}</p>") +
-            "<p style=\"color:#555\">If you have questions, contact the shop.</p>");
+            (phone is null ? "<p>If you have questions, please contact us.</p>" : $"<p>If you have questions, call or WhatsApp us on {H(phone)}.</p>"),
+            businessName);
         return new EmailMessage(
             toEmail, toName, $"{businessName}: order #{displayRef} — {statusDisplay}", text, html, "customer_order_status");
     }
 
-    /// <summary>Customer payment receipt (same fields as phone share; PDF attached, generated on send).</summary>
+    /// <summary>
+    /// Customer payment receipt (same fields as the phone share, plus garment lines; PDF attached, generated on send).
+    /// Greets by first name and is signed by the shop.
+    /// </summary>
     public static EmailMessage CustomerPaymentReceipt(
         string toEmail,
         string? toName,
@@ -292,44 +295,40 @@ public static class EmailTemplates
         string methodText,
         string orderTotalText,
         string paidSoFarText,
-        string balanceLine)
+        string balanceLine,
+        IReadOnlyList<PaymentReceiptLine>? garments = null,
+        bool orderCancelled = false)
     {
         toName = OneLine(toName);
         businessName = OneLine(businessName) ?? "";
         var orderRef = OneLine(orderDisplayRef) ?? "";
-        var greet = string.IsNullOrWhiteSpace(toName) ? "Hello" : $"Hello {toName.Trim()}";
-        var phone = OneLine(businessPhone) is { Length: > 0 } onePhone ? NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(onePhone) : null;
+        var greet = CustomerGreeting(toName);
+        var phone = OnePhone(businessPhone);
+        var garmentLines = PaymentReceiptShare.GarmentShortLines(garments, EmailGarmentLimit);
         var text =
-            $"{greet},\n\n{businessName}" +
+            $"{greet},\n\nThank you for your payment. Here is your receipt.\n\n{businessName}" +
             (phone is null ? "" : $"\n{phone}") +
             "\nPayment receipt\n\n" +
             $"Order #{orderRef}\nDate: {OneLine(dateText)}\nAmount: {OneLine(amountText)}\nMethod: {OneLine(methodText)}\n\n" +
+            GarmentsText(garmentLines) +
             $"Order total: {OneLine(orderTotalText)}\nPaid so far: {OneLine(paidSoFarText)}\n{OneLine(balanceLine)}\n\n" +
-            "A PDF copy is attached.\n\nThank you.\n\nNeedleBase";
-        var html = Wrap(
-            $"<p>{H(greet)},</p><p><strong>{H(businessName)}</strong>" +
+            "A PDF copy is attached.\n\n" +
+            CustomerSignOffText(businessName);
+        var html = WrapCustomer(
+            $"<p>{H(greet)},</p><p>Thank you for your payment. Here is your receipt.</p><p><strong>{H(businessName)}</strong>" +
             (phone is null ? "" : $"<br/>{H(phone)}") +
             "</p><p>Payment receipt</p>" +
             $"<p>Order <strong>#{H(orderRef)}</strong><br/>Date: {H(OneLine(dateText) ?? "")}<br/>" +
             $"Amount: <strong>{H(OneLine(amountText) ?? "")}</strong><br/>Method: {H(OneLine(methodText) ?? "")}</p>" +
+            GarmentsHtml(garmentLines) +
             $"<p>Order total: {H(OneLine(orderTotalText) ?? "")}<br/>Paid so far: {H(OneLine(paidSoFarText) ?? "")}<br/>" +
             $"<strong>{H(OneLine(balanceLine) ?? "")}</strong></p>" +
-            "<p>A PDF copy is attached.</p><p>Thank you.</p>");
+            "<p>A PDF copy is attached.</p>",
+            businessName);
 
-        var pdfModel = new PaymentReceiptShareModel(
-            businessName,
-            phone,
-            toName ?? "",
-            orderRef,
-            OneLine(dateText) ?? "",
-            OneLine(amountText) ?? "",
-            OneLine(methodText) ?? "",
-            IsVoided: false,
-            OneLine(orderTotalText) ?? "",
-            OneLine(paidSoFarText) ?? "",
-            OneLine(balanceLine) ?? "",
-            IsPending: false);
-        var pdf = PaymentReceiptShare.ToPdf(pdfModel);
+        var pdf = PaymentReceiptShare.ToPdf(ReceiptModel(
+            businessName, phone, toName, orderRef, dateText, amountText, methodText, orderTotalText, paidSoFarText,
+            balanceLine, garments, voided: false, orderCancelled: orderCancelled));
         var fileName = $"receipt-{SafeFileToken(orderRef)}.pdf";
 
         return new EmailMessage(
@@ -337,6 +336,108 @@ public static class EmailTemplates
             "customer_payment_receipt",
             [new EmailAttachment(fileName, "application/pdf", pdf)]);
     }
+
+    /// <summary>
+    /// Correction after the shop voids a payment the customer already had a receipt email for: which payment, that it no
+    /// longer counts, and the new balance. The attached PDF is the same receipt, marked VOIDED. The void reason stays private.
+    /// </summary>
+    public static EmailMessage CustomerPaymentVoided(
+        string toEmail,
+        string? toName,
+        string businessName,
+        string? businessPhone,
+        string orderDisplayRef,
+        string recordedDateText,
+        string amountText,
+        string methodText,
+        string orderTotalText,
+        string paidSoFarText,
+        string balanceLine,
+        IReadOnlyList<PaymentReceiptLine>? garments = null,
+        bool orderCancelled = false)
+    {
+        toName = OneLine(toName);
+        businessName = OneLine(businessName) ?? "";
+        var orderRef = OneLine(orderDisplayRef) ?? "";
+        var greet = CustomerGreeting(toName);
+        var phone = OnePhone(businessPhone);
+        var amount = OneLine(amountText) ?? "";
+        var method = OneLine(methodText) ?? "";
+        var date = OneLine(recordedDateText) ?? "";
+        var what = $"The payment of {amount} ({method}) recorded on {date} for order #{orderRef} has been voided. " +
+                   "It no longer counts towards your order, so please ignore the earlier receipt for it.";
+        var contact = phone is null
+            ? "If you think this is a mistake, please contact us."
+            : $"If you think this is a mistake, call or WhatsApp us on {phone}.";
+        var text =
+            $"{greet},\n\nThis is a correction to a receipt we sent you.\n\n{what}\n\n" +
+            $"Order total: {OneLine(orderTotalText)}\nPaid so far: {OneLine(paidSoFarText)}\n{OneLine(balanceLine)}\n\n" +
+            $"{contact}\n\nA PDF copy marked VOIDED is attached.\n\n" +
+            CustomerSignOffText(businessName);
+        var html = WrapCustomer(
+            $"<p>{H(greet)},</p><p>This is a correction to a receipt we sent you.</p><p>{H(what)}</p>" +
+            $"<p>Order total: {H(OneLine(orderTotalText) ?? "")}<br/>Paid so far: {H(OneLine(paidSoFarText) ?? "")}<br/>" +
+            $"<strong>{H(OneLine(balanceLine) ?? "")}</strong></p>" +
+            $"<p>{H(contact)}</p><p>A PDF copy marked VOIDED is attached.</p>",
+            businessName);
+
+        var pdf = PaymentReceiptShare.ToPdf(ReceiptModel(
+            businessName, phone, toName, orderRef, recordedDateText, amountText, methodText, orderTotalText, paidSoFarText,
+            balanceLine, garments, voided: true, orderCancelled: orderCancelled));
+        var fileName = $"receipt-{SafeFileToken(orderRef)}-voided.pdf";
+
+        return new EmailMessage(
+            toEmail, toName, $"{businessName}: payment voided on order #{orderRef}", text, html,
+            "customer_payment_voided",
+            [new EmailAttachment(fileName, "application/pdf", pdf)]);
+    }
+
+    /// <summary>The receipt email lists up to this many garments, then "+ N more".</summary>
+    public const int EmailGarmentLimit = 20;
+
+    /// <summary>"Hello Akosua" (first name, as WhatsApp messages do), or "Hello".</summary>
+    public static string CustomerGreeting(string? customerName) =>
+        NeedleBase.Application.Contracts.Auth.PersonName.FirstName(customerName) is { } first ? $"Hello {first}" : "Hello";
+
+    private static string? OnePhone(string? businessPhone) =>
+        OneLine(businessPhone) is { Length: > 0 } one ? NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(one) : null;
+
+    private static PaymentReceiptShareModel ReceiptModel(
+        string businessName, string? phone, string? customerName, string orderRef, string dateText, string amountText,
+        string methodText, string orderTotalText, string paidSoFarText, string balanceLine,
+        IReadOnlyList<PaymentReceiptLine>? garments, bool voided, bool orderCancelled = false) => new(
+        businessName,
+        phone,
+        customerName ?? "",
+        orderRef,
+        OneLine(dateText) ?? "",
+        OneLine(amountText) ?? "",
+        OneLine(methodText) ?? "",
+        IsVoided: voided,
+        OneLine(orderTotalText) ?? "",
+        OneLine(paidSoFarText) ?? "",
+        OneLine(balanceLine) ?? "",
+        IsPending: false,
+        Garments: garments,
+        IsOrderCancelled: orderCancelled);
+
+    private static string GarmentsText(IReadOnlyList<string> lines) =>
+        lines.Count == 0 ? "" : "Garments:\n" + string.Join('\n', lines.Select(l => OneLine(l))) + "\n\n";
+
+    private static string GarmentsHtml(IReadOnlyList<string> lines) =>
+        lines.Count == 0 ? "" : "<p>Garments:<br/>" + string.Join("<br/>", lines.Select(l => H(OneLine(l) ?? ""))) + "</p>";
+
+    /// <summary>Customer emails are signed by the shop; a small line says how they were sent.</summary>
+    private static string CustomerSignOffText(string businessName) =>
+        $"Thank you,\n{(string.IsNullOrWhiteSpace(businessName) ? "Your tailor" : businessName)}\n\n--\n{SentWith}";
+
+    public const string SentWith = "Sent with NeedleBase";
+
+    private static string WrapCustomer(string inner, string businessName) =>
+        "<!doctype html><html><body style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#222;max-width:520px;margin:0 auto;padding:16px\">" +
+        inner +
+        $"<p>Thank you,<br/>{H(string.IsNullOrWhiteSpace(businessName) ? "Your tailor" : businessName)}</p>" +
+        $"<p style=\"font-size:12px;color:#8A949A;border-top:1px solid #DDE3DF;padding-top:8px;margin-top:24px\">{SentWith}</p></body></html>";
 
     /// <summary>ASCII token for a PDF file name (order refs are short alphanumerics).</summary>
     private static string SafeFileToken(string value)

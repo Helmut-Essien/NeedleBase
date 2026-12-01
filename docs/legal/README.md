@@ -35,6 +35,8 @@ The Terms include the published plan prices (excluding VAT), a 30-day notice bef
 
 **Expenses (1 December 2026, applied after the user's sign-off):** Terms "Business Data" definition now includes expense records (all three copies). Privacy Policy section 2 (all three copies) has an "Expense records" item: money paid out, type of cost, date, optional note and order link, who recorded or voided it, Owner and Managers only, and that a note may name a member of staff (e.g. "Kofi's pay") so notes should stay to what the shop needs. The landing Workshop highlight now reads "Monthly reports with profit after costs" (Production says "Everything in Workshop"). Prices unchanged. The final legal text should still be reviewed by the user or their lawyer.
 
+**Correction email (1 December 2026, applied after the user's sign-off):** Privacy (all three copies) now names "a correction email if the workshop voids a payment the customer already had a receipt for" in the email opt-in item, "(or a correction email when a payment that had a receipt email is voided)" in the uses, and "order-status, payment-receipt and payment-correction messages" in the sharing list; Terms (all three copies) third-party list says "order-status, payment-receipt and payment-correction emails". The final legal text should still be reviewed by the user or their lawyer.
+
 **Still pending:** the Play Store privacy form. Free phone-only mode, "Save a copy", paid export, usage meters, upgrading from Free, paid-plan emails, PDF receipts (phone share), customer email channel, profit/monthly reports and expenses are built. Workshop step 7: photos (Cloudflare R2) **not built**.
 
 ## Contacts and facts already confirmed

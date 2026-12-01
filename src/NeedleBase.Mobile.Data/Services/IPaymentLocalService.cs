@@ -69,7 +69,8 @@ public sealed record LocalPaymentReceipt(
     string OrderDisplayRef,
     string CustomerName,
     string CustomerPhone,
-    OrderPaymentsDto Totals)
+    OrderPaymentsDto Totals,
+    IReadOnlyList<PaymentReceiptLine>? Garments = null)
 {
     /// <summary>Share model (text + PDF). The internal payment note never leaves the phone.</summary>
     public PaymentReceiptShareModel ToShareModel(string businessName, string? businessPhone = null)
@@ -86,8 +87,11 @@ public sealed record LocalPaymentReceipt(
             IsVoided: p.IsVoided,
             OrderTotalText: Money.Format(Totals.TotalAmount),
             PaidSoFarText: Money.Format(Totals.PaidAmount),
-            BalanceLine: Totals.Balance > 0 ? $"Balance: {Money.Format(Totals.Balance)}" : Totals.BalanceDisplay,
-            IsPending: Payment.IsPending);
+            BalanceLine: PaymentReceiptShare.BalanceLine(
+                Totals.TotalAmount, Totals.PaidAmount, Totals.OrderStatus == NeedleBase.Domain.Enums.OrderStatus.Cancelled),
+            IsPending: Payment.IsPending,
+            Garments: Garments,
+            IsOrderCancelled: Totals.OrderStatus == NeedleBase.Domain.Enums.OrderStatus.Cancelled);
     }
 
     /// <summary>Plain-text receipt for the share sheet (WhatsApp/SMS). Business name (and phone when set) are added by the app.</summary>

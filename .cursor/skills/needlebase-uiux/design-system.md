@@ -242,7 +242,7 @@ No cards in marketing-style heroes if any; product UI cards only when they group
 
 ### Receipts
 
-Clean printable layout: business name, customer, order ref, line items, paid/outstanding, method, date, sync caveat if local-only (“Recorded on device — not yet synced”).
+Clean printable layout: business name, customer, order ref, line items, paid/outstanding, method, date, and VOIDED / ORDER CANCELLED banners. No sync caveat on anything the customer gets: "Recorded on this device" is a staff badge on the phone's receipt screen only (see content-and-states.md "Receipts and customer emails").
 
 ---
 

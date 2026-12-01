@@ -327,12 +327,31 @@ public partial class PaymentSyncTests
         Assert.Contains("Method: Mobile Money", text);
         Assert.Contains("Order total: GH₵ 800.00", text);
         Assert.Contains("Balance: GH₵ 500.00", text);
-        Assert.Contains("Recorded on this device; not yet synced.", text);
+        Assert.Equal(LocalMoneyBadge.Recorded, receipt.Payment.StatusBadge); // staff badge on the phone's receipt screen
+        Assert.DoesNotContain("on this device", text, StringComparison.OrdinalIgnoreCase); // never in what the customer gets
+        Assert.DoesNotContain("synced", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Garments:\n1× Dress — GH₵ 800.00\n", text); // the order's garment lines, read from this phone
         Assert.DoesNotContain("confirmed", text, StringComparison.OrdinalIgnoreCase); // never looks provider-confirmed
 
         var pdf = receipt.ToSharePdf("Ama Stitches");
         Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(pdf));
-        Assert.Contains("GHS 300.00", System.Text.Encoding.ASCII.GetString(pdf));
+        var pdfText = NeedleBase.TestSupport.PdfText.Extract(pdf);
+        Assert.Contains("AMOUNT PAID\nGH₵ 300.00\n", pdfText);
+        Assert.Contains("Dress\n1\nGH₵ 800.00\nGH₵ 800.00\n", pdfText);
+        Assert.Contains("Balance\nGH₵ 500.00\n", pdfText);
+        Assert.DoesNotContain("GHS", pdfText);
+        Assert.DoesNotContain("on this device", pdfText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("synced", pdfText, StringComparison.OrdinalIgnoreCase);
+
+        // Voided before it synced: the screen says so; the shared copies show only VOIDED.
+        Assert.True((await payments.VoidAsync(Biz, id, "typed wrong amount")).Value!.IsVoided);
+        var voided = (await payments.GetReceiptAsync(Biz, id))!;
+        Assert.Equal(LocalMoneyBadge.VoidedPending, voided.Payment.StatusBadge);
+        var voidedText = voided.ToShareText("Ama Stitches");
+        var voidedPdf = NeedleBase.TestSupport.PdfText.Extract(voided.ToSharePdf("Ama Stitches"));
+        Assert.Contains("VOIDED", voidedPdf);
+        Assert.DoesNotContain("on this device", voidedText + voidedPdf, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("synced", voidedText + voidedPdf, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]

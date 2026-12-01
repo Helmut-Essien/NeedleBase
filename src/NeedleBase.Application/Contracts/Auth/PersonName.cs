@@ -14,4 +14,14 @@ public static class PersonName
             _ => (parts[0], string.Join(' ', parts.Skip(1)))
         };
     }
+
+    /// <summary>
+    /// First name for a friendly greeting ("Hello Akosua"), shared by WhatsApp messages and customer emails.
+    /// Null when there is no name. Capped at 40 characters.
+    /// </summary>
+    public static string? FirstName(string? fullName)
+    {
+        var first = Split(fullName).FirstName;
+        return first.Length == 0 ? null : NeedleBase.Domain.Common.TextCut.Max(first, 40);
+    }
 }

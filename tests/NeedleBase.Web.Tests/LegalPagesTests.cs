@@ -31,6 +31,12 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         });
     }
 
+    // Correction email wording (applied 1 Dec 2026): the same text in docs, web and phone copies.
+    private const string CorrectionOptIn = "(order status updates, payment receipts, and a correction email if the workshop voids a payment the customer already had a receipt for)";
+    private const string CorrectionUse = "(or a correction email when a payment that had a receipt email is voided)";
+    private const string CorrectionShare = "order-status, payment-receipt and payment-correction messages";
+    private const string CorrectionTerms = "order-status, payment-receipt and payment-correction emails";
+
     [Fact]
     public async Task Privacy_page_matches_the_grounded_policy()
     {
@@ -58,6 +64,9 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Contains("(including customer, measurement, order, payment and expense records, WhatsApp settings and staff sign-in accounts)", html);
         Assert.Contains("(including customer, order, payment and expense records) for <strong>one year</strong>", html);
         Assert.Contains("keep customer, measurement, order, payment and expense records", html);
+        Assert.Contains(CorrectionOptIn, html);
+        Assert.Contains(CorrectionUse, html);
+        Assert.Contains(CorrectionShare, html);
         Assert.Contains("A note may name a member of staff (for example \"Kofi's pay\"), so keep notes to what the shop needs", html);
     }
 
@@ -86,6 +95,15 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         const string purpose = "keep customer, measurement, order, payment and expense records";
         Assert.Contains(purpose, Read("docs/legal/privacy-policy.md"));
         Assert.Contains(purpose, Read("src/NeedleBase.Mobile/Views/PrivacyPage.xaml"));
+        foreach (var file in new[] { "docs/legal/privacy-policy.md", "src/NeedleBase.Mobile/Views/PrivacyPage.xaml" })
+        {
+            Assert.Contains(CorrectionOptIn, Read(file));
+            Assert.Contains(CorrectionUse, Read(file));
+            Assert.Contains(CorrectionShare, Read(file));
+        }
+
+        Assert.Contains(CorrectionTerms, Read("docs/legal/terms-and-conditions.md"));
+        Assert.Contains(CorrectionTerms, Read("src/NeedleBase.Mobile/Views/TermsPage.xaml"));
         foreach (var file in new[] { "docs/legal/terms-and-conditions.md", "docs/legal/privacy-policy.md" })
         {
             Assert.Contains("**Last updated:** 1 December 2026", Read(file));
@@ -119,6 +137,7 @@ public class LegalPagesTests : IClassFixture<LegalPagesTests.Factory>
         Assert.Contains("complimentary key or a different fee", html);
         Assert.Contains("Customer email updates are separate from WhatsApp", html);
         Assert.Contains("PDF attachment", html);
+        Assert.Contains(CorrectionTerms, html);
         Assert.DoesNotContain("sample plan prices", html);
         Assert.DoesNotContain("as agreed in writing when the key is issued", html);
         Assert.Contains("licence fees you paid us in the 12 months", html);

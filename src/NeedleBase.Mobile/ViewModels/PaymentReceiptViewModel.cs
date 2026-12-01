@@ -124,7 +124,9 @@ public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
             }
 
             BusinessName = user?.BusinessName ?? string.Empty;
-            BusinessPhone = string.IsNullOrWhiteSpace(user?.BusinessPhone) ? null : NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(user.BusinessPhone);
+            // Shop phone follows the plan's "shop phone on receipts" setting (never on Free).
+            BusinessPhone = NeedleBase.Application.Receipts.PaymentReceiptShare.PhoneForReceipt(
+                user?.BusinessPhone, await _auth.IsFreeModeAsync(), LocalSubscriptionGate.Current?.ShopPhoneOnReceipts);
             // Fail closed: only Workshop+ (or unlimited) after a subscription pull. Free / Starter / unknown → text.
             CanSharePdf = LocalSubscriptionGate.Current?.CanPdfReceipts == true;
             var receipt = await _payments.GetReceiptAsync(businessId, PaymentId);
