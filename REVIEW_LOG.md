@@ -3128,3 +3128,55 @@ Removed `/tmp/nb-ralph-legal-*.log`, `/tmp/nb-ralph-legal-TestResults`. No `.cur
 
 ### Status
 **COMPLETE WITH NOTES** — gates PASS; product committed as `b58816c`; residual P3 staff-stay wording + README costs line.
+
+## Ralph Balanced — re-verify unpushed expenses legal + landing (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **2** commits
+  - `b58816c` Publish expense records in legal copy and Workshop landing profit line.
+  - `984e97a` Record Ralph Balanced pass for expenses legal and landing wording.
+- Product slice: Terms/Privacy expense wording (3 copies), Workshop landing profit line, Web.Tests locks
+- Gates: Release `-warnaserror` Web.Tests + Mobile.Tests; Web.Tests suite; no DB needed
+- Commit auth: yes (user: run the loop again on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: 984e97a Record Ralph Balanced pass for expenses legal and landing wording.
+     b58816c Publish expense records in legal copy and Workshop landing profit line.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | python three-copy sync (Last updated, Expense records, Owner deletion, one-year, purpose) | none new | SYNC_CHECKS PASS |
+| 2 Edge | PASS | residual old one-year / old landing highlight absent | none | holds from `b58816c` |
+| 3 Security | PASS | Privacy/Terms script + noopener counts | none | scripts=0; blank==noopener |
+| 4 Senior | PASS | class C; prior P3 staff-stay + README costs still residual | none blocking | — |
+| 5 UI/UX | PASS | landing highlight + static legal still in tree | none | — |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | Web.Tests + Mobile.Tests Release `-warnaserror` | `0 Warning(s) 0 Error(s)` BUILD_EXIT:0 / MOBILE_BUILD_EXIT:0 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | Web.Tests `-c Release --no-build` | Passed 248 Failed 0; TEST_EXIT:0 |
+| Perf | N/A | class C | — |
+
+### Findings
+**Fixed:** none.
+**Dismissed:** holds from `b58816c` / `984e97a`.
+**Open:** P3 staff-stay parenthetical still payment-only; not blocking.
+**Out-of-scope:** root `README.md` still says reports record no costs yet.
+
+### Teardown
+Removed `/tmp/nb-ralph-legal2-*.log` and `/tmp/nb-ralph-legal2-TestResults`. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE WITH NOTES** — clean re-verify of unpushed commits; gates PASS; no product changes.
