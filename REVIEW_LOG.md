@@ -3728,3 +3728,56 @@ No temp artifacts. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — recently pushed D1–D3 clean; no product changes.
+
+## Ralph Balanced — OW1 Who owes me API (iteration 1) — 1 Dec 2026
+
+### Snapshot
+```
+cmd: git status --porcelain (pre-commit)
+out: M skills/docs; M ApiProblems/RecordError/IApplicationDbContext/AuditActions/DI/DbContext/snapshot;
+     ?? MoneyController, Application/Owed, Contracts/Owed, OwedIndexes migration, Owed*Tests
+cmd: git log -1 (post-commit)
+out: ec434ef Add who-owes-me OW1 API, OwedIndexes, and tests.
+branch: PlanNameCatalogue (ahead of origin)
+```
+
+### Discovery (Step 0)
+- Repo: `/home/helmut/Documents/My Projects/NeedleBase`
+- Slice: web-owes OW1 (API + service + indexes + tests + status docs)
+- Commands: `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror`; lint = same `-warnaserror` (no separate formatter); tests = `dotnet test` per test project
+- Runtime: Postgres `:5435` up; JBR present; commit: **authorized** (Ralph Balanced prompt)
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read OwedService/MoneyController/OwedAge; App+Api owed tests | none | BusinessId throw matches Dashboard; filter validate-before-normalize |
+| 2 Edge | PASS | OwedAgeTests (40); MoneyOwed BadFilters/Empty/paging | none | age keys hyphen vs display en-dash intentional; empty shop zeros |
+| 3 Security | PASS | explore subagent + RequireStaff/CanView/tenant filters/LIKE strip | none P0–P2 | Tailor MONEY_FORBIDDEN; PII Owner/Manager only; migration SQL static |
+| 4 Senior | PASS | migration Up/Down; snapshot HasIndex Status+CustomerId; class **B** | P3 notes only | filtered payments index via SQL (EF can't dual-index same cols); no 20k harness |
+| 5 UI/UX | N/A | `git status` — no Web/Views/css in slice | — | OW2 owns `/Money/Owed` |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `Build succeeded. 0 Warning(s) 0 Error(s)` |
+| Lint | PASS | same `-warnaserror` | 0 warnings |
+| Test | PASS | Domain 116, App 547, Api 402, Mobile 463, Web 276 (`-c Release --no-build`) | Failed 0 |
+| Perf | N/A | class B, no 20k/perf harness in repo for owed list | deferred OW later |
+
+### Findings
+**Fixed:** none (clean first review of OW1).
+**Dismissed:**
+- Cross-tenant risk — global query filters + no IgnoreQueryFilters (`OwedService.cs:52-65`); RequireStaff sets business.
+- Injection via `customer=` — `CustomerSearchKeys.Parse` drops `%`/`_`/`\` (`CustomerSearchKeys.cs:76-80`); age/status/sort whitelisted.
+- Authz Tailor — `OwedService.cs:33-36` + `MoneyOwedApiTests.Tailor_Is403_ManagerOk`.
+**Open (non-blocking P3):**
+- `OwedService.cs:52-65` — materializes all non-cancelled order balances before page (typical shops; 20k perf later).
+- `OwedService.cs:251-262` — `Overpaid` list unbounded in response.
+- Filtered `IX_Payments_BusinessId_OrderId_Active` not in EF model (by design; SQL in `20261201160441_OwedIndexes.cs:20-25`).
+**Out-of-scope:** OW2 web page, OW3–OW7, photos.
+
+### Teardown
+No `.cursor/ralph/` created. No temp/sentinel files. `/tmp/ralph-ow1-*.txt` are outside repo (left).
+
+### Status
+**COMPLETE** — OW1 committed `ec434ef`; mandatory gates PASS; no open P0/P1.
