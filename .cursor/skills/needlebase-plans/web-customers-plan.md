@@ -1,0 +1,96 @@
+# Customers on the web: history, lifetime spend, regulars, lapsed customers and spreadsheet import
+
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2); not started.** Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+
+Why: the web Customers page is a searchable list only — there is **no customer details page on the web**. Owners want to see a customer's whole history, who their regulars are, who hasn't been back, and — when a shop switches to NeedleBase — to bring in the customers they already keep in a notebook or spreadsheet without typing each one on a phone.
+
+## 1. Scope
+
+**Phone keeps (simple):** search, call, WhatsApp, customer detail with measurements and orders, add/edit customer, add measurements. No change. (Optional later: the "Owes GH₵ X" line from web-owes-plan OW7.)
+
+**Web adds:**
+- **Customer details page** `/Customers/Details/{id}` (Starter+): name, phone (`FormatPhone`), email (Owner/Manager), notes (Owner/Manager), WhatsApp and email consent state (changed through Edit customer, WC2, which records who and when like the phone), buttons "New order", "Record payment" (Owner/Manager) and "Edit customer" from the web create forms (WC2–WC4), first order date, last visit (latest order or payment), lifetime spend (non-voided payments, Owner/Manager), number of orders, current balance with link to the statement, orders table (newest first, status, due, total, balance), payments table (Owner/Manager), measurements summary (latest profile per garment; read-only — measurements stay phone-only). If WC2 shipped a minimal details page first, C2 replaces it.
+- **Customer list upgrades** (Starter+): columns Last visit · Orders · Owes (Owner/Manager); sort by name / last visit / lifetime spend (Workshop+) / owes; filters "Owes money", "Has an active order".
+- **Regulars and lapsed customers** (`/Customers/Insights`, Workshop+ `OfficeTools`, Owner/Manager): "Regulars" (**decided 1 Dec 2026:** 3 or more orders in the last 12 months, sorted by spend; also a "Regular" tag next to the name in the list and on the details page, Starter+), "Not seen lately" (**decided:** choices 90, 180 and 365 days, default 90; last visit before then, at least one past order), each with a WhatsApp "We miss you" draft (opt-out respected) and CSV export.
+- **Spreadsheet import** `/Customers/Import` (**every paid plan including Starter — decided 1 Dec 2026**, Owner/Manager): upload CSV/XLSX → map columns → preview with validation and duplicate check → confirm → result with undo.
+
+**Out:** importing orders, payments or measurements (too error-prone for a first version — Q3); merging duplicate customers (later); a separate web customer create/edit form here (it is built in [web-plan.md §5A](web-plan.md) WC2 — single customers there, bulk via this import); marketing campaigns or bulk messaging (never automatic).
+
+## 2. Data and API
+
+- `GET api/customers` gains `sort` (`name|lastVisit|spend|owes`), `owes=true`, `activeOrder=true`; list item DTO gains `LastVisitDate?`, `OrderCount`, `Owes?` (Owner/Manager only; null for Tailor). Computed with grouped subqueries (orders per customer, payments per customer); indexes `Orders (BusinessId, CustomerId, CreatedAtUtc)`, `Payments (BusinessId, CustomerId, RecordedAtUtc)`.
+- `GET api/customers/{id}/summary` → `CustomerSummaryDto` (first order, last visit, lifetime spend, order count, balance, orders page 1, payments page 1, latest measurements per garment). Tailors: only customers of their assigned orders (existing visibility rule), and no money fields.
+- `GET api/customers/insights?kind=regulars|lapsed&days=&page=` (Workshop+, Owner/Manager) + `.csv`.
+- **Import** (Owner/Manager, every paid plan including Starter — decided, blocked when read-only):
+  - `POST api/customers/imports` (multipart, ≤ 2 MB, ≤ 5,000 rows; CSV UTF-8/UTF-16/Windows-1252 auto-detect; XLSX first sheet via a small reader — Q4) → `ImportPreviewDto(ImportId, Columns, SuggestedMapping, Rows (first 50), Stats)`; file kept server-side for 24 h (`CustomerImports` table: Id, BusinessId, CreatedBy, CreatedAt, FileName, RowCount, Status `Previewed|Committed|Undone|Expired`, MappingJson, ResultJson; raw rows in a `bytea`/JSON column, deleted after commit + 7 days).
+  - `POST api/customers/imports/{id}/validate` (mapping) → per-row result: `New`, `Duplicate (same phone as {existing name})`, `Duplicate in file (row 12)`, `Invalid: phone`, `Invalid: name missing`, `Too long: notes`.
+  - `POST api/customers/imports/{id}/commit` (choice for duplicates: skip [default] or update empty fields only) → creates customers through `CustomerService` (same validation as the API: name required, phone normalised with `CustomerSearchKeys`, email format, field limits), in batches of 200 in one transaction per batch; idempotent (commit twice → same result, no extra rows; import row number recorded per created customer in `ResultJson`).
+  - `POST api/customers/imports/{id}/undo` within 7 days → deletes customers created by this import **that have no orders, measurements or payments yet** (existing `HasOrders` rule), reports how many were kept.
+  - Consent: imported customers get **no** WhatsApp or email opt-in (consent must be recorded by staff with who/when — Privacy promise). Column "Email" is imported as data only.
+  - Sync: imported customers reach phones through normal pull (server-created rows are sync-stamped like API-created ones). Large import → phones pull in pages (existing).
+  - Template: `GET api/customers/imports/template.csv` with headers `Name,Phone,Email,Notes` and two example rows.
+  - Audit: `customers.imported` (count, file name, user), `customers.import_undone`.
+  - Free limits do not apply (Free has no web); paid plans have unlimited customers (PlanCatalog), so no cap beyond the 5,000-row file limit.
+
+## 3. Web UI
+
+- **Details page:** two columns ≥ 1024 px (left: contact + stats cards; right: orders/payments tabs), one column below. Buttons: "Statement" (owes plan), "WhatsApp", "Call". Empty: "No orders yet."
+- **Insights:** tabs "Regulars", "Not seen lately" with the days select; table Name · Phone · Orders (12 months) · Spent (12 months) · Last visit · WhatsApp. Empty: "No regulars yet — customers with 3 or more orders in a year show here." / "Everyone has been back in the last {N} days."
+- **Import wizard** (4 steps with a step indicator, each a server-rendered page; no JS needed):
+  1. "Upload" — file input, link "Download the template", help "Use a spreadsheet with one customer per row: name and phone are needed; email and notes are optional."
+  2. "Match columns" — for each NeedleBase field a select of the file's columns (suggested by header names: Name/Customer/Client, Phone/Mobile/Tel/Number, Email, Notes/Comment).
+  3. "Check" — counts ("120 new · 8 already in NeedleBase · 3 with problems"), table of problem rows with reasons, duplicate choice radio ("Skip them" / "Fill in missing email or notes only").
+  4. "Done" — "120 customers added. 8 skipped (already in NeedleBase). 3 not added (problems)." + "Download the problem rows (CSV)" + "Undo this import" (7 days).
+- **States:** wrong file type "Choose a CSV or Excel (.xlsx) file."; too big "The file is too big. Split it into files of up to 5,000 customers."; no name/phone column mapped → "Choose which column has the name and which has the phone number."; read-only → "Your plan has ended. You can still view customers, but not import new ones."; expired preview → "This upload has expired. Upload the file again."
+- **Accessibility:** wizard steps announced ("Step 2 of 4: Match columns"), error summary at top linking to rows, tables with headers.
+
+## 4. Copy (exact, additional)
+
+| Key | Text |
+|-----|------|
+| Details | "Customer since {dd MMM yyyy}", "Last visit {dd MMM yyyy}", "Spent with you {GH₵ X}", "{n} orders", "Owes {GH₵ X}" / "Owes nothing" |
+| Consent (read-only) | "WhatsApp messages: agreed / not agreed", "Email updates: agreed / not agreed" |
+| We miss you draft | "Hello {FirstName}, this is {Shop}. It's been a while — we'd love to make something for you again. Come and see our new styles. Thank you." |
+| Import result | see §3 step 4 |
+| Undo | "Undo this import" · confirm "Remove the {n} customers added by this import? Customers who already have orders or measurements will be kept." · result "{x} customers removed. {y} kept because they already have orders or measurements." |
+
+## 5. Phone impact
+
+None required. Imported customers appear on phones after the next sync; the Customers tab copes with thousands (search is server-key based locally; list virtualised). Check the first sync after a 5,000-row import on a low-end phone (target: under 60 s on 3G, no UI freeze).
+
+## 6. Tests
+
+| Project | Tests |
+|---------|-------|
+| Application.Tests | header suggestion mapping; CSV parsing (BOM, quotes, commas in names, Windows-1252 "ɛ"/"ɔ" fallback), phone normalisation and duplicate detection (in file and against DB, any format), validation messages, regulars/lapsed rules, summary maths (voided excluded) |
+| Api.Tests | import preview/validate/commit/undo; commit idempotent; undo keeps customers with orders; consent never set; read-only 403; Tailor 403; other-shop import id 404; 5,000-row import under 30 s; imported customers appear in sync pull; insights gating (Starter 403); summary for Tailor hides money |
+| Mobile.Tests | pull of 5,000 imported customers applies in pages without error |
+| Web.Tests | details page owner/tailor; list columns/sorts; insights; wizard steps, errors, template download, undo |
+
+## 7. Chunks
+
+1. **C1 Customer summary API + list fields** (M). *Accept:* API tests; numbers match order/payment endpoints.
+2. **C2 Web customer details page + list upgrades** (M). *Accept:* Web tests; links from orders/owes/payments go to the new page.
+3. **C3 Insights (regulars, lapsed) + CSV** (S, needs D1).
+4. **C4 Import backend** (L): table + migration, parser, validation, commit, undo, audit, template. *Accept:* Api tests incl. idempotency and undo.
+5. **C5 Import wizard UI** (M). *Accept:* J11 on Chrome with a real spreadsheet (LibreOffice and Excel exports).
+6. **C6 Docs, legal flag, J11** (S).
+
+*Likely files:* `Application/Customers/CustomerImport*.cs`, `CustomerService.cs`, `Api/Controllers/CustomersController.cs` (+ `CustomerImportsController.cs`), `Infrastructure/Persistence/Migrations/*_CustomerImports.cs`, `Web/Pages/Customers/Details|Insights|Import*.cshtml`.
+
+## 8. Journey J11 — Switch to NeedleBase
+
+Ama (Owner, Starter) → Customers → Import → Download the template → upload her own spreadsheet (150 rows, headers "Client name, Mobile") → columns suggested → Check shows 140 new, 6 already in NeedleBase, 4 problems (missing phone) → Skip duplicates → Done → download problem rows → phone A syncs and finds an imported customer by phone → Undo removes the 140 (none have orders) → re-import → create an order for one on the phone → Undo now keeps that one. **Pass:** no duplicate customers, no consent set, counts exact, phone sync smooth.
+
+## 9. Legal/privacy
+
+PROPOSED (not applied): Privacy "A workshop can also add customers by uploading a spreadsheet. The workshop must have collected those details fairly and may only upload customers it serves. Uploaded files are deleted from NeedleBase within 7 days." Terms: "You are responsible for having the right to upload customer details you import." Lawyer review.
+
+## 10. Decisions (all taken 1 Dec 2026)
+
+1. Import on every paid plan, including Starter.
+2. Duplicates by phone (any format) skipped by default.
+3. Customers only in v1 — no importing orders or measurements.
+4. Excel (.xlsx) accepted as well as CSV, using a small, well-maintained reader library; ship CSV first if the library adds risk.
+5. "Regular" = 3 or more orders in the last 12 months; "Not seen lately" choices 90, 180 and 365 days.
+6. Regulars/not seen lately lists and their CSV need `OfficeTools` (Workshop+); the "Regular" tag and the customer details page are on every paid plan.

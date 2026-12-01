@@ -305,3 +305,21 @@ Open / by design:
   `-p:NeedleBaseReleaseGuards=true`), skipping design-time builds, so Release solution builds/tests are not blocked;
   scripts validate inputs before building, never leave stale/partial outputs, work from paths with spaces. The
   migration script is ONE transaction (docs corrected).
+
+## Planned work — known gaps against decided plans (1 Dec 2026, not started)
+
+Not bugs: features the decided plans need that the code doesn't have yet. Don't mark any as closed until built and its journey runs.
+
+| Gap | Plan | Notes |
+|-----|------|-------|
+| P-1 No order photos (no `OrderPhoto`, no R2 storage, `ExtraPhotoStorage` still a bool) | [photos-plan.md](../needlebase-plans/photos-plan.md) step 7c | Planned; J7 |
+| P-2 No `OfficeTools` / `ShopDisplay` entitlements in `PlanCatalog` | [web-plan.md](../needlebase-plans/web-plan.md) D3 | Planned; add in one PlanCatalog change with the photo caps |
+| P-3 Web can't create customers or orders, or record/void payments (`INeedleBaseApi` lacks the calls; API endpoints exist) | web-plan §5A WC1–WC7 | Planned; verify the order-creation role check matches the phone first (no role check found in `OrderService.CreateAsync`) |
+| P-4 No web customer details page | web-customers C2 (minimal one in WC2) | Planned |
+| P-5 No CSV writer or A4 document layout; export is JSON only | web-plan D1 | Planned |
+| P-6 No "who owes me" grouped query or payments index for it | web-owes OW1 | Planned |
+| P-7 Orders have no `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` | web-staff S1 | Planned; backfill from the activity log |
+| P-8 Reports are one month only; no range calculator | web-reports R1–R2 | Planned |
+| P-9 No server endpoint for a PDF receipt (PDF made on the phone) | web-plan §5A WC4 | Planned (`api/payments/{id}/receipt.pdf`, Workshop+) |
+| P-10 No customer import | web-customers C4–C5 | Planned; every paid plan |
+

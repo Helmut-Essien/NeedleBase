@@ -88,7 +88,8 @@ Run **both** processes for local dev.
 ## Related
 
 - [needlebase-api](../needlebase-api/SKILL.md)  
-- [needlebase-architecture](../needlebase-architecture/SKILL.md)
+- [needlebase-architecture](../needlebase-architecture/SKILL.md)  
+- **Planned, not built:** web portal extras — [web-plan.md](../needlebase-plans/web-plan.md) (decided 1 Dec 2026: web create forms for customers/orders/payments, online-only, every paid plan; `OfficeTools` extras on Workshop/Production; `ShopDisplay` on Production) and order photos on Order details — [photos-plan.md](../needlebase-plans/photos-plan.md). Don't describe these as existing.
 
 ## Activity (22 Oct 2026)
 

@@ -175,9 +175,16 @@ Tests: `LicensingApiTests`, `PlatformLicenseClientTests`, `LicensingRulesTests`,
 
 **Pricing and plan limits (in progress).** Free / Starter / Workshop / Production as in [needlebase-plans](../needlebase-plans/SKILL.md). **Steps 1–4 done 25 Nov 2026** — PlanCatalog; server staff caps; Free phone-only mode; upgrade from Free (licence key, remap, resume-safe first sync). Export/usage display and later steps are not built; keyless online shops stay unlimited for staff. The published Terms and the public landing page were updated on 18 November 2026 to show the decided prices and features; the Play Store privacy form is still pending. Platform's product plan catalog is already built; the admin still needs to add the `starter`, `workshop` and `production` plans to NeedleBase and set its default device limit to 1.
 
+**Planned, not started (1 Dec 2026).** Status of pricing steps 5–7b is in [needlebase-plans](../needlebase-plans/SKILL.md) (steps 5–6 built; reports and expenses built). Two decided plans wait for the user's go-ahead:
+
+| Plan | Doc | Status | Gate |
+|------|-----|--------|------|
+| Order photos (plan step 7c, Cloudflare R2; order photos only, no customer photo) | [photos-plan.md](../needlebase-plans/photos-plan.md) | Plan written and decisions accepted 1 Dec 2026; **not started** | J7 (planned) |
+| Web portal extras — Who owes me, web create forms (orders, payments, customers; online-only), Orders filters/bulk, morning view, reports for any period, production calendar/workload/job sheets/shop display, customer details/regulars/import, team overview, expenses extras; planned PlanCatalog flags `OfficeTools` (Workshop, Production) and `ShopDisplay` (Production) | [web-plan.md](../needlebase-plans/web-plan.md) + feature docs | Plan written and all decisions taken 1 Dec 2026; **not started** | J8, J8b, J9–J12 (planned) |
+
 ## Out of scope until explicitly requested
 
-Multi-currency runtime, multi-business workspace switcher, full web offline parity, external payment-provider webhooks as source of truth, AI, Redis, Excel/PDF reporting suites, rewriting away from Clean Architecture / MVVM.
+Multi-currency runtime, multi-business workspace switcher, full web offline parity (the planned web create forms are online-only by decision), external payment-provider webhooks as source of truth, AI, Redis, Excel/PDF reporting suites (the planned web CSV/PDF documents in web-plan.md are small, decided exports, not a suite), rewriting away from Clean Architecture / MVVM.
 
 Production readiness, code side (3 Nov 2026, status refreshed 15 Nov 2026): SQLite native package patched; production migration script + deploy doc
 (`docs/deployment.md`); settings list + fail-fast start-up check (`docs/production-config.md`); Android Release AAB with

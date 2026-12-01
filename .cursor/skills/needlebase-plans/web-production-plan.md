@@ -1,0 +1,81 @@
+# Production on the web: calendar, workload, job sheets and shop display
+
+**Status: plan written 1 Dec 2026, not started.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can now also create orders and record payments, online-only (§5A, chunks WC1–WC7, built right after Owes); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 6th group. Orders created on the web appear on the board, calendar and workload like phone orders; the calendar and board get a "New order" button (WC3) for Owner/Manager and whoever the API lets create orders. Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+
+Why: the web Production page is a status board (one column per active status, earliest due first, 25 per column, "Assigned to me" for Tailors). Owners planning the week need to see *when* work is due, *who* has too much, and to hand a printed job sheet to the person at the machine.
+
+## 1. Scope
+
+**Phone keeps (simple):** Orders list with status and due date, Order detail status change and assignment, Home counts. No change.
+
+**Web adds:**
+- **Calendar** (`/Production/Calendar`, Workshop+): month and week views of due dates and fitting dates; each day lists orders (#ref, customer first name, status chip, assignee initials); overdue shown on today with a red "Overdue" label; click → order details.
+- **Next week's workload** (`/Production/Workload`, Workshop+, Owner/Manager): table of staff × next 7 days (and "Unassigned"), counts and pieces (sum of line quantities) per day, overdue column; cells link to the filtered order list; highlight a person with more than the shop's daily comfort level (default 5 pieces/day, Q2).
+- **Board improvements** (Starter+): show due date and pieces on cards, "Overdue" and "Fitting {date}" badges, filter by assignee, "Show more" beyond 25 per column (paging per column).
+- **Job sheets** (Workshop+ `OfficeTools`, print and PDF — decided 1 Dec 2026; Starter sees the upsell): one page per order (A5 portrait, D1) for the person sewing: shop name, order #ref, customer first name (no phone, no money), due date, fitting date, garments with quantity and **measurements** (field names and values with unit), order and line notes, a large empty "Notes" box; batch print for selected orders (from Orders bulk selection or "This week's job sheets").
+- **Shop display** (Production only, `ShopDisplay`, built last): full-screen, read-only, auto-refreshing (every 60 s via a nonce'd script file) board for a shop computer or TV: Today due · Overdue · Ready to collect; large text; no money, no phone numbers; customer first name only; requires a signed-in Owner/Manager to open, then runs on a long-lived display token limited to read-only board data (revocable in Settings).
+- **Weekly summary**: the Workshop+ Owner email already sends open/overdue/due-in-7/balances owed (`EmailTemplates.WeeklySummary`). Add only a link "See next week's workload" to `/Production/Workload` (no new email).
+
+**Out:** drag-and-drop rescheduling (later; needs JS and conflict rules — Q4); time tracking; capacity in hours; customer-facing display.
+
+## 2. Data and API
+
+- Extend `GET api/orders` (from [web-plan.md §5](web-plan.md)) with `dueFrom/dueTo`, `fittingFrom/fittingTo`, `assignedTo` (exists, plus `unassigned`), `includeLines=pieces` (returns `Pieces`).
+- `GET api/production/calendar?from&to` → days with order summaries (due and fitting entries), ≤ 62 days, Tailor sees own only. Index `Orders (BusinessId, DueDate) WHERE Status not in (Collected, Cancelled)`, `Orders (BusinessId, FittingDate)`.
+- `GET api/production/workload?from&days=7` → rows per active staff member + Unassigned: per-day counts/pieces, overdue count. Owner/Manager.
+- `GET api/orders/{id}/job-sheet.pdf` and `POST api/orders/job-sheets.pdf` (ids ≤ 50) — Workshop+ (`OFFICE_TOOLS_NOT_ALLOWED`); Tailor allowed for own orders. Measurements read through the existing order detail mapping (respects measurement units).
+- Shop display: `POST api/production/display-tokens` (Owner/Manager, Production) → token (random 32 bytes, hashed in DB, `DisplayToken` table: BusinessId, Name, CreatedBy, CreatedAt, LastUsedAt, RevokedAt); `GET api/production/display?token=` returns board data only. Rate-limited; revoked or plan-lapsed → 401 and the screen shows "This display has been switched off."
+- Read-only shops: calendar/workload/job sheets viewable/printable; display tokens keep working read-only.
+
+## 3. Web UI
+
+- **Calendar:** month grid (7 columns, ≥ 1024 px), each day max 4 entries + "+3 more" link to that day's list; week view (default < 1024 px becomes an agenda list by day). Controls: "Previous", "Today", "Next", Month/Week toggle, filter "Everyone / {staff}". Legend in text: "Due", "Fitting", "Overdue".
+- **Workload:** sticky first column (staff names), days as columns (Mon 7 Dec…), cells "3 orders · 5 pieces"; above comfort level the cell gets a bordered warning style plus the text "Busy"; footer totals.
+- **Job sheet:** print preview page `/Orders/JobSheet/{id}` (screen = print layout) and "Download PDF".
+- **States:** empty week "Nothing due this week."; Starter → calendar/workload/job-sheet upsell "Calendar, workload and job sheets come with the Workshop plan."; Tailor → calendar shows own orders only, no Workload link.
+- **Accessibility:** calendar is a table with day headers; each entry is a link with a full label ("Order ABCD1234, Efua, due 7 Dec 2026, Sewing, assigned to Kofi"); colour never the only signal.
+
+## 4. Copy
+
+| Key | Text |
+|-----|------|
+| Titles | "Calendar", "Next week's workload", "Job sheet", "Shop display" |
+| Calendar labels | "Due", "Fitting", "Overdue", "+{n} more" |
+| Workload | "{n} orders · {m} pieces", "Busy", "Unassigned" |
+| Job sheet | "Job sheet · Order #{ref}", "Customer: {first name}", "Due {dd MMM yyyy}", "Fitting {dd MMM yyyy}", "Measurements ({cm/in})", "Notes" |
+| Display | "Due today", "Overdue", "Ready to collect", "Updated {HH:mm}", "This display has been switched off." |
+| Display setup | "Show the production board on a shop computer or TV. Anyone who can see the screen will see order numbers, first names and due dates — no money or phone numbers." |
+
+## 5. Tests
+
+- Application: workload aggregation, comfort-level flag, calendar day bucketing (Accra), job-sheet content (no money/phone, measurement formatting).
+- Api: filters, Tailor own-only, Starter 403 for calendar/workload/job sheets (print page and PDF), job-sheet PDF text, display token create/revoke/lapse/rate limit, other-shop isolation.
+- Web: calendar render month/week/agenda, workload table, job sheet print layout, display page CSP (script file with nonce), upsells.
+
+## 6. Chunks
+
+1. **P1 Order filters for dates/pieces** (S) — shared with web-plan O1.
+2. **P2 Board improvements** (S): badges, pieces, per-column paging, assignee filter.
+3. **P3 Calendar** (M): API + month/week/agenda views.
+4. **P4 Workload** (M): API + table + weekly email link.
+5. **P5 Job sheets** (S–M, needs D1): print page + PDF single/batch.
+6. **P6 Shop display** (M, Production, last): tokens, display page, revoke UI in Settings.
+7. **P7 Docs + J10** (S).
+
+*Likely files:* `Api/Controllers/ProductionController.cs`, `Application/Production/*`, `Web/Pages/Production/Calendar|Workload|Display.cshtml`, `Web/Pages/Orders/JobSheet.cshtml`, `Infrastructure/Persistence` (DisplayToken + indexes migration), `Application/Email/EmailTemplates.cs` (link only).
+
+## 7. Journey J10 — Plan next week
+
+Ama (Owner, Workshop) → Production → Calendar → week view shows due and fitting entries → Workload shows Kofi "Busy" on Wednesday → Orders filtered to Kofi's Wednesday orders → bulk assign two to Akua → Workload updates → select this week's orders → Job sheets PDF (measurements, no money) → print preview. Kofi (Tailor) sees only his orders on the calendar and can print his job sheets. Production key: create a shop display, open it in a second browser (no login), it refreshes; revoke → "switched off". **Pass:** counts match the board, no money or phone on job sheets/display.
+
+## 8. Legal/privacy
+
+Shop display shows customer first names on a screen others may see → covered by the setup warning; PROPOSED Privacy addition only if the user wants it: "A workshop on the Production plan can show its production board (order numbers, customer first names and due dates) on a shop screen."
+
+## 9. Decisions (all taken 1 Dec 2026)
+
+1. Calendar and workload on Workshop+ (`OfficeTools`); board improvements on Starter.
+2. Comfort level fixed at 5 pieces per person per day first; per-shop setting later.
+3. Job sheets show measurements but never money or phone numbers; printing and PDF are Workshop+ (`OfficeTools`: printable = office tools).
+4. Drag-and-drop rescheduling later.
+5. Shop display on Production only (`ShopDisplay`), built last.

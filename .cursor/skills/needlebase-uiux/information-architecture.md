@@ -106,7 +106,7 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | Nav item | Purpose |
 |----------|---------|
 | **Dashboard** | Active/overdue, deadlines, balances, recent payments, workload by status, activity, quick actions |
-| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes & Images) |
+| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes). No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders. Web customer detail page is planned (see below) |
 | **Measurements** | Cross-customer measurement work + templates; deep link from customer |
 | **Orders** | Filterable table; detail; bulk useful actions |
 | **Production** | Board grouped by status; assignment; fitting/delivery calendar |
@@ -115,6 +115,23 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | **Reports** | Monthly summary: money in, spent, profit or loss (not full accounting); "See expenses" opens the month's expenses |
 | **Expenses** | Money out by month, category or order; record an expense; detail with void (kept in the records) |
 | **Settings** | Business, units, currency, notifications, licence (usage meters not built on the phone), sync diagnostics |
+
+### Planned web additions (decided 1 Dec 2026, not built)
+
+From [web-plan.md](../needlebase-plans/web-plan.md). **Planned, not built** — do not describe these as existing. Rule: counter/offline work stays on the phone; the web can also create and record, but is online-only. **Activity is web-only on purpose** (a review task). Measurements are still edited only on the phone; the web shows them read-only. Plan gates: **Starter** = viewing, create forms, import, Who owes me + reminder drafts, board basics; **`OfficeTools`** (Workshop, Production) = printable/exportable layouts and the office extras; **`ShopDisplay`** (Production) = shop TV view.
+
+| Planned item | Where | Who | Plan | Doc |
+|--------------|-------|-----|------|-----|
+| **Who owes me** (`/Money/Owed`), customer statement (`/Customers/Statement/{id}`) | Sidebar under Payments | Owner/Manager | List + reminder drafts Starter+; statement/CSV/print `OfficeTools` | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) |
+| **New order** (`/Orders/New`), **New/Edit customer** (`/Customers/New`, `/Customers/Edit/{id}`), **Record payment**, void payment, cancel order | Buttons on Orders, Customers, Order details, Who owes me, customer page | Payments: Owner/Manager; orders/customers per API role rules (to verify vs phone) | Every paid plan | [web-plan.md §5A](../needlebase-plans/web-plan.md) |
+| **Customer details** (`/Customers/Details/{id}`), Regulars / Not seen lately (`/Customers/Insights`), **Import** (`/Customers/Import`) | Customers | Details: all (money for Owner/Manager); insights + import Owner/Manager | Details + import Starter+; insights `OfficeTools` | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| Orders filters, bulk status/assign, Orders CSV | Orders | Bulk Owner/Manager | Filters Starter+; bulk/CSV `OfficeTools` | web-plan §5 |
+| Morning view (Dashboard: due today, overdue, fittings today, ready not collected, top owing) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; full `OfficeTools` | web-plan §6 |
+| **Reports — Any period** tab, charts, report PDF, accountant pack | Reports | Owner/Manager | `CanReports` (Workshop+) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
+| **Production calendar** (`/Production/Calendar`), **Workload** (`/Production/Workload`), job sheets, board improvements | Production | Workload Owner/Manager | Board basics Starter; calendar/workload/job sheets `OfficeTools` | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
+| **Shop display** (token link on a TV) | Settings → Shop display | Owner creates/revokes | `ShopDisplay` (Production), built last | web-production-plan |
+| **Team overview** (`/Staff/Overview`: Right now, Finished, Who can do what) | Staff | Owner/Manager | Right now + permissions Starter+; Finished/balance `OfficeTools` | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
+| Expenses date range + CSV + print | Expenses | Owner/Manager | Workshop+ | web-plan §7 |
 
 ### Web responsive nav
 
