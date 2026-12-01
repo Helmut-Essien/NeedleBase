@@ -135,6 +135,7 @@ public class PaymentReceiptShareTests
         var text = PdfText.Extract(PaymentReceiptShare.ToPdf(m));
         Assert.Contains("ORDER CANCELLED\n", text);
         Assert.Contains("Order cancelled · GH₵ 300.00 recorded", text);
+        Assert.Contains(PaymentReceiptShare.CancelledLine, PaymentReceiptShare.ToShareText(m));
     }
 
     [Fact]

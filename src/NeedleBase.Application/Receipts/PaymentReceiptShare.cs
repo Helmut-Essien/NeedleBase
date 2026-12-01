@@ -117,6 +117,10 @@ public static class PaymentReceiptShare
         {
             lines.Add(VoidedLine);
         }
+        else if (m.IsOrderCancelled)
+        {
+            lines.Add(CancelledLine);
+        }
 
         var garments = GarmentShortLines(m.Garments, TextGarmentLimit);
         if (garments.Count > 0)

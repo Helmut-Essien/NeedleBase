@@ -281,7 +281,8 @@ public static class EmailTemplates
     }
 
     /// <summary>
-    /// Customer payment receipt (same fields as the phone share, plus garment lines; PDF attached, generated on send).
+    /// Customer payment receipt (same fields as the phone share, plus garment lines).
+    /// PDF attachment only when the plan includes PDF receipts (<paramref name="attachPdf"/>); Starter/trial get text only.
     /// Greets by first name and is signed by the shop.
     /// </summary>
     public static EmailMessage CustomerPaymentReceipt(
@@ -297,7 +298,8 @@ public static class EmailTemplates
         string paidSoFarText,
         string balanceLine,
         IReadOnlyList<PaymentReceiptLine>? garments = null,
-        bool orderCancelled = false)
+        bool orderCancelled = false,
+        bool attachPdf = true)
     {
         toName = OneLine(toName);
         businessName = OneLine(businessName) ?? "";
@@ -305,6 +307,7 @@ public static class EmailTemplates
         var greet = CustomerGreeting(toName);
         var phone = OnePhone(businessPhone);
         var garmentLines = PaymentReceiptShare.GarmentShortLines(garments, EmailGarmentLimit);
+        var pdfNote = attachPdf ? "A PDF copy is attached.\n\n" : "";
         var text =
             $"{greet},\n\nThank you for your payment. Here is your receipt.\n\n{businessName}" +
             (phone is null ? "" : $"\n{phone}") +
@@ -312,7 +315,7 @@ public static class EmailTemplates
             $"Order #{orderRef}\nDate: {OneLine(dateText)}\nAmount: {OneLine(amountText)}\nMethod: {OneLine(methodText)}\n\n" +
             GarmentsText(garmentLines) +
             $"Order total: {OneLine(orderTotalText)}\nPaid so far: {OneLine(paidSoFarText)}\n{OneLine(balanceLine)}\n\n" +
-            "A PDF copy is attached.\n\n" +
+            pdfNote +
             CustomerSignOffText(businessName);
         var html = WrapCustomer(
             $"<p>{H(greet)},</p><p>Thank you for your payment. Here is your receipt.</p><p><strong>{H(businessName)}</strong>" +
@@ -323,23 +326,28 @@ public static class EmailTemplates
             GarmentsHtml(garmentLines) +
             $"<p>Order total: {H(OneLine(orderTotalText) ?? "")}<br/>Paid so far: {H(OneLine(paidSoFarText) ?? "")}<br/>" +
             $"<strong>{H(OneLine(balanceLine) ?? "")}</strong></p>" +
-            "<p>A PDF copy is attached.</p>",
+            (attachPdf ? "<p>A PDF copy is attached.</p>" : ""),
             businessName);
 
-        var pdf = PaymentReceiptShare.ToPdf(ReceiptModel(
-            businessName, phone, toName, orderRef, dateText, amountText, methodText, orderTotalText, paidSoFarText,
-            balanceLine, garments, voided: false, orderCancelled: orderCancelled));
-        var fileName = $"receipt-{SafeFileToken(orderRef)}.pdf";
+        IReadOnlyList<EmailAttachment>? attachments = null;
+        if (attachPdf)
+        {
+            var pdf = PaymentReceiptShare.ToPdf(ReceiptModel(
+                businessName, phone, toName, orderRef, dateText, amountText, methodText, orderTotalText, paidSoFarText,
+                balanceLine, garments, voided: false, orderCancelled: orderCancelled));
+            attachments = [new EmailAttachment($"receipt-{SafeFileToken(orderRef)}.pdf", "application/pdf", pdf)];
+        }
 
         return new EmailMessage(
             toEmail, toName, $"{businessName}: payment receipt for order #{orderRef}", text, html,
             "customer_payment_receipt",
-            [new EmailAttachment(fileName, "application/pdf", pdf)]);
+            attachments);
     }
 
     /// <summary>
     /// Correction after the shop voids a payment the customer already had a receipt email for: which payment, that it no
-    /// longer counts, and the new balance. The attached PDF is the same receipt, marked VOIDED. The void reason stays private.
+    /// longer counts, and the new balance. When the plan includes PDF receipts, the attached PDF is the same receipt marked
+    /// VOIDED. The void reason stays private.
     /// </summary>
     public static EmailMessage CustomerPaymentVoided(
         string toEmail,
@@ -354,7 +362,8 @@ public static class EmailTemplates
         string paidSoFarText,
         string balanceLine,
         IReadOnlyList<PaymentReceiptLine>? garments = null,
-        bool orderCancelled = false)
+        bool orderCancelled = false,
+        bool attachPdf = true)
     {
         toName = OneLine(toName);
         businessName = OneLine(businessName) ?? "";
@@ -369,27 +378,34 @@ public static class EmailTemplates
         var contact = phone is null
             ? "If you think this is a mistake, please contact us."
             : $"If you think this is a mistake, call or WhatsApp us on {phone}.";
+        var pdfNote = attachPdf ? "A PDF copy marked VOIDED is attached.\n\n" : "";
         var text =
             $"{greet},\n\nThis is a correction to a receipt we sent you.\n\n{what}\n\n" +
             $"Order total: {OneLine(orderTotalText)}\nPaid so far: {OneLine(paidSoFarText)}\n{OneLine(balanceLine)}\n\n" +
-            $"{contact}\n\nA PDF copy marked VOIDED is attached.\n\n" +
+            $"{contact}\n\n" +
+            pdfNote +
             CustomerSignOffText(businessName);
         var html = WrapCustomer(
             $"<p>{H(greet)},</p><p>This is a correction to a receipt we sent you.</p><p>{H(what)}</p>" +
             $"<p>Order total: {H(OneLine(orderTotalText) ?? "")}<br/>Paid so far: {H(OneLine(paidSoFarText) ?? "")}<br/>" +
             $"<strong>{H(OneLine(balanceLine) ?? "")}</strong></p>" +
-            $"<p>{H(contact)}</p><p>A PDF copy marked VOIDED is attached.</p>",
+            $"<p>{H(contact)}</p>" +
+            (attachPdf ? "<p>A PDF copy marked VOIDED is attached.</p>" : ""),
             businessName);
 
-        var pdf = PaymentReceiptShare.ToPdf(ReceiptModel(
-            businessName, phone, toName, orderRef, recordedDateText, amountText, methodText, orderTotalText, paidSoFarText,
-            balanceLine, garments, voided: true, orderCancelled: orderCancelled));
-        var fileName = $"receipt-{SafeFileToken(orderRef)}-voided.pdf";
+        IReadOnlyList<EmailAttachment>? attachments = null;
+        if (attachPdf)
+        {
+            var pdf = PaymentReceiptShare.ToPdf(ReceiptModel(
+                businessName, phone, toName, orderRef, recordedDateText, amountText, methodText, orderTotalText, paidSoFarText,
+                balanceLine, garments, voided: true, orderCancelled: orderCancelled));
+            attachments = [new EmailAttachment($"receipt-{SafeFileToken(orderRef)}-voided.pdf", "application/pdf", pdf)];
+        }
 
         return new EmailMessage(
             toEmail, toName, $"{businessName}: payment voided on order #{orderRef}", text, html,
             "customer_payment_voided",
-            [new EmailAttachment(fileName, "application/pdf", pdf)]);
+            attachments);
     }
 
     /// <summary>The receipt email lists up to this many garments, then "+ N more".</summary>

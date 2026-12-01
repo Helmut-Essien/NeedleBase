@@ -93,11 +93,17 @@ internal static class CustomerEmailOutbox
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var byBiz = businesses.ToDictionary(
             b => b.Id,
-            b => new BizInfo(
-                b.Name,
-                b.Phone,
-                // Receipts show the shop phone only when the plan includes it (every paid plan does today).
-                PlanCatalog.Resolve(b).Entitlements.ShopPhoneOnReceipts ? b.Phone : null));
+            b =>
+            {
+                var plan = PlanCatalog.Resolve(b).Entitlements;
+                return new BizInfo(
+                    b.Name,
+                    b.Phone,
+                    // Receipts show the shop phone only when the plan includes it (every paid plan does today).
+                    plan.ShopPhoneOnReceipts ? b.Phone : null,
+                    // PDF on email matches phone share: Workshop+ / unlimited only (Starter/trial → text body only).
+                    plan.PdfReceipts);
+            });
 
         var waSettings = await db.WhatsAppSettings.IgnoreQueryFilters().AsNoTracking()
             .Where(s => businessIds.Contains(s.BusinessId))
@@ -200,7 +206,8 @@ internal static class CustomerEmailOutbox
                     Money.Date(pay.RecordedAtUtc), Money.Format(pay.Amount), PaymentMethod.DisplayName(pay.Method),
                     Money.Format(ord.TotalAmount), Money.Format(paid), balanceLine,
                     garmentsByOrder.GetValueOrDefault(pay.OrderId),
-                    orderCancelled: ord.Status == OrderStatus.Cancelled);
+                    orderCancelled: ord.Status == OrderStatus.Cancelled,
+                    attachPdf: biz?.CanPdfReceipts == true);
                 (pending ??= []).Add(msg);
             }
 
@@ -225,7 +232,8 @@ internal static class CustomerEmailOutbox
                     Money.Date(pay.RecordedAtUtc), Money.Format(pay.Amount), PaymentMethod.DisplayName(pay.Method),
                     Money.Format(ord.TotalAmount), Money.Format(paid), balanceLine,
                     garmentsByOrder.GetValueOrDefault(pay.OrderId),
-                    orderCancelled: ord.Status == OrderStatus.Cancelled);
+                    orderCancelled: ord.Status == OrderStatus.Cancelled,
+                    attachPdf: biz?.CanPdfReceipts == true);
                 (pending ??= []).Add(msg);
             }
         }
@@ -265,7 +273,7 @@ internal static class CustomerEmailOutbox
     }
 }
 
-internal sealed record BizInfo(string Name, string? Phone, string? ReceiptPhone);
+internal sealed record BizInfo(string Name, string? Phone, string? ReceiptPhone, bool CanPdfReceipts);
 
 /// <summary>Request-scoped ambient values for customer email templates (set by the interceptor).</summary>
 internal static class CustomerEmailAmbient

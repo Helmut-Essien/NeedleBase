@@ -14,9 +14,11 @@ using NeedleBase.Application.Contracts.Customers;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Contracts.Sync;
+using NeedleBase.Application.Licensing;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Infrastructure.Email;
+using NeedleBase.Infrastructure.Licensing;
 using NeedleBase.Infrastructure.Persistence;
 
 namespace NeedleBase.Api.Tests;
@@ -88,7 +90,7 @@ public class CustomerEmailChannelTests : IClassFixture<NeedleBaseApiFactory>
         var pdfText = NeedleBase.TestSupport.PdfText.Extract(receipt.Attachments![0].Content);
         Assert.Contains("AMOUNT PAID\nGH₵ 300.00\n", pdfText);
         Assert.Contains("Shirt\n1\nGH₵ 800.00\nGH₵ 800.00\n", pdfText);
-        Assert.Contains("+233 20 000 0000\n", pdfText); // Starter (keyless) plan shows the shop phone
+        Assert.Contains("+233 20 000 0000\n", pdfText); // keyless register → unlimited: shop phone + PDF
         Assert.NotNull(receipt.Attachments);
         Assert.Single(receipt.Attachments!);
         Assert.Equal("application/pdf", receipt.Attachments![0].ContentType);
@@ -245,6 +247,34 @@ public class CustomerEmailChannelTests : IClassFixture<NeedleBaseApiFactory>
         await Task.Delay(400);
 
         Assert.DoesNotContain(mail.Sent, m => m.ToAddress == to);
+    }
+
+    [Fact]
+    public async Task StarterPlan_ReceiptEmail_HasNoPdfAttachment()
+    {
+        var mail = UseEmail();
+        var (token, businessId) = await RegisterAsync("cest");
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        var to = "efua.cest@example.com";
+        var customerId = await CreateCustomerAsync(token, "Efua Mensah", "+233245550207", to);
+        await SetEmailConsentAsync(token, customerId, optedIn: true);
+        var orderId = await CreateOrderAsync(token, customerId, 800m);
+        Assert.Equal(HttpStatusCode.Created, (await RecordAsync(token, orderId, 300m, PaymentMethod.Cash)).Status);
+
+        var receipt = await mail.WaitForAsync(to, "customer_payment_receipt");
+        Assert.Contains("Payment receipt", receipt.TextBody);
+        Assert.DoesNotContain("PDF", receipt.TextBody, StringComparison.OrdinalIgnoreCase);
+        Assert.True(receipt.Attachments is null || receipt.Attachments.Count == 0);
+    }
+
+    private async Task SetPlanAsync(string businessId, string planCode)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var business = await db.Businesses.SingleAsync(b => b.Id == businessId);
+        business.AttachLicense("protected-test-key", "…TEST", new LicenseCheck(true, "ok", "lic-plan", planCode, false, false), DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+        scope.ServiceProvider.GetRequiredService<LicenseService>().Invalidate(businessId);
     }
 
     private async Task VoidAsync(string token, string paymentId)

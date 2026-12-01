@@ -93,6 +93,31 @@ public class CustomerEmailTemplateTests
     }
 
     [Fact]
+    public void CustomerPaymentReceipt_Without_Pdf_Entitlement_Omits_Attachment_And_Copy()
+    {
+        var msg = EmailTemplates.CustomerPaymentReceipt(
+            "efua@example.com", "Efua Mensah", "Ama Stitches", "+233200000000", "ABCD1234",
+            "26 Nov 2026", "GH₵ 300.00", "Cash", "GH₵ 800.00", "GH₵ 300.00", "Balance: GH₵ 500.00",
+            Garments, attachPdf: false);
+        Assert.Null(msg.Attachments);
+        Assert.DoesNotContain("PDF", msg.TextBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PDF", msg.HtmlBody, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Payment receipt", msg.TextBody);
+    }
+
+    [Fact]
+    public void CustomerPaymentVoided_Without_Pdf_Entitlement_Omits_Attachment_And_Copy()
+    {
+        var msg = EmailTemplates.CustomerPaymentVoided(
+            "efua@example.com", "Efua Mensah", "Ama Stitches", "+233200000000", "ABCD1234",
+            "26 Nov 2026", "GH₵ 300.00", "Cash", "GH₵ 800.00", "GH₵ 0.00", "Balance: GH₵ 800.00",
+            Garments, attachPdf: false);
+        Assert.Null(msg.Attachments);
+        Assert.DoesNotContain("PDF", msg.TextBody, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("has been voided", msg.TextBody);
+    }
+
+    [Fact]
     public void CustomerPaymentVoided_Explains_The_Correction_With_New_Balance_And_Voided_Pdf()
     {
         var msg = EmailTemplates.CustomerPaymentVoided(

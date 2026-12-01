@@ -148,7 +148,7 @@ internal static class ReceiptPdf
         page.Text(c.Bold, 7.5, Left + 12, y + 17, voided ? "AMOUNT (VOIDED)" : "AMOUNT PAID", voided ? Muted : Accent);
         var amountColour = voided ? Muted : Ink;
         page.Text(c.Bold, 18, Left + 12, y + 39, c.M.AmountText, amountColour);
-        if (voided)
+        if (voided && !string.IsNullOrEmpty(c.M.AmountText))
         {
             var w = c.Bold.Measure(c.M.AmountText, 18);
             page.Line(Left + 10, y + 33, Left + 14 + w, y + 33, Danger, 1.2);
