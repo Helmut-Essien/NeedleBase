@@ -3781,3 +3781,56 @@ No `.cursor/ralph/` created. No temp/sentinel files. `/tmp/ralph-ow1-*.txt` are 
 
 ### Status
 **COMPLETE** — OW1 committed `ec434ef`; mandatory gates PASS; no open P0/P1.
+
+## Ralph Balanced — OW2 Who owes me web page (iteration 1) — 1 Dec 2026
+
+### Snapshot
+```
+cmd: git status --porcelain (pre-commit)
+out: M skills/docs; M _NavLinks, INeedleBaseApi, NeedleBaseApi, site.css, site.js, TestSupport;
+     ?? Pages/Owed/*, OwedPageTests.cs
+cmd: git log -1 (post product commit)
+out: 3f86505 Add who-owes-me OW2 web page with CSP-safe Print.
+branch: PlanNameCatalogue (ahead of origin)
+```
+
+### Discovery (Step 0)
+- Repo: `/home/helmut/Documents/My Projects/NeedleBase`
+- Slice: web-owes OW2 (`/Money/Owed` Razor page, API client, nav, CSS, FakeApi, Web tests, status docs)
+- Commands: `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror`; lint = same `-warnaserror`; tests = `dotnet test` per test project `-c Release --no-build`
+- Runtime: Postgres `:5435` up; JBR present; commit: **authorized** (Ralph Balanced prompt)
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read Index.cshtml(.cs), NeedleBaseApi.GetOwedAsync | P1 Print `onclick` CSP-dead | Filtered null status/sort; Fail(owed) before Loaded |
+| 2 Edge | PASS | OwedPageTests empty/filter/normalise; QueryText | none P0–P2 | invalid age/status/sort → null; minAmount parse fail clears |
+| 3 Security | PASS | Program.cs CSP `script-src 'self' nonce`; CanSeePayments; Append EscapeDataString | P1 High: Index.cshtml:19 `onclick="window.print()"` blocked by CSP | Tailor no nav + forbidden; Owner/Manager only; GET filters |
+| 4 Senior | PASS | compare Expenses/Reports; FakeApi; docs | class **C** (list UI over existing API) | subscription fail → CanOfficeTools false (upsell) matches fail-closed office tools |
+| 5 UI/UX | PASS | Index.cshtml + site.css owed grid; render test | — | age text + dots; nb-no-print; details expand; responsive grid |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `Build succeeded. 0 Warning(s) 0 Error(s)` |
+| Lint | PASS | same `-warnaserror` | 0 warnings |
+| Test | PASS | Domain 116, App 547, Api 402, Web 283, Mobile 463 (`-c Release --no-build`) | Failed 0 |
+| Perf | N/A | class C — page/client over OW1 API; no new hot path | — |
+
+### Findings
+**Fixed:**
+- P1 High — `Index.cshtml:19` `onclick="window.print()"` violated CSP (`Program.cs:263` script-src self+nonce, no unsafe-inline) so Print never ran. Replaced with `data-nb-print` + `site.js` click handler; test asserts `data-nb-print` and no `onclick=`.
+**Dismissed:**
+- Authz Tailor — `Index.cshtml.cs:68-72` + `OwedRenderTests.Tailor_has_no_nav_link_and_page_refuses`; nav under `CanSeePayments`.
+- Query injection — `NeedleBaseApi.cs:284-288` `Uri.EscapeDataString`; server still whitelists age/status/sort.
+- Subscription fail shows upsell — intentional fail-closed for OfficeTools (`Index.cshtml.cs:125`).
+**Open (non-blocking P3):**
+- `Index.cshtml:154` — customer `<a>` nested inside `<summary>` (expand vs navigate); acceptable interim until customer details (web-customers).
+- `Index.cshtml:195` — “customer page” copy while link is Customers Index by phone (Details page not built).
+**Out-of-scope:** OW3 reminders, OW4–OW5 statement/CSV/PDF, photos.
+
+### Teardown
+No `.cursor/ralph/` created. No temp/sentinel files in the repo. Backups only under `~/.cache/needlebase-ci/backups/ralph-ow2-*` (outside repo).
+
+### Status
+**COMPLETE** — OW2 committed `3f86505`; mandatory gates PASS; no open P0/P1.
