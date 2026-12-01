@@ -319,7 +319,7 @@ Not bugs: features the decided plans need that the code doesn't have yet. Don't 
 | P-5 No CSV writer or A4 document layout; export is JSON only | web-plan D1 | **D1 built 1 Dec 2026** (`Application/Documents`, `Api/Http/DocumentResponses`, web `DownloadDocumentAsync`, `print.css`); no endpoint uses it yet — closes when the first CSV/PDF ships (OW5) |
 | P-5b Shared web filter/date-range helpers missing | web-plan D2 | **D2 built 1 Dec 2026** (`QueryText`, `FilterDates`, `ReportRules.TryResolveRange`, web `FilterQuery` + `_Pager`) — closes as OW/R/O adopt it |
 | P-5c OfficeTools / ShopDisplay plan flags missing | web-plan D3 | **D3 built 1 Dec 2026** (`PlanEntitlements`, `CanOfficeTools`/`CanShopDisplay`, `OfficeToolsRules`, `_ShowUpsell`) — closes as OW/O/P6 adopt it |
-| P-6 No "who owes me" grouped query or payments index for it | web-owes OW1 | Planned |
+| P-6 No "who owes me" grouped query or payments index for it | web-owes OW1 | **Done 1 Dec 2026** (`OwedService`, `GET api/money/owed`, migration `OwedIndexes`) |
 | P-7 Orders have no `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` | web-staff S1 | Planned; backfill from the activity log |
 | P-8 Reports are one month only; no range calculator | web-reports R1–R2 | Planned |
 | P-9 No server endpoint for a PDF receipt (PDF made on the phone) | web-plan §5A WC4 | Planned (`api/payments/{id}/receipt.pdf`, Workshop+) |

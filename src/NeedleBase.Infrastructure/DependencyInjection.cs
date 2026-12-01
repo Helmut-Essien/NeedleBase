@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<NeedleBase.Application.Dashboard.IDashboardService, NeedleBase.Application.Dashboard.DashboardService>();
         services.AddScoped<NeedleBase.Application.Payments.IPaymentService, NeedleBase.Application.Payments.PaymentService>();
+        services.AddScoped<NeedleBase.Application.Owed.IOwedService, NeedleBase.Application.Owed.OwedService>();
         services.AddScoped<NeedleBase.Application.Abstractions.IPlanAccess, Licensing.PlanAccess>();
         services.AddScoped<NeedleBase.Application.Expenses.IExpenseService, NeedleBase.Application.Expenses.ExpenseService>();
         services.AddScoped<ISyncService, NeedleBase.Application.Sync.SyncService>();

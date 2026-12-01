@@ -147,6 +147,18 @@ public static class ApiProblems
             string.IsNullOrWhiteSpace(detail) ? RecordErrorMessages.For(error) : detail);
     }
 
+    /// <summary>Who owes me (web-owes OW1): status + stable code + shared friendly copy.</summary>
+    public static ObjectResult ForMoney(HttpContext ctx, NeedleBase.Application.Common.RecordError error, string? detail = null)
+    {
+        var (status, title) = error switch
+        {
+            NeedleBase.Application.Common.RecordError.MoneyForbidden => (StatusCodes.Status403Forbidden, "No access to money owed"),
+            _ => (StatusCodes.Status400BadRequest, "Couldn't load money owed")
+        };
+        return Create(ctx, status, RecordErrorMessages.Code(error), title,
+            string.IsNullOrWhiteSpace(detail) ? RecordErrorMessages.For(error) : detail);
+    }
+
     /// <summary>Staff, invite and password-change errors: status + stable code + shared friendly copy.</summary>
     public static ObjectResult ForStaff(HttpContext ctx, string? code)
     {

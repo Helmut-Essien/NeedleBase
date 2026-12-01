@@ -48,6 +48,10 @@ public enum RecordError
     ExpenseOrderInvalid,
     /// <summary>List filter not acceptable (month, category).</summary>
     ExpenseFilterInvalid,
+    /// <summary>Only the owner or a manager can see money owed.</summary>
+    MoneyForbidden,
+    /// <summary>Who-owes-me list filter not acceptable (age, status, sort, amount).</summary>
+    MoneyFilterInvalid,
     /// <summary>The shop's license has lapsed past its grace period: new changes are paused (viewing still works).</summary>
     SubscriptionReadOnly,
     /// <summary>Free on this phone: lifetime customer cap reached (deletes do not free a slot).</summary>

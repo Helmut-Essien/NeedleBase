@@ -843,6 +843,8 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DueDate", "DueEmailSentForDate");
 
+                    b.HasIndex("BusinessId", "Status", "CustomerId");
+
                     b.HasIndex("BusinessId", "SyncModifiedUtc", "Id");
 
                     b.HasIndex("BusinessId", "SyncTxId", "Id");

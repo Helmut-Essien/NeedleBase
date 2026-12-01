@@ -66,6 +66,8 @@ public static class AuditActions
 
     public const string PaymentsViewed = "access.payments_viewed";
     public const string ExpensesViewed = "access.expenses_viewed";
+    /// <summary>Who owes me list viewed (web-owes OW1; throttled 1 h).</summary>
+    public const string OwedViewed = "access.owed_viewed";
 
     /// <summary>A CSV file was downloaded (web-plan D1; throttled per person and document kind).</summary>
     public const string CsvDownloaded = "export.csv_downloaded";
@@ -140,6 +142,7 @@ public static class AuditActions
         SyncPull => "Phone synced",
         PaymentsViewed => "Viewed payments",
         ExpensesViewed => "Viewed expenses",
+        OwedViewed => "Viewed who owes me",
         CsvDownloaded => "Downloaded a CSV file",
         PdfDownloaded => "Downloaded a PDF",
         _ => action

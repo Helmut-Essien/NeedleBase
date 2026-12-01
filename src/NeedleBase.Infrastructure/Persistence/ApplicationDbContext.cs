@@ -569,6 +569,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasIndex(x => new { x.BusinessId, x.DueDate });
             e.HasIndex(x => new { x.BusinessId, x.DisplayRef }).IsUnique();
             e.HasIndex(x => new { x.BusinessId, x.CustomerId });
+            e.HasIndex(x => new { x.BusinessId, x.Status, x.CustomerId }); // who-owes-me grouping (OW1)
             e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.BusinessId, x.AssignedToUserId }); // staff open-work counts + reassignment
             e.HasIndex(x => new { x.DueDate, x.DueEmailSentForDate }); // paid due-email worker
@@ -622,6 +623,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.Method).HasMaxLength(Domain.Common.FieldLimits.PaymentMethod).IsRequired();
             e.Property(x => x.Note).HasMaxLength(Domain.Common.FieldLimits.Notes);
             e.Property(x => x.VoidReason).HasMaxLength(Domain.Common.FieldLimits.Notes);
+            // Unfiltered (BusinessId, OrderId) stays for voided-inclusive order payment lists.
+            // Filtered covering index for who-owes-me is created in migration OwedIndexes (EF can't keep both
+            // indexes on the same columns in the model).
             e.HasIndex(x => new { x.BusinessId, x.OrderId });
             e.HasIndex(x => new { x.BusinessId, x.RecordedAtUtc });
             e.HasOne<Business>()

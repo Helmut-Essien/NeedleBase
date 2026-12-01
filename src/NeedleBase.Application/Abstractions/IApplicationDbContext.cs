@@ -25,6 +25,12 @@ public interface IApplicationDbContext
     /// <summary>Money paid out (plans step 7b-2). Append-only and voidable like payments.</summary>
     DbSet<Expense> Expenses { get; }
 
+    /// <summary>Customer WhatsApp notice consent (Id = CustomerId). Used by Who owes me and WhatsApp.</summary>
+    DbSet<WhatsAppConsent> WhatsAppConsents { get; }
+
+    /// <summary>Customer transactional-email consent (Id = CustomerId). Used by Who owes me and email receipts.</summary>
+    DbSet<CustomerEmailConsent> CustomerEmailConsents { get; }
+
     /// <summary>Sync tombstones (written by the DbContext on delete; read by sync pull).</summary>
     DbSet<DeletedItem> DeletedItems { get; }
 

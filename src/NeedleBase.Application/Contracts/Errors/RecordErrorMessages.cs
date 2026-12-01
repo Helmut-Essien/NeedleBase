@@ -25,6 +25,8 @@ public static class RecordErrorMessages
     public const string ExpensesNotAllowed = "EXPENSES_NOT_ALLOWED";
     public const string ExpenseOrderInvalid = "EXPENSE_ORDER_INVALID";
     public const string ExpenseFilterInvalid = "EXPENSE_FILTER_INVALID";
+    public const string MoneyForbidden = "MONEY_FORBIDDEN";
+    public const string MoneyFilterInvalid = "MONEY_FILTER_INVALID";
     public const string FreeCustomerLimit = "FREE_CUSTOMER_LIMIT";
     public const string FreeOrderLimit = "FREE_ORDER_LIMIT";
 
@@ -56,6 +58,8 @@ public static class RecordErrorMessages
         RecordError.ExpensesNotAllowed => ExpensesNotAllowed,
         RecordError.ExpenseOrderInvalid => ExpenseOrderInvalid,
         RecordError.ExpenseFilterInvalid => ExpenseFilterInvalid,
+        RecordError.MoneyForbidden => MoneyForbidden,
+        RecordError.MoneyFilterInvalid => MoneyFilterInvalid,
         RecordError.SubscriptionReadOnly => NeedleBase.Application.Licensing.LicenseErrors.ReadOnly,
         RecordError.FreeCustomerLimit => FreeCustomerLimit,
         RecordError.FreeOrderLimit => FreeOrderLimit,
@@ -88,6 +92,8 @@ public static class RecordErrorMessages
         RecordError.ExpensesNotAllowed => NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessage,
         RecordError.ExpenseOrderInvalid => "That order isn't in your shop. Pick another order or leave it blank.",
         RecordError.ExpenseFilterInvalid => "Check the month and category.",
+        RecordError.MoneyForbidden => NeedleBase.Application.Owed.OwedRules.ForbiddenMessage,
+        RecordError.MoneyFilterInvalid => "Check the age, amount, status or sort.",
         RecordError.FreeCustomerLimit => NeedleBase.Application.Licensing.FreePlanLimits.CustomerLimitReachedMessage,
         RecordError.FreeOrderLimit => NeedleBase.Application.Licensing.FreePlanLimits.OrderLimitReachedMessage,
         _ => "Check the details and try again."
