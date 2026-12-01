@@ -89,7 +89,7 @@ Run **both** processes for local dev.
 
 - [needlebase-api](../needlebase-api/SKILL.md)  
 - [needlebase-architecture](../needlebase-architecture/SKILL.md)  
-- **Web portal extras:** [web-plan.md](../needlebase-plans/web-plan.md) — **D1–D3 built** (documents, filter/query helpers, `CanOfficeTools`/`CanShopDisplay`, `_ShowUpsell`); **Who owes me OW1 built** (`GET api/money/owed`, `OwedIndexes`); OW2+ web page/reminders/statements and other feature groups still planned. Order photos — [photos-plan.md](../needlebase-plans/photos-plan.md), not started. Don't describe unbuilt features as existing.
+- **Web portal extras:** [web-plan.md](../needlebase-plans/web-plan.md) — **D1–D3 built** (documents, filter/query helpers, `CanOfficeTools`/`CanShopDisplay`, `_ShowUpsell`); **Who owes me OW1–OW2 built** (`GET api/money/owed`, `OwedIndexes`, `/Money/Owed` list + filters + Print/upsell); OW3+ reminders/statements/CSV and other feature groups still planned. Order photos — [photos-plan.md](../needlebase-plans/photos-plan.md), not started. Don't describe unbuilt features as existing.
 
 ## Activity (22 Oct 2026)
 

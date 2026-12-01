@@ -8,6 +8,7 @@ using NeedleBase.Application.Contracts.Reports;
 using NeedleBase.Application.Contracts.Errors;
 using NeedleBase.Application.Contracts.Expenses;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Contracts.Owed;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Contracts.Staff;
 using NeedleBase.Application.Contracts.WhatsApp;
@@ -70,6 +71,32 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int page, int pageSize, CancellationToken cancellationToken = default) =>
         SendAsync<PaginatedResponse<PaymentListItemDto>>(HttpMethod.Get,
             $"api/payments?page={Math.Max(1, page)}&pageSize={Math.Clamp(pageSize, 1, PaginationDefaults.MaxPageSize)}", null, cancellationToken);
+
+    public Task<ApiResult<OwedListResponse>> GetOwedAsync(OwedQuery query, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/money/owed?page=").Append(Math.Max(1, query.Page))
+            .Append("&pageSize=").Append(Math.Clamp(query.PageSize, 1, PaginationDefaults.MaxPageSize));
+        if (query.CollectedOnly)
+        {
+            url.Append("&collectedOnly=true");
+        }
+
+        Append(url, "age", query.Age);
+        Append(url, "customer", query.Customer);
+        Append(url, "status", query.Status is null or "any" ? null : query.Status);
+        Append(url, "sort", query.Sort is null or "oldest" ? null : query.Sort);
+        if (query.MinAmount is { } min)
+        {
+            url.Append("&minAmount=").Append(min.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.MaxAmount is { } max)
+        {
+            url.Append("&maxAmount=").Append(max.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return SendAsync<OwedListResponse>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
 
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<StaffNameDto>>(HttpMethod.Get, "api/staff/names", null, cancellationToken);

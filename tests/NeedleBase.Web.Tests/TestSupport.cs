@@ -32,6 +32,9 @@ public sealed class FakeApi : INeedleBaseApi
     public Func<string, UpdateOrderStatusRequest, ApiResult<OrderDetailDto>> UpdateStatus { get; set; } = (id, r) => ApiResult<OrderDetailDto>.Ok(Data.Detail(id, r.Status));
     public Func<ApiResult<OrderPaymentsDto>> OrderPayments { get; set; } = () => ApiResult<OrderPaymentsDto>.Ok(new OrderPaymentsDto("o1", "New", 100m, 40m, []));
     public Func<ApiResult<PaginatedResponse<PaymentListItemDto>>> Payments { get; set; } = () => ApiResult<PaginatedResponse<PaymentListItemDto>>.Ok(Data.Page<PaymentListItemDto>([]));
+    public ConcurrentQueue<NeedleBase.Application.Contracts.Owed.OwedQuery> OwedQueries { get; } = new();
+    public Func<NeedleBase.Application.Contracts.Owed.OwedQuery, ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>> Owed { get; set; } =
+        q => ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>.Ok(Data.OwedEmpty());
     public Func<ApiResult<PaginatedResponse<CustomerListItemDto>>> Customers { get; set; } = () => ApiResult<PaginatedResponse<CustomerListItemDto>>.Ok(Data.Page<CustomerListItemDto>([]));
     public Func<AuditQuery, ApiResult<PaginatedResponse<AuditEventDto>>> Activity { get; set; } = q => ApiResult<PaginatedResponse<AuditEventDto>>.Ok(Data.Page<AuditEventDto>([]));
     public Func<ApiResult<IReadOnlyList<StaffNameDto>>> Staff { get; set; } = () => ApiResult<IReadOnlyList<StaffNameDto>>.Ok([]);
@@ -75,6 +78,8 @@ public sealed class FakeApi : INeedleBaseApi
     public Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string id, CancellationToken c = default) { Calls.Enqueue("orderPayments"); return Task.FromResult(OrderPayments()); }
     public Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? s, int p, int ps, CancellationToken c = default) { Calls.Enqueue("customers"); return Task.FromResult(Customers()); }
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int p, int ps, CancellationToken c = default) { Calls.Enqueue("payments"); return Task.FromResult(Payments()); }
+    public Task<ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>> GetOwedAsync(NeedleBase.Application.Contracts.Owed.OwedQuery q, CancellationToken c = default)
+    { Calls.Enqueue("owed"); OwedQueries.Enqueue(q); return Task.FromResult(Owed(q)); }
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken c = default) { Calls.Enqueue("staff"); return Task.FromResult(Staff()); }
     public Func<ApiResult<SubscriptionStatusDto>> Subscription { get; set; } = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked);
     public Func<string, ApiResult<SubscriptionStatusDto>>? Attach { get; set; }
@@ -163,6 +168,30 @@ public static class Data
                 .Select(g => new NeedleBase.Application.Contracts.Expenses.CategoryTotalDto(g.Key, g.Sum(e => e.Amount), g.Count()))
                 .OrderByDescending(c => c.Total).ToList(),
             month);
+
+    public static NeedleBase.Application.Contracts.Owed.OwedListResponse OwedEmpty() =>
+        new(Page<NeedleBase.Application.Contracts.Owed.OwedCustomerDto>([]), 0m, 0, 0,
+            NeedleBase.Application.Owed.OwedAge.All.Select(b => new NeedleBase.Application.Contracts.Owed.AgeBucketDto(b, 0, 0m)).ToList(),
+            []);
+
+    public static NeedleBase.Application.Contracts.Owed.OwedCustomerDto OwedCustomer(
+        string id = "c1", string name = "Efua Mensah", decimal owed = 200m, bool collected = false) =>
+        new(id, name, "+233245550123", "+233 24 555 0123", "efua@example.test", false, null, owed, 1, 10,
+            NeedleBase.Application.Owed.OwedAge.Days1To30, collected, null,
+            [
+                new("o1", "ORD1", collected ? "Collected" : "New", new DateOnly(2026, 11, 20), Modified, 500m, 300m, owed, 10,
+                    NeedleBase.Application.Owed.OwedAge.Days1To30, collected)
+            ]);
+
+    public static NeedleBase.Application.Contracts.Owed.OwedListResponse OwedList(
+        IReadOnlyList<NeedleBase.Application.Contracts.Owed.OwedCustomerDto> items) =>
+        new(Page(items), items.Sum(c => c.TotalOwed), items.Count, items.Sum(c => c.OrderCount),
+            NeedleBase.Application.Owed.OwedAge.All.Select(b =>
+            {
+                var inB = items.Where(c => c.AgeBucket == b).ToList();
+                return new NeedleBase.Application.Contracts.Owed.AgeBucketDto(b, inB.Count, inB.Sum(c => c.TotalOwed));
+            }).ToList(),
+            []);
 
     public static ApiResult<T> Problem<T>(HttpStatusCode status, string? code = null, string? detail = null) =>
         ApiResult<T>.Fail(new ApiProblem((int)status, code, null, detail, new Dictionary<string, string[]>()));

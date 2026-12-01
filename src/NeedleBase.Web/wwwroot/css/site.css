@@ -550,6 +550,22 @@ a.nb-hero:active { box-shadow: var(--nb-inset); }
 .nb-dot--ready { background: #2E9E36; } .nb-seg--ready { fill: #2E9E36; }
 .nb-dot--collected { background: #5F6A71; } .nb-seg--collected { fill: #5F6A71; }
 .nb-dot--cancelled { background: #B91C1C; } .nb-seg--cancelled { fill: #B91C1C; }
+/* Who owes me age buckets (text labels sit beside the bar; colours are secondary). */
+.nb-dot--owed-not-due { background: #5F6A71; } .nb-seg--owed-not-due { fill: #5F6A71; }
+.nb-dot--owed-1-30 { background: #2E9E36; } .nb-seg--owed-1-30 { fill: #2E9E36; }
+.nb-dot--owed-31-60 { background: #B45309; } .nb-seg--owed-31-60 { fill: #B45309; }
+.nb-dot--owed-61-90 { background: #0369A1; } .nb-seg--owed-61-90 { fill: #0369A1; }
+.nb-dot--owed-over-90 { background: #B91C1C; } .nb-seg--owed-over-90 { fill: #B91C1C; }
+.nb-owed-row { border-bottom: 1px solid var(--nb-border); }
+.nb-owed-row__summary { list-style: none; cursor: pointer; padding: 0.75rem 1rem; }
+.nb-owed-row__summary::-webkit-details-marker { display: none; }
+.nb-owed-row__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr) 4rem minmax(6rem, 1fr) minmax(6rem, 1fr); gap: 0.75rem; align-items: center; width: 100%; }
+.nb-owed-row__orders-list { padding: 0 1rem 1rem; }
+@media (max-width: 767.98px) {
+  .nb-owed-row__grid { grid-template-columns: 1fr 1fr; }
+  .nb-owed-row__customer { grid-column: 1 / -1; }
+  .nb-owed-row__age { grid-column: 1 / -1; }
+}
 @media (max-width: 991.98px) { .nb-dash-cols { grid-template-columns: 1fr; } }
 @media (max-width: 767.98px) {
   .nb-stats { grid-template-columns: 1fr 1fr; gap: 1rem; }

@@ -101,6 +101,17 @@
   window.addEventListener("pagehide", function () { close(false); });
 })();
 
+// Print button (Who owes me and later office lists). CSP blocks inline onclick; use data-nb-print.
+(function () {
+  "use strict";
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest && e.target.closest("[data-nb-print]");
+    if (!btn) return;
+    e.preventDefault();
+    window.print();
+  });
+})();
+
 // Prevent a double tap/click from posting a destructive form twice (account deletion).
 (function () {
   document.querySelectorAll("form[data-nb-once]").forEach(function (form) {
