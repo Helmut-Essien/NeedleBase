@@ -3531,3 +3531,52 @@ No temp artifacts. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — mandatory gates PASS; P2 surrogate fix closed; commit authorized.
+
+## Ralph Balanced — re-verify unpushed D2 filter helpers (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **1** commit
+  - `841d00d` Add web-plan D2 filter helpers and make QueryText emoji-safe.
+- Slice: QueryText/FilterDates/TryResolveRange/FilterQuery + list-page wiring + tests + skill notes
+- Postgres accepting; commit auth: yes (user: run the loop again on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: 841d00d Add web-plan D2 filter helpers and make QueryText emoji-safe.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read QueryText/FilterDates/TryResolveRange/FilterQuery | none new | TextCut.Max holds from `841d00d` |
+| 2 Edge | PASS | FilterQueryTests 37; leap Feb29→Feb28; EscapeDataString `a=b&c` | none | leap+1 day rejected |
+| 3 Security | PASS | Path escapes; hardcoded page paths | none | — |
+| 4 Senior | PASS | class C; Release warnaserror App/Web | none | residual P3 MonthUrl / EarliestMonth dup unchanged |
+| 5 UI/UX | PASS | no markup in commit | none | URL builders only |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Web.Tests Release `--no-incremental -warnaserror` | 0W/0E |
+| Lint | PASS | same | 0 warnings |
+| Test | PASS | App 498; Web 272 | all Passed |
+| Perf | N/A | class C | — |
+
+### Findings
+**Fixed:** none (clean re-verify).
+**Dismissed:** holds from `841d00d` (emoji-safe Normalize; range rules).
+**Open:** none blocking. Residual P3: Expenses.MonthUrl hand-built; FilterDates 2020-01-01 duplicate of EarliestMonth.
+**Out-of-scope:** D3; OW/R consumers.
+
+### Teardown
+Removed `/tmp/nb-d2probe` scratch. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — clean re-verify of unpushed D2; no product changes.
