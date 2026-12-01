@@ -66,6 +66,12 @@ public sealed record SubscriptionStatusDto
     /// <summary>Workshop/Production/unlimited: profit and monthly reports (Owner/Manager). Starter, trial and Free: no.</summary>
     public bool CanReports { get; init; }
 
+    /// <summary>Workshop/Production/unlimited: printable/exportable office extras on the web (web-plan D3).</summary>
+    public bool CanOfficeTools { get; init; }
+
+    /// <summary>Production/unlimited: shop TV / computer display (web-plan D3).</summary>
+    public bool CanShopDisplay { get; init; }
+
     public static SubscriptionStatusDto Unlocked { get; } = new()
     {
         State = NeedleBase.Application.Licensing.SubscriptionStates.Active,
@@ -74,7 +80,9 @@ public sealed record SubscriptionStatusDto
         CanExport = true,
         ShopPhoneOnReceipts = true,
         CanPdfReceipts = true,
-        CanReports = true
+        CanReports = true,
+        CanOfficeTools = true,
+        CanShopDisplay = true
     };
 }
 

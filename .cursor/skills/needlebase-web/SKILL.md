@@ -89,7 +89,7 @@ Run **both** processes for local dev.
 
 - [needlebase-api](../needlebase-api/SKILL.md)  
 - [needlebase-architecture](../needlebase-architecture/SKILL.md)  
-- **Web portal extras:** [web-plan.md](../needlebase-plans/web-plan.md) — **D1–D2 built** (documents + filter/query helpers); D3 entitlements and feature groups still planned (web create forms, `OfficeTools`, `ShopDisplay`). Order photos — [photos-plan.md](../needlebase-plans/photos-plan.md), not started. Don't describe unbuilt features as existing.
+- **Web portal extras:** [web-plan.md](../needlebase-plans/web-plan.md) — **D1–D3 built** (documents, filter/query helpers, `CanOfficeTools`/`CanShopDisplay`, `_ShowUpsell`); feature groups (Who owes me, web create forms, …) still planned. Order photos — [photos-plan.md](../needlebase-plans/photos-plan.md), not started. Don't describe unbuilt features as existing.
 
 ## Activity (22 Oct 2026)
 

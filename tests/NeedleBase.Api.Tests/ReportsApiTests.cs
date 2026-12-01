@@ -185,6 +185,10 @@ public class ReportsApiTests : IClassFixture<NeedleBaseApiFactory>
 
         var status = await StatusAsync(token);
         Assert.Equal(allowed, status.CanReports);
+        Assert.Equal(allowed, status.CanOfficeTools); // Workshop+ same gate as reports for these fixtures
+        var expectDisplay = PlanCatalog.Resolve("key", string.IsNullOrEmpty(plan) ? null : plan, trial, complimentary)
+            .Entitlements.ShopDisplay;
+        Assert.Equal(expectDisplay, status.CanShopDisplay);
     }
 
     [Fact]

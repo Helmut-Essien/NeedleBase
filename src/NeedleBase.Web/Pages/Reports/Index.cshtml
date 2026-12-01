@@ -12,18 +12,7 @@
 
 @if (Model.NeedsUpgrade)
 {
-    <section class="nb-card" aria-labelledby="upgrade-heading">
-        <h2 id="upgrade-heading" class="nb-section-title">Monthly reports aren't on your plan</h2>
-        <p>@ReportRules.NotAllowedMessage See how much money came in each month, what the shop spent, your profit, and what customers still owe.</p>
-        @if (User.IsOwner())
-        {
-            <a class="btn nb-btn-primary" asp-page="/Settings/License">See your plan</a>
-        }
-        else
-        {
-            <p class="nb-meta mb-0">@ReportRules.AskOwnerToUpgrade</p>
-        }
-    </section>
+    <partial name="_ShowUpsell" model="UpsellModel.Reports(User.Role())" />
 }
 
 @if (Model.Report is { } r)

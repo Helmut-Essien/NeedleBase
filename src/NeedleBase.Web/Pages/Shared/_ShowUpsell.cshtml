@@ -1,0 +1,14 @@
+@model NeedleBase.Web.Pages.UpsellModel
+@* Plan-gated upgrade card (web-plan D3). Owner → Licence link; Manager → ask-owner line; Tailor → title/body only (nav usually hides the page). *@
+<section class="nb-card" aria-labelledby="upgrade-heading">
+    <h2 id="upgrade-heading" class="nb-section-title">@Model.Title</h2>
+    <p>@Model.Body</p>
+    @if (Model.ShowLicenseLink)
+    {
+        <a class="btn nb-btn-primary" asp-page="/Settings/License">@Model.LicenseCta</a>
+    }
+    else if (!string.IsNullOrEmpty(Model.AskOwner))
+    {
+        <p class="nb-meta mb-0">@Model.AskOwner</p>
+    }
+</section>

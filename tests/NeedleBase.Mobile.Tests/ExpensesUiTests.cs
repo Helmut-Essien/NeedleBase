@@ -25,7 +25,8 @@ public class ExpensesUiTests
     private static readonly SubscriptionStatusDto Workshop = SubscriptionStatusDto.Unlocked;
     private static readonly SubscriptionStatusDto Starter = SubscriptionStatusDto.Unlocked with
     {
-        PlanCode = NeedleBase.Application.Licensing.PlanCodes.Starter, PlanDisplayName = "Starter", CanReports = false
+        PlanCode = NeedleBase.Application.Licensing.PlanCodes.Starter, PlanDisplayName = "Starter",
+        CanReports = false, CanOfficeTools = false, CanShopDisplay = false
     };
 
     // ------------------------------------------------------------------ gate
@@ -372,7 +373,7 @@ public class ExpensesUiTests
     [Fact]
     public void Starter_tells_the_owner_to_upgrade_and_a_manager_to_ask_the_owner()
     {
-        var starter = SubscriptionStatusDto.Unlocked with { CanReports = false };
+        var starter = SubscriptionStatusDto.Unlocked with { CanReports = false, CanOfficeTools = false, CanShopDisplay = false };
         Assert.Equal(ExpenseRules.NotAllowedMessage, ExpenseAccess.Gate(false, BusinessRole.Owner, starter));
         Assert.Equal(ExpenseRules.NotAllowedStaffMessage, ExpenseAccess.Gate(false, BusinessRole.Manager, starter));
         Assert.Equal(ReportRules.NotAllowedStaffMessage, ReportsViewModel.Gate(false, BusinessRole.Manager, starter));

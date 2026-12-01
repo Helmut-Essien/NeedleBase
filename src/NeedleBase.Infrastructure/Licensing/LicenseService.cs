@@ -194,7 +194,9 @@ public sealed class LicenseService
             CanExport = entitlements.Export,
             ShopPhoneOnReceipts = entitlements.ShopPhoneOnReceipts,
             CanPdfReceipts = entitlements.PdfReceipts,
-            CanReports = entitlements.ProfitAndMonthlyReports
+            CanReports = entitlements.ProfitAndMonthlyReports,
+            CanOfficeTools = entitlements.OfficeTools,
+            CanShopDisplay = entitlements.ShopDisplay
         };
 
         _cache.Set(CacheKey(businessId), status, StatusTtl);

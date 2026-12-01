@@ -3580,3 +3580,51 @@ Removed `/tmp/nb-d2probe` scratch. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — clean re-verify of unpushed D2; no product changes.
+
+## Ralph Balanced — web-plan D3 OfficeTools / ShopDisplay (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: working-tree D3 entitlements + _ShowUpsell
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` @ `dd44c11` (tracks origin)
+- Dirty D3 slice + skill notes; Postgres accepting
+- Commands: Release `-warnaserror` build + `dotnet test` (ci.yml); lint = warnaserror
+- Projects: Application, Infrastructure, Api, Web, Mobile.Tests (fixture sync)
+- Commit auth: yes (this prompt)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: M PlanCatalog/SubscriptionDtos/LicenseService/ApiProblems/Reports + skills + Starter fixtures
+     ?? OfficeToolsRules, PlanAccessExtensions, UpsellModel, _ShowUpsell, tests
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read PlanCatalog/LicenseService/UpsellModel/OfficeToolsRules | P2: Starter fixtures kept CanOfficeTools from Unlocked | trial→Starter flags false (OfficeToolsRulesTests) |
+| 2 Edge | PASS | PlanCatalogTests; Plan_gating; null entitlements → false | none after fixture fix | complimentary → unlimited ShopDisplay |
+| 3 Security | PASS | 403 helpers; no secrets; Razor encodes Upsell body | none | plan fail-closed unchanged |
+| 4 Senior | PASS | class C; DTO additive bools; photo caps deferred | none | no feature consumer yet |
+| 5 UI/UX | PASS | `_ShowUpsell` aria-labelledby; Reports render test | none | Owner Licence CTA / Manager ask-owner |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Api/Web/Mobile.Tests Release `-warnaserror` | 0W/0E |
+| Lint | PASS | same | 0 warnings |
+| Test | PASS | App 509; Web 276; Api 396; Mobile filtered 41 | all Passed |
+| Perf | N/A | class C — plan flags + upsell markup | — |
+
+### Findings
+**Fixed:** P2 Starter test fixtures now clear `CanOfficeTools`/`CanShopDisplay` with `CanReports` (`ExpensesUiTests.cs`, `ExpensesMobileTests.cs`, `ExpensesPageTests.cs`) so they do not inherit Unlimited office flags from `SubscriptionStatusDto.Unlocked`.
+**Dismissed:** Upsell Tailor has no CTA (nav hides money/office pages); API staff detail still includes ask-owner line.
+**Open:** none blocking. Residual: no OW/O/P6 endpoint consumes the gates yet; photo caps still planned.
+**Out-of-scope:** Who owes me / photos.
+
+### Teardown
+No temp artifacts. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — mandatory gates PASS; P2 fixture consistency fixed; commit authorized.

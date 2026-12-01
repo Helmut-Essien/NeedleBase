@@ -39,6 +39,16 @@ public sealed record PlanEntitlements
     public bool PdfReceipts { get; init; }
     public bool ProfitAndMonthlyReports { get; init; }
 
+    /// <summary>
+    /// Workshop/Production/unlimited: printable/exportable office extras on the web (statements, CSV, bulk,
+    /// full morning view, calendar, regulars, staff finished figures). Starter keeps viewing and create forms
+    /// without these (web-plan D3 / W5).
+    /// </summary>
+    public bool OfficeTools { get; init; }
+
+    /// <summary>Production/unlimited only: shop TV / computer production display (web-plan D3 / W5).</summary>
+    public bool ShopDisplay { get; init; }
+
     /// <summary>Production only: higher photo storage than Workshop.</summary>
     public bool ExtraPhotoStorage { get; init; }
 }
@@ -69,7 +79,8 @@ public static class PlanCatalog
         assignmentEmails: true,
         photos: true,
         pdfReceipts: true,
-        reports: true);
+        reports: true,
+        officeTools: true);
 
     private static readonly PlanEntitlements Production = Paid(
         PlanCodes.Production,
@@ -80,6 +91,8 @@ public static class PlanCatalog
         photos: true,
         pdfReceipts: true,
         reports: true,
+        officeTools: true,
+        shopDisplay: true,
         extraPhotos: true);
 
     private static readonly PlanEntitlements Unlimited = new()
@@ -98,6 +111,8 @@ public static class PlanCatalog
         Photos = true,
         PdfReceipts = true,
         ProfitAndMonthlyReports = true,
+        OfficeTools = true,
+        ShopDisplay = true,
         ExtraPhotoStorage = true
     };
 
@@ -195,6 +210,8 @@ public static class PlanCatalog
         bool photos = false,
         bool pdfReceipts = false,
         bool reports = false,
+        bool officeTools = false,
+        bool shopDisplay = false,
         bool extraPhotos = false) =>
         new()
         {
@@ -212,6 +229,8 @@ public static class PlanCatalog
             Photos = photos,
             PdfReceipts = pdfReceipts,
             ProfitAndMonthlyReports = reports,
+            OfficeTools = officeTools,
+            ShopDisplay = shopDisplay,
             ExtraPhotoStorage = extraPhotos
         };
 }

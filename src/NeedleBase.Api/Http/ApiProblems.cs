@@ -216,4 +216,18 @@ public static class ApiProblems
     public static ObjectResult BusinessNotFound(HttpContext ctx) =>
         Create(ctx, StatusCodes.Status404NotFound, "BUSINESS_MISSING", "Business not found",
             "We couldn't find your business. Please sign in again.");
+
+    /// <summary>403 when the shop's plan lacks Workshop office extras (web-plan D3).</summary>
+    public static ObjectResult OfficeToolsNotAllowed(HttpContext ctx, string? role = null) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedCode,
+            "Office tools not on this plan",
+            NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedMessageFor(role));
+
+    /// <summary>403 when the shop's plan lacks the Production shop display (web-plan D3).</summary>
+    public static ObjectResult ShopDisplayNotAllowed(HttpContext ctx, string? role = null) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Licensing.OfficeToolsRules.ShopDisplayNotAllowedCode,
+            "Shop display not on this plan",
+            NeedleBase.Application.Licensing.OfficeToolsRules.ShopDisplayNotAllowedMessageFor(role));
 }

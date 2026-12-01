@@ -66,11 +66,13 @@ public sealed class PlanCatalogTests
         Assert.False(e.Photos);
         Assert.False(e.PdfReceipts);
         Assert.False(e.ProfitAndMonthlyReports);
+        Assert.False(e.OfficeTools);
+        Assert.False(e.ShopDisplay);
         Assert.False(e.ExtraPhotoStorage);
     }
 
     [Fact]
-    public void Workshop_includes_reports_but_not_extra_photo_storage()
+    public void Workshop_includes_reports_and_office_tools_but_not_shop_display()
     {
         var e = PlanCatalog.ForCode(PlanCodes.Workshop)!;
         Assert.True(e.WeeklySummaryEmail);
@@ -78,14 +80,18 @@ public sealed class PlanCatalogTests
         Assert.True(e.Photos);
         Assert.True(e.PdfReceipts);
         Assert.True(e.ProfitAndMonthlyReports);
+        Assert.True(e.OfficeTools);
+        Assert.False(e.ShopDisplay);
         Assert.False(e.ExtraPhotoStorage);
     }
 
     [Fact]
-    public void Production_includes_extra_photo_storage()
+    public void Production_includes_shop_display_and_extra_photo_storage()
     {
         var e = PlanCatalog.ForCode(PlanCodes.Production)!;
         Assert.True(e.Photos);
+        Assert.True(e.OfficeTools);
+        Assert.True(e.ShopDisplay);
         Assert.True(e.ExtraPhotoStorage);
         Assert.Equal(20, e.MaxStaffExcludingOwner);
     }

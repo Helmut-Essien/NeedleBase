@@ -105,7 +105,10 @@ public class ExpensesPageModelTests
         var api = new FakeApi
         {
             Expenses = _ => Data.Problem<ExpenseListResponse>(HttpStatusCode.Forbidden, RecordErrorMessages.ExpensesNotAllowed, ExpenseRules.NotAllowedMessage),
-            Subscription = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked with { CanReports = false, PlanCode = PlanCodes.Starter })
+            Subscription = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked with
+            {
+                CanReports = false, CanOfficeTools = false, CanShopDisplay = false, PlanCode = PlanCodes.Starter
+            })
         };
         var list = Pages.With(new ExpensesIndex(api) { UtcNow = () => Now }, BusinessRole.Owner);
         await list.OnGetAsync(default);

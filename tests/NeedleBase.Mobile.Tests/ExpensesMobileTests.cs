@@ -28,7 +28,8 @@ public class ExpensesMobileTests
     private static readonly SubscriptionStatusDto Workshop = SubscriptionStatusDto.Unlocked;
     private static readonly SubscriptionStatusDto Starter = SubscriptionStatusDto.Unlocked with
     {
-        PlanCode = NeedleBase.Application.Licensing.PlanCodes.Starter, PlanDisplayName = "Starter", CanReports = false
+        PlanCode = NeedleBase.Application.Licensing.PlanCodes.Starter, PlanDisplayName = "Starter",
+        CanReports = false, CanOfficeTools = false, CanShopDisplay = false
     };
 
     // ------------------------------------------------------------------ offline record + sync
