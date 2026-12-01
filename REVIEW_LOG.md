@@ -3433,3 +3433,53 @@ No temp artifacts. No `.cursor/ralph/`.
 
 ### Status
 **COMPLETE** — mandatory gates PASS; P2 path harden fixed; commit authorized.
+
+## Ralph Balanced — re-verify unpushed D1 Document service (2026-12-01)
+
+mode: balanced · commit: authorized · max_iterations: 5 · iteration: 1  
+scope: `origin/PlanNameCatalogue..HEAD` (unpushed)
+
+### Step 0 Discovery
+- Repo `/home/helmut/Documents/My Projects/NeedleBase` · branch `PlanNameCatalogue` · working tree clean
+- Ahead of origin: **1** commit
+  - `fb0d9be` Add web-plan D1 document service and harden download path checks.
+- Slice: Application/Documents, Api DocumentResponses, Web download + print.css, tests, skill notes
+- Postgres `needlebase-postgres-1` :5435 accepting
+- Commit auth: yes (user: rerun the loop on unpushed commits)
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: (clean)
+cmd: git log --oneline origin/PlanNameCatalogue..HEAD
+out: fb0d9be Add web-plan D1 document service and harden download path checks.
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read DocumentResponses/NeedleBaseApi/CsvWriter; no TODO/FIXME | none | TruncatedHeader needs totalRows — by design |
+| 2 Edge | PASS | DocumentServiceTests; empty/cap/slug/formula | none | — |
+| 3 Security | PASS | IsSafeApiPath probe + DocumentDownloadTests; print.css no url( | none new | `%2e%2e`/`%252e`/`foo%2f%2e%2e`/`http%3A` rejected; `100%25` allowed |
+| 4 Senior | PASS | class C; Release warnaserror App/Api/Web | none | no production consumer yet |
+| 5 UI/UX | PASS | print.css media=print; layout header; CSP self (no url) | none | — |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | App/Api/Web.Tests Release `--no-incremental -warnaserror` | 0W/0E |
+| Lint | PASS | same (`-warnaserror`) | 0 warnings |
+| Test | PASS | App 461; Api 396; Web 269 | all Passed |
+| Perf | N/A | class C — helpers unused by endpoints | — |
+
+### Findings
+**Fixed:** none (clean re-verify).
+**Dismissed:** holds from `fb0d9be` path harden; truncated-header design note.
+**Open:** none blocking. Residual: first consumers still OW5/R5/P5/O4.
+**Out-of-scope:** implementing those consumers.
+
+### Teardown
+Removed `/tmp/nb-pathprobe` probe scratch. No `.cursor/ralph/`.
+
+### Status
+**COMPLETE** — clean re-verify of unpushed D1; no product changes.
