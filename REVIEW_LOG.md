@@ -4245,3 +4245,32 @@ Smoke servers (Api 5036, Web 5273) started and killed by this run; smoke custome
 ## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
 Range `origin/PlanNameCatalogue..HEAD` = `1da80c6` (WC2) + `019ac34` (review record), both fully reviewed and gated earlier in this session (record above, incl. the live curl smoke and the two in-run fixes F1/F2). Discovery carried forward unchanged. Committed-tree checks via `git show`: `CanConsents` gate, `Task.WhenAll` parallel loads, 23-file slice scope; log commit touches only `REVIEW_LOG.md`. Build (0/0) and full suite (1,897) ran on this identical code tree earlier in the session (only `REVIEW_LOG.md` changed after); affected projects re-run now on the committed tree: Web.Tests 330/330 and `CustomerEndpointTests` 6/6 PASS. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
 **Status: COMPLETE.**
+
+## Ralph Balanced — WC3 new order slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 13 modified files + 4 new (`Orders/New.cshtml(.cs)`, `wwwroot/js/order-lines.js`, `NewOrderTests.cs`) on branch `PlanNameCatalogue`. Slice: `/Orders/New` desk form (customer pick/inline create with duplicate warning, garment rows with measurement-profile pick, dates/assignee/notes, live summary, Owner/Manager deposit with on-page same-id retry), `order-lines.js` progressive enhancement, `.nb-order-*` CSS, `ListCustomerMeasurementsAsync`, New-order entry points, role parity recorded in web-plan §11, 13 form tests + render route. Live curl J8b steps 1–4 on dev Api/Web (own ports, stopped and cleaned after). Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/wc3-new-order-20261202-095854/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin `JAVA_HOME`) → 0 warnings, 0 errors |
+| Lint | N/A | `grep -in "format\|lint" .github/workflows/ci.yml` → no format/lint step |
+| Test | PASS | 1,911 tests, 0 failed (Domain 116, Application 573, Web 344 incl. 13 `NewOrderTests`, Mobile 466, Api 412) |
+| Perf | N/A | Classification B (form page loads: two parallel waves of Api calls + cached licence status; no harness). One P3 recorded below |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Deposit-over-total check runs only when the lines are valid (`lines is not null`), so a bad row can't skew the total; inline-customer 401 propagates as a login redirect (tuple result from `ResolveCustomerAsync`); deposit retry reuses the same id (test asserts both attempts carry `dep-1`); refresh replay live-verified: identical re-POST → still 1 order, 1 payment |
+| 2 Edge cases | PASS | — | Forged zero-row post → "Add at least one garment" (`ValidateLines` built==0 branch); blank rows dropped; quantity defaults to 1 like the phone; due/fitting dates optional (service + phone toggle parity) |
+| 3 Security | PASS | — | Assignee validated server-side (`IsActiveMemberAsync`); measurement profiles scoped to the customer in `OrderService.CreateAsync` (`m.CustomerId == request.CustomerId`); Tailor-posted deposit ignored (test `Post_tailor_deposit_is_ignored_even_when_posted`) and the Api would refuse it anyway; customer-failure mapping keyed on the real code `CUSTOMER_NOT_FOUND` (`RecordErrorMessages.cs:8`); Razor encoding; `order-lines.js` uses `textContent` only |
+| 4 Senior dev / test integrity | PASS | F1 recorded (P3) | Page-model tests bypass the binder; mitigated by the live curl run through antiforgery + real list binding (`Lines[0].*`), handlers and the deposit flow. `order-lines.js` itself is [UNVERIFIED] by automation (no browser harness) — enhancement-only, the server path is fully proven; J8b's browser pass is WC7's job |
+| 5 UI/UX | PASS | — | Plan layout shipped (`.nb-order-grid` ≥1024px two columns + sticky summary, sticky save bar below), exact over-deposit copy from §5A.3, deposit section Owner/Manager only, "Phones show this after their next sync." under Save |
+
+### Findings
+- **Recorded F1 (P3, no action per autonomy rules)** — `Orders/New.cshtml.cs PrepareAsync`: staff/customers load in one `Task.WhenAll` wave, then customer/measurements in a second wave, though all four depend only on the posted ids. One extra round trip on a form page; restructure only if the form ever feels slow.
+
+### Teardown
+Smoke servers (Api 5036, Web 5273) started and killed by this run; smoke order cancelled via the Api (one named WC3 customer + cancelled order remain in dev data, as with J8); `/tmp/wc3-*` removed. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. WC3 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. J8b steps 5+ (record payment, receipt, void, phone sync view) complete with WC4–WC6; the formal J8b browser journey runs at WC7. Next: WC4 (record payment + receipts).
