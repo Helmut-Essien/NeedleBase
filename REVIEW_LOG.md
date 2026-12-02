@@ -4211,3 +4211,33 @@ No temp/sentinel files created by this run. `git status --porcelain` after commi
 ## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
 Range `origin/PlanNameCatalogue..HEAD` = `eaf51a7` (WC1) + `c647743` (review record), both fully reviewed and gated earlier in this session (record above). Discovery carried forward unchanged. Committed-tree checks via `git show`: six write methods delegate to `SendAsync<T>` with `Uri.EscapeDataString` ids; Expenses create form uses `ClientIds.New()`/`KeepOrNew`; log commit touches only `REVIEW_LOG.md`. Build (0/0) and full suite (1,878) ran on this identical code tree earlier in the session (only `REVIEW_LOG.md` changed after); affected project re-run now on the committed tree: Web.Tests 312/312 PASS (includes `ApiClientTests`, `FormPatternTests`, Expenses page tests). The P3 recorded in the slice review (`FieldError` exact-match priority) stands as recorded; no new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
 **Status: COMPLETE.**
+
+## Ralph Balanced — WC2 new/edit customer slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 14 modified files + 9 new (Customers `CustomerFormModel.cs`, `New/Edit/Details` pages + `_CustomerForm.cshtml`, `CustomerFormTests.cs`) on branch `PlanNameCatalogue`. Slice: 3 client read methods (`GetCustomerAsync`, `FindCustomersByPhoneAsync`, `GetEmailConsentAsync`), New/Edit customer forms with duplicate-phone warning + consent ticks, minimal customer Details page, Customers list New button + Details links, 1 strict-phone Api test, WC2 status in 6 docs. Live curl smoke on dev Api/Web (own ports 5036/5273, stopped and cleaned after). Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/wc2-customer-forms-20261202-093603/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin `JAVA_HOME`) → 0 warnings, 0 errors (re-run after fixes) |
+| Lint | N/A | `grep -in "format\|lint" .github/workflows/ci.yml` → no format/lint step |
+| Test | PASS | 1,897 tests, 0 failed (Domain 116, Application 573, Web 330 incl. 15 `CustomerFormTests`, Mobile 466, Api 412 incl. strict-phone) |
+| Perf | N/A | Classification B (read pages: ≤4 cached/parallel Api calls; no harness). Sequential-call finding fixed in-slice (below) |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | `FailWrite` orders Unreachable → read-only code → stale → field errors; Edit sends consent only on change (or tick-on when the saved choice couldn't load); Tailor notes preserved via fresh read, write still `BaseModifiedUtc`-guarded; live Edit POST (rename + tick) redirected and stored `optedIn:true, source:"staff"` (Api consent GET) |
+| 2 Edge cases | PASS | — | Opt-in without an email is stored by design (`CustomerEmailDtos`: "opt-in is stored but nothing can send yet") → Details shows "No email on file, so nothing can be sent." (live-verified); duplicate check is best-effort and never blocks; phone format re-checked only when the number changed (phone parity) |
+| 3 Security | PASS | F2 fixed | Both consent PUTs are `RequireManagerOrOwner` (`CustomerEmailController`, `WhatsAppController.cs:59-61`) while the GETs are `RequireStaff`; forms now hide and skip the ticks for Tailors (`CustomerFormModel.CanConsents`). Notes never render for Tailors (`_CustomerForm` gates on `CanNotes`); Razor encoding throughout; antiforgery proven by live POSTs |
+| 4 Senior dev / test integrity | PASS | F1 fixed | Edit/Details GETs ran independent Api calls sequentially (web skill: independent calls run with `Task.WhenAll`) — now parallel after the customer load. Page-model tests set properties directly (no binder); mitigated by live curl POSTs through antiforgery + model binding for both New (create, duplicate, save-anyway, flash) and Edit |
+| 5 UI/UX | PASS | (F2) | Labels/`aria-describedby`/`invalid-feedback` mirror the shipped Expenses form; duplicate copy is the plan's exact "{Name} already has this number." + Open/Save anyway; "Phones show this after their next sync." under Save; Details uses `nb-dl` bare dt/dd per `site.css:595` |
+
+### Findings
+- **Fixed F1 (P2, perf)** — `Edit.cshtml.cs` / `Details.cshtml.cs`: consent + gate/status calls now start together (`Task.WhenAll`) after the customer load instead of awaiting one by one. Web tests still green; Edit GET re-verified live.
+- **Fixed F2 (P2, role honesty)** — `CustomerFormModel.cs` (`CanConsents`), `_CustomerForm.cshtml`, `New.cshtml.cs`, `Edit.cshtml.cs`: consent ticks were shown to Tailors although both consent endpoints refuse them (a guaranteed "couldn't be recorded" flash). Ticks now render only for Owner/Manager and POSTs skip consent writes for Tailors. New test `New_post_tailor_never_sends_consent_choices`.
+
+### Teardown
+Smoke servers (Api 5036, Web 5273) started and killed by this run; smoke customers deleted via the Api (204 ×3); `/tmp/wc2-*` removed. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. WC2 slice committed with the fixes (authorized by the Ralph prompt); this log committed separately. Not pushed. Next in the web track: WC3 (new order; role-parity check first).
