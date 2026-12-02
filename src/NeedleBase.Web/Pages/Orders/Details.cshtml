@@ -192,7 +192,7 @@
                             @foreach (var p in m.Payments)
                             {
                                 <li class="nb-list__row">
-                                    <span>@p.Method payment recorded<br /><span class="nb-meta">@Money.Date(p.RecordedAtUtc)@(p.IsVoided ? " · Voided" + (string.IsNullOrWhiteSpace(p.VoidReason) ? "" : ": " + p.VoidReason) : "")</span></span>
+                                    <span>@p.Method payment recorded<br /><span class="nb-meta">@Money.Date(p.RecordedAtUtc)@(p.IsVoided ? " · Voided" + (string.IsNullOrWhiteSpace(p.VoidReason) ? "" : ": " + p.VoidReason) : "")</span>@if (!p.IsVoided && Model.CanVoidPayments) { <br /><a asp-page="/Payments/Void" asp-route-paymentId="@p.Id" asp-route-orderId="@Model.Order!.Id">Void payment</a> }</span>
                                     <span class="nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay</span>
                                 </li>
                             }
@@ -256,6 +256,26 @@
                             <p class="mt-2 mb-0"><a asp-page="/Activity/Index" asp-route-order="@Model.Order!.Id">See all @h.TotalCount.ToString("N0") entries</a></p>
                         }
                     }
+                </section>
+            }
+
+            @if (Model.CanCancelOrder)
+            {
+                <section class="nb-card" aria-labelledby="cancel-heading">
+                    <h2 id="cancel-heading" class="nb-section-title">Cancel order</h2>
+                    <p>Cancel order #@o.DisplayRef? It stays on record as Cancelled. Payments already taken are not refunded automatically.</p>
+                    <form method="post" asp-page-handler="Cancel" asp-route-id="@o.Id" novalidate>
+                        <input type="hidden" asp-for="BaseModified" id="CancelBaseModified" />
+                        @if (!string.IsNullOrWhiteSpace(Model.CancelError))
+                        {
+                            <div class="alert alert-danger" role="alert" id="cancel-error">@Model.CancelError</div>
+                        }
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="ConfirmCancel" name="ConfirmCancel" value="true" />
+                            <label class="form-check-label" for="ConfirmCancel">I understand this stays in the records</label>
+                        </div>
+                        <button type="submit" class="btn nb-btn-danger" data-nb-once-submit>Cancel order</button>
+                    </form>
                 </section>
             }
         </div>

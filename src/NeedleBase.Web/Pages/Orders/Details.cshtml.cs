@@ -53,6 +53,19 @@ public class DetailsModel : AppPageModel
     /// read-only shop (the Record page gives the same gate with its explanation).
     /// </summary>
     public bool CanRecordPayment { get; private set; }
+
+    /// <summary>"Void payment" links on the payments list (WC5): money role and not a read-only shop.</summary>
+    public bool CanVoidPayments { get; private set; }
+
+    /// <summary>Cancel gets its own confirm (WC5), under the same rules as any status change.</summary>
+    public bool CanCancelOrder => Order is not null && CanChangeStatus;
+
+    /// <summary>"I understand this stays in the records" (same confirm tick as voiding an expense).</summary>
+    [BindProperty] public bool ConfirmCancel { get; set; }
+
+    public string? CancelError { get; private set; }
+
+    public const string CancelConfirmMessage = "Tick the box to confirm.";
     public string? AssigneeName { get; private set; }
     public string? StatusMessage { get; private set; }
     public string? StatusError { get; private set; }
@@ -70,7 +83,8 @@ public class DetailsModel : AppPageModel
     /// <summary>The current assignee is no longer an active member: keep them as an option so the picker isn't wrong.</summary>
     public bool AssigneeIsFormer => Order?.AssignedToUserId is { Length: > 0 } id && Staff.All(s => s.UserId != id);
 
-    public IEnumerable<string> StatusChoices => OrderStatus.All.Where(s => s != Order?.Status);
+    /// <summary>Cancelled is not a picker choice (WC5): cancelling gets its own confirm below.</summary>
+    public IEnumerable<string> StatusChoices => OrderStatus.All.Where(s => s != Order?.Status && s != OrderStatus.Cancelled);
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
@@ -112,6 +126,48 @@ public class DetailsModel : AppPageModel
 
         StatusError = StatusErrorFor(result);
         return reload ?? Page();
+    }
+
+    /// <summary>
+    /// Cancel the order (WC5): its own confirm (tick), then the usual status change to Cancelled.
+    /// A repeat submit sees the order already Cancelled and says so instead of erroring.
+    /// </summary>
+    public async Task<IActionResult> OnPostCancelAsync(CancellationToken cancellationToken)
+    {
+        ModelState.Clear(); // NewStatus is [Required] for the status form; only the tick matters here
+        if (!ConfirmCancel)
+        {
+            var denied = await LoadAsync(cancellationToken);
+            CancelError = CancelConfirmMessage;
+            return denied ?? Page();
+        }
+
+        DateTimeOffset? baseModified = DateTimeOffset.TryParse(BaseModified, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
+            ? parsed
+            : null;
+        var result = await _api.UpdateOrderStatusAsync(Id, new UpdateOrderStatusRequest { Status = OrderStatus.Cancelled, BaseModifiedUtc = baseModified }, cancellationToken);
+        if (result.IsSuccess)
+        {
+            await LoadAsync(cancellationToken); // for the ref in the flash
+            Flash = Order is null ? "Order cancelled." : $"Order #{Order.DisplayRef} cancelled.";
+            return RedirectToPage(new { id = Id }); // PRG
+        }
+
+        if (result.Status == System.Net.HttpStatusCode.Unauthorized)
+        {
+            return Fail(result)!;
+        }
+
+        ModelState.Clear();
+        var reload2 = await LoadAsync(cancellationToken);
+        if (Order?.Status == OrderStatus.Cancelled)
+        {
+            StatusMessage = "This order is cancelled."; // double submit: already cancelled
+            return reload2 ?? Page();
+        }
+
+        CancelError = StatusErrorFor(result);
+        return reload2 ?? Page();
     }
 
     /// <summary>Owner/Manager: assign or unassign (the Api checks role, team membership and the read-only guard).</summary>
@@ -335,6 +391,7 @@ public class DetailsModel : AppPageModel
         {
             var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
             CanAddExpense = Expenses is not null && status?.IsReadOnly != true;
+            CanVoidPayments = Payments is not null && status?.IsReadOnly != true;
             CanRecordPayment = Payments is not null && Order.Status != OrderStatus.Cancelled &&
                 Payments.Balance > 0m && status?.IsReadOnly != true;
         }

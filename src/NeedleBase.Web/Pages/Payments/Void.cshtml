@@ -1,0 +1,65 @@
+@page "/Payments/Void"
+@using NeedleBase.Application.Contracts.Payments
+@model NeedleBase.Web.Pages.Payments.VoidModel
+@{
+    ViewData["Title"] = "Void payment";
+}
+@if (Model.Order is { } backOrder)
+{
+    <a class="nb-back" asp-page="/Orders/Details" asp-route-id="@backOrder.Id"><span aria-hidden="true">←</span> Back to order #@backOrder.DisplayRef</a>
+}
+else
+{
+    <a class="nb-back" href="/Payments"><span aria-hidden="true">←</span> Back to payments</a>
+}
+<h1 class="nb-page-title">Void payment</h1>
+<partial name="_PageState" model="Model" />
+
+@if (Model.Order is { } order && Model.Payment is { } payment)
+{
+    <section class="nb-card" aria-labelledby="void-summary">
+        <h2 id="void-summary" class="nb-section-title">@order.CustomerName · Order #@order.DisplayRef</h2>
+        <p class="mb-0">
+            <span class="@(payment.IsVoided ? "nb-voided" : "")">@payment.AmountDisplay</span>
+            · @payment.MethodDisplay · @Money.Date(payment.RecordedAtUtc)
+        </p>
+    </section>
+
+    @if (payment.IsVoided)
+    {
+        <div class="alert alert-warning" role="status">
+            This payment is already voided@(string.IsNullOrWhiteSpace(payment.VoidReason) ? "." : ": " + payment.VoidReason) It no longer counts towards the order.
+        </div>
+        <p><a class="btn nb-btn-outline" asp-page="/Orders/Details" asp-route-id="@order.Id">Back to order</a></p>
+    }
+    else if (Model.BlockedMessage is { } blocked)
+    {
+        <div class="alert alert-warning" role="status">@blocked</div>
+    }
+    else if (Model.ShowForm)
+    {
+        <form method="post" novalidate class="nb-card">
+            <input type="hidden" asp-for="PaymentId" />
+            <input type="hidden" asp-for="OrderId" />
+            <input type="hidden" asp-for="BaseModified" />
+            <h2 class="nb-section-title">Are you sure?</h2>
+
+            @if (!string.IsNullOrWhiteSpace(Model.FormError))
+            {
+                <div class="alert alert-danger" role="alert" id="form-error" tabindex="-1">@Model.FormError</div>
+            }
+
+            <p>Void this payment of @payment.AmountDisplay? It will stay on record, marked voided, and won't count. If this customer agreed to emails, they'll get one correction email.</p>
+
+            <div class="mb-3">
+                <label class="form-label" for="Reason">Reason (optional)</label>
+                <input class="form-control" asp-for="Reason" maxlength="2000" autocomplete="off" />
+                <span class="text-danger" asp-validation-for="Reason"></span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn nb-btn-danger" data-nb-once-submit>Void payment</button>
+                <a class="btn nb-btn-outline" asp-page="/Orders/Details" asp-route-id="@order.Id">Keep payment</a>
+            </div>
+        </form>
+    }
+}
