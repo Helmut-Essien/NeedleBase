@@ -4428,3 +4428,36 @@ No temp files or processes created by this run (logs at `/tmp/ralph-wc6re-*.log`
 
 ### Status
 **COMPLETE** — build/test/perf all PASS, no findings. This re-verify record committed separately. Not pushed. Remaining in the group: WC7 (docs + J8b browser journey), which closes Create on the web.
+
+## Ralph Balanced — WC7 slice (docs + journey J8b; three browser-only form fixes) — 2 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `bc4a3ef`; working tree = WC7 slice, 10 files (+110/−16): `src/NeedleBase.Web/Pages/Orders/New.cshtml` (form `asp-page`), `New.cshtml.cs` (`ModelState.Remove` in `OnPostModeAsync`), `tests/NeedleBase.Web.Tests/RenderTests.cs` (+80: form-token invariant theory, mode-switch POST test, New-order form test), 7 skill/plan docs. Commit authorization: granted by the Ralph prompt. Slice acceptance (journey J8b) had already run in-slice; this run re-ran it for first-hand runtime evidence.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (`set -o pipefail`, log `/tmp/ralph-wc7-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh` — `git diff --name-only` contains 0 script files |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` (log `/tmp/ralph-wc7-tests.log`) → exit 0; 1,958 tests, 0 failed (116/573/384/466/419; Web 374→384 = the 10 new cases; no EmailQueue flake this run) |
+| Perf | N/A (class C) | Production diff is one form attribute + one `ModelState.Remove` + comments — no hot path, API, or render-volume change; no measurement warranted |
+
+### Pass ledger
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS | Served HTML verified in-slice: `<form … id="order-form" action="/Orders/New">` with the token inside; handler buttons keep `formaction`. `ModelState.Remove(nameof(CustomerMode))` targets the property at `New.cshtml.cs:39`; other handlers on the page (Find/AddLine/RemoveLine) don't mutate a scalar that `asp-for` re-renders (line inputs use explicit `name=`/`value=`) |
+| 2 Edge cases | PASS | Token-theory scanner asserts per-form (slice ends at first `</form>`); FakeApi-state weakness on the Void case recorded as F2. No-JS AddLine/Mode posts still land on pinned actions |
+| 3 Security | PASS | `git diff | grep -i "devpass\|secret…"` → empty; the fix strengthens CSRF (the form was previously unsubmittable, not unprotected-but-accepted); no contract/auth changes; docs carry no credentials |
+| 4 Senior dev | PASS (class C) | No API/DTO/migration changes. Test integrity: shipped tests are deterministic; the only flakiness found was in the /tmp journey harness (F1). Doc citations re-verified against source (`CustomerEmailChannelTests.cs:27`, `ExpensesApiTests.cs:311`, global `SubscriptionWriteGuard` at `ApiApplication.cs:39`) |
+| 5 UI/UX | PASS | No visual or semantic markup change (action attribute + hidden token); J8b re-run exercised the real interactions incl. 360 px (no overflow) and exact plan copy |
+
+### Findings
+- **Fixed (in-slice, re-verified here):** (1) `/Orders/New` POST form rendered without an antiforgery token → browser submit 400; fixed by `asp-page="/Orders/New"` (`New.cshtml:22`). (2) Action-less form posted Save to the `?handler=Mode` URL left by mode/find posts → same fix. (3) Customer-mode switch didn't stick (ModelState attempted-value echo in the hidden field); fixed `New.cshtml.cs:125` (`ModelState.Remove`). Regression tests: `RenderTests.cs` (token invariant ×8 pages, end-to-end mode POST, form action/token). Runtime re-verification: J8b in headless Chrome vs local Api+Web — first re-run 23/24 with the one failure proven to be harness-side (F1), second re-run **24/24** (log `/tmp/ralph-wc7-j8b2.log`).
+- **F1 (P3, harness only — fixed in /tmp, not shipped):** `j8b.py` matched the pulled customer by first name; repeat runs against accumulated dev data picked a stale "Abena Owusu". Proven app-correct via API (this run's Abena `+233244888021` present and linked to this run's order), script now matches the run-unique phone.
+- **F2 (P3, recorded):** the token theory's `/Payments/Void?paymentId=p1&orderId=o1` case asserts only the shell form under FakeApi defaults (the void form needs a pairable payment); the real Void form is covered by the live Chrome runs. Future strengthening: seed the FakeApi payment for that case.
+- **F3 (P4, recorded):** `needlebase-plans/SKILL.md` web-extras header still opens "not started" (pre-existing; the Progress sentence in the same paragraph carries current status).
+- **Dismissed:** plans-skill header rewrite (F3, historical framing); `action="@Url.Page(...)"` alternative (superseded in-slice by `asp-page`, which also restores token injection).
+
+### Teardown
+Dev Api/Web started by this run were killed; ports 5036/5273/9223 verified closed. Journey scripts/profiles/logs live in `/tmp` only; no repo artifacts created. Backups: `~/.cache/needlebase-ci/backups/wc7-j8b-*/`, `wc7-docs2-*/`. `git status --porcelain` before commit: exactly the 10 slice files.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. WC7 committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Create on the web (WC1–WC7) is complete; the next plan groups (Orders filters/bulk/morning view → Reports → Production → Customers → Staff → Expenses extras) and order photos (7c) start only when the user asks.
