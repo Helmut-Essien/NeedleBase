@@ -4174,3 +4174,7 @@ No temp/sentinel files created by this run (test temp DBs go to `%TEMP%` and are
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. OW7 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Who owes me OW1–OW7 is complete.
+
+## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
+Range `origin/PlanNameCatalogue..HEAD` = `b2f5251` (OW7) + `c9484f0` (review record), both fully reviewed and gated earlier in this session (record above). Discovery carried forward unchanged. Committed-tree checks via `git show`: tenant-filtered owed queries, `b > 0` positive-only rule, load-generation guard, `Owed = null` on field clear, `OrderCount: > 0` text guard all present; log commit touches only `REVIEW_LOG.md`. Build (0/0) and full suite (1,872) ran on this identical code tree earlier in the session (only `REVIEW_LOG.md` changed after); affected slice re-run now on the committed tree: Mobile.Tests 466/466 PASS (includes the 3 `CustomerOwedTests` and every `IOrderLocalService` test-double consumer). No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
+**Status: COMPLETE.**
