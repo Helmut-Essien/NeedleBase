@@ -3916,3 +3916,40 @@ No loop artifacts/sentinels created in the repo. One backup outside the repo (`~
 
 ### Status
 **COMPLETE WITH NOTES** — unpushed range re-reviewed; gates PASS; no open P0/P1. Commits: `8484d82` + this record.
+
+---
+
+## Ralph Balanced — unpushed commits re-run #3 (OW3 range) — 2 Dec 2026
+
+### Discovery (re-run on named range)
+- Scope: `origin/PlanNameCatalogue..HEAD` = `3df9648`, `6f3c2c5`, `8484d82`, `f4460fd` (OW3 + beacon test + records); working tree clean at start. Commands/runtime unchanged (Temurin `JAVA_HOME`, Postgres `:5435`, no lint step); commit **authorized**.
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | range diff re-read | none new | production code identical to runs 1–2 |
+| 2 Edge | PASS | AuditQueryService prefix rule (`AuditQueryService.cs:53`) | none | `action=money.` prefix + exact-action both defined |
+| 3 Security | PASS | audit DTO/visibility rules from run 1 | none | Owner-only assertion via owner token; Manager/Tailor visibility unchanged (no `auth.*` in this action) |
+| 4 Senior | PASS | new API test (below) | P2: `money.` Activity group never exercised end-to-end → fixed | group list + Display existed only as constants |
+| 5 UI/UX | PASS | Activity page consumes `AuditActions.Groups` (web run 1) | none new | external wa.me/mail-app remains manual |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin) | exit 0 |
+| Lint | N/A | no lint/format step defined in repo | — |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` | Domain 116, Application 559, Web 288, Mobile 463, Api 405 — Failed: 0 (1,831) |
+| Perf | N/A | class B, no harness | — |
+
+### Findings
+**Fixed:**
+- P2 — `MoneyOwedApiTests.Reminder_AppearsInActivity_ByGroupAndCustomer`: after `POST api/money/reminders`, `GET /api/audit?action=money.` returns exactly the reminder row (`money.reminder_opened`, display "Payment reminder opened", CustomerId set, summary "Opened an email payment reminder"), and `customerId` + exact-action filters find it. The operability surface for the new audit action is now proven, not just constant-deep.
+**Dismissed:** everything from runs 1–2 (identical production code).
+**Open (non-blocking):** [UNVERIFIED] real-Chrome wa.me / default-mail-app click (external; J8 at OW6).
+**Out-of-scope:** OW4+.
+
+### Teardown
+No loop artifacts in the repo; backup outside the repo (`~/.cache/needlebase-ci/backups/ralph-unpushed3-*`). Working tree clean after commits.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; no open P0/P1. Commits: test + this record.
