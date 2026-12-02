@@ -4368,3 +4368,34 @@ Smoke servers started by the slice work (Api 5036, Web 5273) were killed and por
 
 ### Status
 **COMPLETE WITH NOTES** — all mandatory gates PASS, no open P0/P1 (two P4 notes). WC5 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Next: WC6 (sync and conflict hardening).
+
+## Ralph Balanced — WC6 sync and conflict hardening slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 9 modified files + 1 new (`tests/NeedleBase.Api.Tests/WebCreatedPullTests.cs`) on branch `PlanNameCatalogue` (HEAD `65c56c5`). Slice: void page STALE → friendly conflict copy (the audited gap; customer/order/details surfaces already had it), `WebCreatedPullTests` (REST-created customer/order/payment arrive on a sync pull; web void/cancel on the next pull; web delete as tombstone; in the `SyncEpoch` collection with the 503 wait-out), over-payment display tests, WC6 perf measurement, skills/plan docs updated in-slice. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/wc6-hardening-*/` (9 files).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (`set -o pipefail`, log `/tmp/ralph-wc6-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh`, none touched |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release` → exit 0; 1,948 tests, 0 failed (116/573/374/466/419 — the Api suite passed in the combined run this time) |
+| Perf | PASS | Plan budget: form posts < 500 ms p95. Measured in-slice on the dev stack (Release, local Postgres, warmed, n=20/post; n=10 through the Web): customers 19.7 ms, orders 25.0 ms, record payment 39.5 ms, void 27.9 ms, cancel 21.2 ms, Web record post 34.5 ms p95. The review diff (one copy mapping + tests + docs) touches no timing-relevant code (`git diff --stat`) |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Void branch is a pure copy ternary on `result.Code == StaleUpdate.Code` (diff verified); pull harness merges pages with `HasMore`/Limit 200 and reconstructs only the asserted phases; second pull starts from the first pull's saved final cursor |
+| 2 Edge cases | PASS | — | Fresh shop per pull test (tenant isolation by id-keyed asserts); tombstone test deletes an orderless customer (the only deletable kind) and asserts `SyncEntityType.Customer`; overpaid test drives `BalanceDisplay` from the real DTO (paid 150 > total 100) |
+| 3 Security | PASS | — | No new production surface; the only product-code change is a message string. Diff secrets scan: only the suite's fictional test credentials (`Passw0rd!` on throwaway registrations, the standing convention) |
+| 4 Senior dev / docs accuracy | PASS | — | Skills-doc claims verified line by line: perf figures in `web-plan.md` match the measured output verbatim; needlebase-web's "p95 ≤ 40 ms" = worst measured 39.5 ms; mobile-sync's new section names the real file, which carries `[Collection(SyncEpochCollection.Name)]` (`WebCreatedPullTests.cs:20`) and the named `email: email` fix (`:155`); "every edit surface" holds — expenses assert `ExpenseDetails.StaleMessage` (`ExpensesPageTests.cs:270`) |
+| 5 UI/UX | PASS | — | The one user-visible change is copy: "This payment was changed on another device. The page now shows the latest version — check it, then try again if you still need to." — the plan's conflict wording family, accurate because the handler reloads before showing it |
+
+### Findings
+- No P0/P1/P2.
+- **Recorded F1 (P3, test-design note)** — the pull tests first failed on a null email: the test had passed the address into `CreateCustomerRequest`'s `notes` positional slot. Fixed with the named argument and the test now guards the email's arrival on pull. Worth remembering: that ctor's positional order (name, phone, notes, photoRef, id, email) is a trap — the web client sets properties, so only hand-written test calls are exposed.
+- **Open (carried, out-of-slice)** — the `EmailQueueTests` 250 ms timing flake under full-solution load: this run it passed in the combined suite; it remains load-sensitive in principle. Still the owner's call, untouched.
+
+### Teardown
+Perf-run servers (started for the slice measurement on Api 5036/Web 5273) were killed and ports verified closed; perf data cleaned (payments voided, orders cancelled, orderless customers deleted — two "WC6 Perf" owner customers with cancelled orders remain in dev data, clearly named); `/tmp/wc6-*` and `/tmp/ralph-wc6-*.log` live outside the repo; no `.cursor/ralph/` sentinels exist. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE WITH NOTES** — all mandatory gates PASS incl. the perf budget; no open P0/P1. WC6 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Remaining in the group: WC7 (docs + J8b browser journey), which closes Create on the web.
