@@ -3878,3 +3878,41 @@ No `.cursor/ralph/` or sentinel/temp files were created in the repo this run. Ba
 
 ### Status
 **COMPLETE WITH NOTES** — OW3 committed `3df9648`; mandatory gates PASS; no open P0/P1; one [UNVERIFIED] manual browser check deferred to J8/OW6 by plan.
+
+---
+
+## Ralph Balanced — unpushed commits re-run (OW3 range) — 2 Dec 2026
+
+### Discovery (Step 0, re-run on named range)
+- Scope: `origin/PlanNameCatalogue..HEAD` = `3df9648` (OW3 slice) + `6f3c2c5` (its review record); 27 files. The OW2 commits from the earlier snapshot are on origin now. Working tree clean at start.
+- Commands/runtime unchanged from the OW3 run above (build `-warnaserror` Release, `dotnet test`, no lint step in CI, Postgres `:5435`, Temurin `JAVA_HOME`); commit **authorized**.
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | re-read range diff; MoneyController/OwedService flow | none new | identical code to the run above; `request!` safety and early role return re-verified |
+| 2 Edge | PASS | new HTTP beacon test (below) | P2: beacon `[UNVERIFIED]` at HTTP level → fixed | handler-level tests existed; real binding/antiforgery untested |
+| 3 Security | PASS | `git diff origin…HEAD \| grep -iE "password\|secret\|apikey\|token="` sweep (no hits outside antiforgery/auth tokens) | none | antiforgery enforced over HTTP (400 without token, proven below) |
+| 4 Senior | PASS | range stat; test-integrity check | class **B** unchanged (indexed queries; no harness) | REVIEW_LOG claims in range match tool output of both runs |
+| 5 UI/UX | PASS | beacon test over the real Razor host | none new | external wa.me/mail-app opening remains a browser behaviour, still manual |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin) | exit 0 (0 errors; warnings are errors) |
+| Lint | N/A | no lint/format step defined in repo | — |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` | Domain 116, Application 559, Web 288 (+1 new), Mobile 463, Api 404 — Failed: 0 (1,830) |
+| Perf | N/A | class B, no harness | — |
+
+### Findings
+**Fixed:**
+- P2 — reminder beacon unverified over HTTP. New `OwedPageTests.ReminderBeacon_OverHttp_NeedsAntiforgery_ThenRecords` (committed `8484d82`): GET `/Money/Owed` → extract `__RequestVerificationToken` → POST `?handler=Reminder` without token = **400**, with token = **204**, `FakeApi.Reminders` contains `("c1","whatsapp")`. This closes the HTTP half of the previous run's open item; only the external wa.me/mail-client behaviour remains manual (J8 at OW6).
+**Dismissed:** all dismissals from the OW3 run above stand (identical production code).
+**Open (non-blocking):** [UNVERIFIED] real-Chrome wa.me / default-mail-app click (external apps; J8/OW6).
+**Out-of-scope:** OW4+.
+
+### Teardown
+No loop artifacts/sentinels created in the repo. One backup outside the repo (`~/.cache/needlebase-ci/backups/ralph-unpushed-*`). Working tree clean after commits.
+
+### Status
+**COMPLETE WITH NOTES** — unpushed range re-reviewed; gates PASS; no open P0/P1. Commits: `8484d82` + this record.
