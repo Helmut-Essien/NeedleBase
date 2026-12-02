@@ -4337,3 +4337,34 @@ No temp files or processes created by this run (logs at `/tmp/ralph-reverify-*.l
 
 ### Status
 **COMPLETE WITH NOTES** — build PASS; tests PASS with one documented out-of-slice timing flake; no new in-slice findings; the committed WC4 slice stands as reviewed. This re-verify record committed separately. Not pushed. Next: WC5 (void payment + cancel order).
+
+## Ralph Balanced — WC5 void payment + cancel order slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 10 modified files + 3 new (`Payments/Void.cshtml(.cs)`, `VoidCancelTests.cs`) on branch `PlanNameCatalogue` (HEAD `efc612a`). Slice (Web-only): `/Payments/Void?paymentId=&orderId=` confirm page (plan copy verbatim, optional reason — phone parity, `BaseModifiedUtc` stale guard, cross-page flash to order details), "Void payment" links on order details (`CanVoidPayments`) and the Payments list (Actions column; stale "in the app" copies updated), Cancel order as a tick-confirm card on order details (`OnPostCancelAsync`) with `Cancelled` removed from the status picker, 13 new tests (11 `VoidCancelTests` + 2 render rows). Live curl smoke on dev Api 5036/Web 5273 (own processes, stopped, ports verified closed): void → struck "Voided: Smoke test void", paid back to 0; second void flash "Payment of GH₵ 100.00 voided." (first flash check initially missed because the smoke POST didn't save the cookie jar — re-verified with `-c`, harness artifact only); unticked cancel refused, ticked cancel → "Order #… cancelled." + Api status Cancelled. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/wc5-void-cancel-*/` (9 files).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (`set -o pipefail`, log `/tmp/ralph-wc5-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh`, none touched |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release` → exit 0; 1,943 tests, 0 failed (Domain 116, Application 573, Web 372, Mobile 466, Api 416 — the Api suite passed in the combined run this time) |
+| Perf | N/A | Classification C: form pages reusing the shipped parallel-load pattern (3 calls + cached status); no hot path |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Null guards after every `LoadContextAsync`; void POST re-checks `Payment.IsVoided` before calling (double submit redirects, Api replays anyway); cancel handler clears `ModelState` so the status form's `[Required] NewStatus` can't block it (same trick as `OnPostAssignAsync`); success path loads the order for the flash ref, then PRG |
+| 2 Edge cases | PASS | — | Payment id from another order reads "wasn't found on this order" (lookup scoped to the order's list); stale cancel → reload → "This order is cancelled." when it already landed (test `Cancel_DoubleSubmit_SaysAlreadyCancelled`); reason trimmed, blank → null (test) |
+| 3 Security | PASS | — | OM gate on the page + Api service gate + tenant-filtered void; client escapes the id (`NeedleBaseApi.cs:105` — `api/payments/{Uri.EscapeDataString(paymentId)}/void`); void reason echoed on details is Razor-encoded; antiforgery proven live; correction email keeps the reason private (existing Api test) |
+| 4 Senior dev / test integrity | PASS | — | No server changes, so no API-compat or migration surface; phone struck-through acceptance rests on untouched sync/void rendering with Mobile tests green; stale comments fixed in-slice (`Payments/Index.cshtml.cs`, list copies); the no-tick assertion keys on the exact `"status"` capture, which only `UpdateOrderStatusAsync` enqueues (`TestSupport.cs`) |
+| 5 UI/UX | PASS | — | Plan §5A.2/§5A.3 copy verbatim on both confirms ("Void this payment of GH₵ X?…", "Cancel order #…?"); danger buttons use `nb-btn-danger` + `data-nb-once-submit` like expense void; voided rows strike via `.nb-voided` on both web lists; Actions column has a visually-hidden header |
+
+### Findings
+- No P0/P1/P2. 
+- **Dismissed D1 (P4)** — `Void.cshtml.cs:136`: the POST failure branch reloads context and discards a possible 401 redirect from that reload. The void call itself already distinguishes 401 earlier in the handler, so only a session expiring mid-request could hit it, and the next navigation bounces to login. The reload is a deliberate improvement over Record's keep-stale-context (fresh `BaseModified` for the retry).
+- **Recorded D2 (P4)** — the void confirm page has no "I understand" tick while Cancel and expense-void do. Deliberate: the dedicated page is itself the confirmation step (matching the phone's prompt, which also has no tick); the inline confirms need the tick because they sit on busy pages. Revisit only if user testing shows accidental voids.
+
+### Teardown
+Smoke servers started by the slice work (Api 5036, Web 5273) were killed and ports verified closed; smoke order cancelled via its own flow, its payments voided (one named "WC5 Smoke Efua" customer + cancelled order remain in dev data, as with WC3/WC4); no `.cursor/ralph/` sentinels exist; `/tmp/wc5-*` and `/tmp/ralph-wc5-*.log` live outside the repo. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE WITH NOTES** — all mandatory gates PASS, no open P0/P1 (two P4 notes). WC5 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Next: WC6 (sync and conflict hardening).
