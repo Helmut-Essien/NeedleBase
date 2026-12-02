@@ -84,6 +84,11 @@ public sealed class FakeApi : INeedleBaseApi
     public Func<string, string, ApiResult<bool>>? RecordReminder { get; set; }
     public Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken c = default)
     { Calls.Enqueue("reminder"); Reminders.Enqueue((customerId, channel)); return Task.FromResult(RecordReminder?.Invoke(customerId, channel) ?? ApiResult<bool>.Ok(true)); }
+    public Func<string, ApiResult<NeedleBase.Application.Contracts.Owed.CustomerStatementDto>> Statement { get; set; } =
+        id => ApiResult<NeedleBase.Application.Contracts.Owed.CustomerStatementDto>.Ok(Data.Statement());
+    public (string CustomerId, DateOnly? From, DateOnly? To)? LastStatement { get; private set; }
+    public Task<ApiResult<NeedleBase.Application.Contracts.Owed.CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken c = default)
+    { Calls.Enqueue("statement"); LastStatement = (customerId, from, to); return Task.FromResult(Statement(customerId)); }
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken c = default) { Calls.Enqueue("staff"); return Task.FromResult(Staff()); }
     public Func<ApiResult<SubscriptionStatusDto>> Subscription { get; set; } = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked);
     public Func<string, ApiResult<SubscriptionStatusDto>>? Attach { get; set; }
@@ -205,6 +210,28 @@ public static class Data
                 return new NeedleBase.Application.Contracts.Owed.AgeBucketDto(b, inB.Count, inB.Sum(c => c.TotalOwed));
             }).ToList(),
             []);
+
+    /// <summary>
+    /// Hand-worked statement (web-owes OW4): order #ORD1 GH₵ 300 taken, GH₵ 100 MoMo paid, a GH₵ 50 cash
+    /// payment voided (shown, not counted), order #ORD2 GH₵ 200 taken then cancelled → GH₵ 200 still owed.
+    /// </summary>
+    public static NeedleBase.Application.Contracts.Owed.CustomerStatementDto Statement()
+    {
+        var at = new DateTimeOffset(2026, 11, 3, 9, 0, 0, TimeSpan.Zero);
+        var built = NeedleBase.Application.Owed.CustomerStatement.Build(
+            [
+                new("o1", "ORD1", "New", 300m, at, at),
+                new("o2", "ORD2", "Cancelled", 200m, at.AddDays(1), at.AddDays(5))
+            ],
+            [
+                new("p1", "o1", 100m, "MoMo", at.AddDays(2), false),
+                new("p2", "o1", 50m, "Cash", at.AddDays(3), true)
+            ],
+            null, null);
+        return new("c1", "Efua Mensah", "+233 24 555 0123", "efua@example.test", "Ama Stitches",
+            "+233 24 555 9999", null, null, "All time",
+            built.OpeningBalance, built.Lines, built.ClosingBalance, built.Orders);
+    }
 
     public static ApiResult<T> Problem<T>(HttpStatusCode status, string? code = null, string? detail = null) =>
         ApiResult<T>.Fail(new ApiProblem((int)status, code, null, detail, new Dictionary<string, string[]>()));

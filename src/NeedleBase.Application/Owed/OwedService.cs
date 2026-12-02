@@ -16,12 +16,14 @@ public sealed class OwedService : IOwedService
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
+    private readonly IPlanAccess _plans;
 
-    public OwedService(IApplicationDbContext db, ICurrentUser currentUser, IClock clock)
+    public OwedService(IApplicationDbContext db, ICurrentUser currentUser, IClock clock, IPlanAccess plans)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
+        _plans = plans;
     }
 
     public async Task<RecordResult<OwedListResponse>> ListAsync(OwedQuery query, CancellationToken cancellationToken = default)
@@ -318,6 +320,72 @@ public sealed class OwedService : IOwedService
         }
 
         return true;
+    }
+
+    public async Task<RecordResult<CustomerStatementDto>> StatementAsync(string? customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_currentUser.BusinessId))
+        {
+            throw new InvalidOperationException("Business context is required.");
+        }
+
+        if (!OwedRules.CanView(_currentUser.Role))
+        {
+            return RecordResult.Fail(RecordError.MoneyForbidden);
+        }
+
+        if (from is { } f && to is { } t && f > t)
+        {
+            return RecordResult.Fail(RecordError.Validation, "The start date can't be after the end date.");
+        }
+
+        // One entitlement read serves both the OfficeTools gate and the receipt-phone rule below.
+        var entitlements = await _plans.GetEntitlementsAsync(_currentUser.BusinessId, cancellationToken).ConfigureAwait(false);
+        if (!Licensing.OfficeToolsRules.HasOfficeTools(entitlements))
+        {
+            return RecordResult.Fail(RecordError.OfficeToolsNotAllowed);
+        }
+
+        var id = customerId?.Trim();
+        var customer = string.IsNullOrEmpty(id)
+            ? null
+            : await _db.Customers.AsNoTracking()
+                .Where(c => c.Id == id)
+                .Select(c => new { c.Id, c.Name, c.Phone, c.Email })
+                .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (customer is null)
+        {
+            return RecordResult.Fail(RecordError.CustomerNotFound);
+        }
+
+        var orderRows = await _db.Orders.AsNoTracking()
+            .Where(o => o.CustomerId == customer.Id)
+            .Select(o => new { o.Id, o.DisplayRef, o.Status, o.TotalAmount, o.CreatedAtUtc, o.DateModifiedUtc })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var paymentRows = await _db.Payments.AsNoTracking()
+            .Where(p => p.CustomerId == customer.Id)
+            .Select(p => new { p.Id, p.OrderId, p.Amount, p.Method, p.RecordedAtUtc, p.IsVoided })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // Businesses has no tenant filter, so scope it to the caller's own shop id explicitly.
+        var shop = await _db.Businesses.AsNoTracking()
+            .Where(b => b.Id == _currentUser.BusinessId)
+            .Select(b => new { b.Name, b.Phone })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+        var built = CustomerStatement.Build(
+            orderRows.Select(o => new CustomerStatement.OrderInput(o.Id, o.DisplayRef, o.Status, o.TotalAmount, o.CreatedAtUtc, o.DateModifiedUtc)).ToList(),
+            paymentRows.Select(p => new CustomerStatement.PaymentInput(p.Id, p.OrderId, p.Amount, p.Method, p.RecordedAtUtc, p.IsVoided)).ToList(),
+            from, to);
+
+        return new CustomerStatementDto(
+            customer.Id, customer.Name, CustomerSearchKeys.FormatPhone(customer.Phone), customer.Email,
+            shop?.Name ?? string.Empty,
+            entitlements is { ShopPhoneOnReceipts: true } && !string.IsNullOrWhiteSpace(shop?.Phone)
+                ? CustomerSearchKeys.FormatPhone(shop.Phone)
+                : null,
+            from, to, CustomerStatement.PeriodLabel(from, to),
+            built.OpeningBalance, built.Lines, built.ClosingBalance, built.Orders);
     }
 
     private static RecordFailure? ValidateFilter(OwedQuery query)

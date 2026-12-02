@@ -323,6 +323,152 @@ public class MoneyOwedApiTests : IClassFixture<NeedleBaseApiFactory>
     }
 
     [Fact]
+    public async Task Statement_HandWorkedExample_VoidedShownNotCounted_CancelledRemoved()
+    {
+        var (token, businessId, _) = await RegisterAsync("Stmt");
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var customerId = await CreateCustomerAsync(token, "Efua Mensah", "+233245550801");
+        var orderA = await CreateOrderForAsync(token, customerId, 300m);
+        Assert.Equal(HttpStatusCode.Created, (await RecordAsync(token, orderA, 100m)).Status);
+        var (_, voidMe, _) = await RecordAsync(token, orderA, 50m);
+        await VoidAsync(token, voidMe!.Id, "Wrong amount");
+        var orderB = await CreateOrderForAsync(token, customerId, 200m);
+        await SetStatusAsync(token, orderB, OrderStatus.Cancelled);
+
+        var statement = await StatementAsync(token, customerId, "");
+        Assert.Equal("Efua Mensah", statement.CustomerName);
+        Assert.Equal("All time", statement.PeriodLabel);
+        Assert.Equal(0m, statement.OpeningBalance);
+        Assert.Equal(200m, statement.ClosingBalance);
+        Assert.Equal("Balance owed GH₵ 200.00", statement.ClosingLabel);
+        // Chronological: order A taken, GH₵ 100 paid, GH₵ 50 voided, order B taken, order B cancelled.
+        Assert.Equal(
+            [CustomerStatement.KindOrderTaken, CustomerStatement.KindPayment, CustomerStatement.KindPaymentVoided,
+             CustomerStatement.KindOrderTaken, CustomerStatement.KindOrderCancelled],
+            statement.Lines.Select(l => l.Kind).ToList());
+        Assert.Equal([300m, 200m, 200m, 400m, 200m], statement.Lines.Select(l => l.RunningBalance).ToList());
+        Assert.True(statement.Lines.Single(l => l.IsVoided).IsVoided);
+        Assert.Equal(2, statement.Orders.Count);
+        Assert.Equal(100m, statement.Orders.Single(o => o.OrderId == orderA).PaidAmount);
+        Assert.Equal("Cancelled", statement.Orders.Single(o => o.OrderId == orderB).Status);
+
+        // Period starting tomorrow: everything folds into the opening balance.
+        var tomorrow = Today.AddDays(1).ToString("yyyy-MM-dd");
+        var later = await StatementAsync(token, customerId, $"from={tomorrow}");
+        Assert.Equal(200m, later.OpeningBalance);
+        Assert.Empty(later.Lines);
+        Assert.Equal(200m, later.ClosingBalance);
+
+        // Today only: opening 0, every line shown.
+        var today = Today.ToString("yyyy-MM-dd");
+        var only = await StatementAsync(token, customerId, $"from={today}&to={today}");
+        Assert.Equal(0m, only.OpeningBalance);
+        Assert.Equal(5, only.Lines.Count);
+        var day = Today.ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GH"));
+        Assert.Equal($"{day} to {day}", only.PeriodLabel);
+
+        using var badRange = await SendAsync(HttpMethod.Get,
+            $"/api/customers/{customerId}/statement?from={tomorrow}&to={today}", token);
+        Assert.Equal(HttpStatusCode.BadRequest, badRange.StatusCode);
+        Assert.Equal("VALIDATION_FAILED", await CodeAsync(badRange));
+    }
+
+    [Fact]
+    public async Task Statement_Starter403_Tailor403_OtherShop404()
+    {
+        var (token, businessId, _) = await RegisterAsync("StmtGate");
+        var customerId = await CreateCustomerAsync(token, "Efua Mensah", "+233245550802");
+        await CreateOrderForAsync(token, customerId, 100m);
+
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        using var starter = await SendAsync(HttpMethod.Get, $"/api/customers/{customerId}/statement", token);
+        Assert.Equal(HttpStatusCode.Forbidden, starter.StatusCode);
+        Assert.Equal("OFFICE_TOOLS_NOT_ALLOWED", await CodeAsync(starter));
+
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
+        using var tailorGet = await SendAsync(HttpMethod.Get, $"/api/customers/{customerId}/statement", tailor);
+        Assert.Equal(HttpStatusCode.Forbidden, tailorGet.StatusCode);
+        Assert.Equal("MONEY_FORBIDDEN", await CodeAsync(tailorGet));
+
+        var (otherToken, _, _) = await RegisterAsync("StmtOther");
+        using var other = await SendAsync(HttpMethod.Get, $"/api/customers/{customerId}/statement", otherToken);
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+        Assert.Equal("CUSTOMER_NOT_FOUND", await CodeAsync(other));
+    }
+
+    [Fact]
+    public async Task Statement_LapsedWorkshopShop_CanStillView()
+    {
+        var (token, businessId, _) = await RegisterAsync("StmtRO");
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var customerId = await CreateCustomerAsync(token, "Efua Mensah", "+233245550803");
+        await CreateOrderForAsync(token, customerId, 120m);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var business = await db.Businesses.SingleAsync(b => b.Id == businessId);
+            var since = DateTimeOffset.UtcNow.AddDays(-30);
+            business.RecordLicenseCheck(new LicenseCheck(false, "expired"), since);
+            await db.SaveChangesAsync();
+            await db.Businesses.Where(b => b.Id == businessId)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.LicenseInvalidSinceUtc, since).SetProperty(b => b.LicenseGraceUntilUtc, since));
+            scope.ServiceProvider.GetRequiredService<LicenseService>().Invalidate(businessId);
+        }
+
+        var statement = await StatementAsync(token, customerId, "");
+        Assert.Equal(120m, statement.ClosingBalance);
+    }
+
+    private async Task<CustomerStatementDto> StatementAsync(string token, string customerId, string query)
+    {
+        var url = string.IsNullOrEmpty(query)
+            ? $"/api/customers/{customerId}/statement"
+            : $"/api/customers/{customerId}/statement?{query}";
+        using var response = await SendAsync(HttpMethod.Get, url, token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<CustomerStatementDto>(JsonOptions))!;
+    }
+
+    private async Task<string> CreateCustomerAsync(string token, string name, string phone)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/api/customers", token,
+            new CreateCustomerRequest(name, phone, null, null));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<CustomerDetailDto>(JsonOptions))!.Id;
+    }
+
+    private async Task<string> CreateOrderForAsync(string token, string customerId, decimal total)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/api/orders", token, new CreateOrderRequest
+        {
+            CustomerId = customerId,
+            TotalAmount = total,
+            Lines =
+            [
+                new CreateOrderLineRequest
+                {
+                    GarmentTemplate = GarmentTemplate.Dress, Quantity = 1, UnitPrice = total,
+                    Unit = MeasurementUnit.Centimetres, MeasurementFields = new Dictionary<string, decimal?>()
+                }
+            ]
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<OrderDetailDto>(JsonOptions))!.Id;
+    }
+
+    private async Task SetPlanAsync(string businessId, string planCode)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var business = await db.Businesses.SingleAsync(b => b.Id == businessId);
+        business.AttachLicense("protected-test-key", "…TEST", new LicenseCheck(true, "ok", "lic-plan", planCode, false, false), DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+        scope.ServiceProvider.GetRequiredService<LicenseService>().Invalidate(businessId);
+    }
+
+    [Fact]
     public async Task EmptyShop_ReturnsZeros()
     {
         var (token, _, _) = await RegisterAsync("Emp");

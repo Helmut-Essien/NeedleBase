@@ -38,6 +38,9 @@ public interface INeedleBaseApi
     /// <summary>Records that a reminder draft was opened (WhatsApp/email; drafts only, nothing is sent).</summary>
     Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken cancellationToken = default);
 
+    /// <summary>A customer's statement over a period (Owner/Manager; Workshop office tools). Null bound = all time.</summary>
+    Task<ApiResult<CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
+
     Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<AuditEventDto>>> ListActivityAsync(AuditQuery query, CancellationToken cancellationToken = default);

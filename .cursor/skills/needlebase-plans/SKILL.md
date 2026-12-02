@@ -115,7 +115,7 @@ Do not start a new plan step until the user asks. Steps 1–6 are enough to laun
 | Standing rules | [standing-rules.md](../standing-rules.md) |
 | Expenses plan (step 7b-2) | [expenses-plan.md](expenses-plan.md) |
 | Order photos plan (step 7c; plan written and decisions accepted 1 Dec 2026, not started) | [photos-plan.md](photos-plan.md) |
-| Web portal extras (owes, web create forms, reports, production, customers, staff; plan written and all decisions taken 1 Dec 2026; D1–D3 + OW1–OW3 built, rest not started) | [web-plan.md](web-plan.md) · [owes](web-owes-plan.md) · [reports](web-reports-plan.md) · [production](web-production-plan.md) · [customers](web-customers-plan.md) · [staff](web-staff-plan.md) |
+| Web portal extras (owes, web create forms, reports, production, customers, staff; plan written and all decisions taken 1 Dec 2026; D1–D3 + OW1–OW4 built, rest not started) | [web-plan.md](web-plan.md) · [owes](web-owes-plan.md) · [reports](web-reports-plan.md) · [production](web-production-plan.md) · [customers](web-customers-plan.md) · [staff](web-staff-plan.md) |
 | Slice status and later work | [needlebase-phases](../needlebase-phases/SKILL.md) |
 | How shops are licensed today | [docs/platform-licensing.md](../../../docs/platform-licensing.md) |
 | Legal notes (plan prices 18 Nov 2026; customer email Privacy/Terms 26 Nov 2026; Play Store privacy form still pending) | [docs/legal/README.md](../../../docs/legal/README.md) |

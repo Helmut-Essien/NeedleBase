@@ -60,6 +60,7 @@ public static class RecordErrorMessages
         RecordError.ExpenseFilterInvalid => ExpenseFilterInvalid,
         RecordError.MoneyForbidden => MoneyForbidden,
         RecordError.MoneyFilterInvalid => MoneyFilterInvalid,
+        RecordError.OfficeToolsNotAllowed => NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedCode,
         RecordError.SubscriptionReadOnly => NeedleBase.Application.Licensing.LicenseErrors.ReadOnly,
         RecordError.FreeCustomerLimit => FreeCustomerLimit,
         RecordError.FreeOrderLimit => FreeOrderLimit,
@@ -94,6 +95,7 @@ public static class RecordErrorMessages
         RecordError.ExpenseFilterInvalid => "Check the month and category.",
         RecordError.MoneyForbidden => NeedleBase.Application.Owed.OwedRules.ForbiddenMessage,
         RecordError.MoneyFilterInvalid => "Check the age, amount, status or sort.",
+        RecordError.OfficeToolsNotAllowed => NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedMessage,
         RecordError.FreeCustomerLimit => NeedleBase.Application.Licensing.FreePlanLimits.CustomerLimitReachedMessage,
         RecordError.FreeOrderLimit => NeedleBase.Application.Licensing.FreePlanLimits.OrderLimitReachedMessage,
         _ => "Check the details and try again."

@@ -52,6 +52,8 @@ public enum RecordError
     MoneyForbidden,
     /// <summary>Who-owes-me list filter not acceptable (age, status, sort, amount).</summary>
     MoneyFilterInvalid,
+    /// <summary>Statements and office extras aren't on this plan (Workshop and above).</summary>
+    OfficeToolsNotAllowed,
     /// <summary>The shop's license has lapsed past its grace period: new changes are paused (viewing still works).</summary>
     SubscriptionReadOnly,
     /// <summary>Free on this phone: lifetime customer cap reached (deletes do not free a slot).</summary>

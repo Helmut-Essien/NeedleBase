@@ -101,6 +101,24 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken cancellationToken = default) =>
         SendAsync<bool>(HttpMethod.Post, "api/money/reminders", new RecordReminderRequest { CustomerId = customerId, Channel = channel }, cancellationToken);
 
+    public Task<ApiResult<CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/customers/").Append(Uri.EscapeDataString(customerId)).Append("/statement");
+        var separator = '?';
+        if (from is { } f)
+        {
+            url.Append(separator).Append("from=").Append(f.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+            separator = '&';
+        }
+
+        if (to is { } t)
+        {
+            url.Append(separator).Append("to=").Append(t.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return SendAsync<CustomerStatementDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<StaffNameDto>>(HttpMethod.Get, "api/staff/names", null, cancellationToken);
 

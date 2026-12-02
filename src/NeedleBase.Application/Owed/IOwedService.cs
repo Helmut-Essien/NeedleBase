@@ -12,4 +12,11 @@ public interface IOwedService
     /// shop. The audit event itself is written by the caller (throttled, like the WhatsApp "opened" ping).
     /// </summary>
     Task<RecordResult<bool>> RecordReminderAsync(string? customerId, string? channel, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Builds a customer's statement for a period (web-owes OW4). Owner/Manager only, and the plan must include
+    /// OfficeTools (Workshop and above) — otherwise <see cref="RecordError.OfficeToolsNotAllowed"/>. A customer
+    /// of another shop is <see cref="RecordError.CustomerNotFound"/>. Null bounds mean all time on that side.
+    /// </summary>
+    Task<RecordResult<CustomerStatementDto>> StatementAsync(string? customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
 }

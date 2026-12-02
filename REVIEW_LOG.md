@@ -3996,3 +3996,38 @@ Stopped the Api/Web processes started here; deleted the browser-check customer/o
 
 ### Status
 **COMPLETE** — gates PASS; no open P0/P1; OW3's browser verification finally done at runtime.
+
+---
+
+## Ralph Balanced — OW4 customer statement (working-tree slice) — 2 Dec 2026
+
+### Snapshot
+Branch `PlanNameCatalogue` @ `754cea9`; 23 slice files (17 modified + 6 new): Application (`CustomerStatement`, `StatementDtos`, `OwedService.StatementAsync`, `RecordError.OfficeToolsNotAllowed`), Api (`GET api/customers/{id}/statement`), Web (`/Customers/Statement/{id}`, owed-page link), 3 test projects, status docs.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → 0 warnings, 0 errors |
+| Lint | N/A | `grep -ci "format\|lint" .github/workflows/ci.yml` → 0; CI defines build+test only |
+| Test | PASS | 1,855 tests, 0 failed (Domain 116, Application 570, Web 298, Mobile 463, Api 408) |
+| Perf | N/A | Classification B (customer-scoped reads); no perf harness in repo |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Builder opening/closing maths (`CustomerStatement.cs:70-92`) proven by 11 builder tests incl. period-after (opening=closing) and mid-period cases |
+| 2 Edge cases | PASS | — | Cancel clamp `CustomerStatement.cs:54`; empty history test; orphan payment ref falls back (`:63,88`) without affecting money |
+| 3 Security | PASS | — | Role+plan gates in service; tenant-filtered sets, `Businesses` scoped explicitly (`OwedService.cs:369-372`); DTO carries no payment notes/void reasons (`StatementDtos.cs`); diff secrets grep matched only `CancellationToken` lines |
+| 4 Senior dev | PASS | F2 fixed | Enum ordinal shift harmless — no `(int)RecordError` casts anywhere (grep empty), wire codes are strings; `new OwedService` nowhere (grep empty) so ctor change is DI-only; queries indexed (`ApplicationDbContext.cs:571-572`) |
+| 5 UI/UX | PASS | F1 fixed | `scope`/`caption`/labels in place; voided lines carry the words "Payment voided — not counted", not colour alone |
+
+### Findings
+- **Fixed F1 (P3)** — `Pages/Customers/Statement.cshtml:32-33`: "Last 3/12 months" presets set only `from`, so the header read "Period: From …". Now closed ranges (`to = Today`) reading "X to Y". Test: `StatementPageTests.PeriodUrl_presets_carry_both_bounds`.
+- **Fixed F2 (P3)** — `OwedService.cs:342,373`: statement did two entitlement reads (`HasOfficeToolsAsync` wraps `GetEntitlementsAsync`, then again for `ShopPhoneOnReceipts`). Now one `GetEntitlementsAsync` + `OfficeToolsRules.HasOfficeTools`; behaviour proven unchanged by `Statement_Starter403_Tailor403_OtherShop404` passing.
+- **Dismissed** — payment timestamped before its order (device clock skew) can show a negative running balance mid-statement; chronological display only, closing always correct. Negative charge format `GH₵ -300.00` follows `Money.Format`, consistent with the app.
+
+### Teardown
+No temp/sentinel files created (fixes edited slice files in place; pre-fix backups under `~/.cache/needlebase-ci/backups/ralph-ow4-20261202-075244/`). `git status --porcelain` after commit shows only the slice commit; nothing unrelated touched.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed.

@@ -98,4 +98,26 @@ public sealed class MoneyController : ControllerBase
             cancellationToken: cancellationToken);
         return NoContent();
     }
+
+    /// <summary>
+    /// A customer's statement (web-owes OW4). Owner/Manager only; needs the Workshop office tools
+    /// (Starter → 403 OFFICE_TOOLS_NOT_ALLOWED). Other shops' customers → 404. Read-only shops may still GET.
+    /// No <c>from</c>/<c>to</c> means all time; dates are Accra calendar days (yyyy-MM-dd).
+    /// </summary>
+    [HttpGet("api/customers/{customerId}/statement")]
+    [ProducesResponseType(typeof(CustomerStatementDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Statement(
+        string customerId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _owed.StatementAsync(customerId, from, to, cancellationToken);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ApiProblems.ForMoney(HttpContext, result.Error, result.Message);
+    }
 }

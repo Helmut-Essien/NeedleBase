@@ -1,0 +1,126 @@
+@page "/Customers/Statement/{id}"
+@model NeedleBase.Web.Pages.Customers.StatementModel
+@using NeedleBase.Web.Pages
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = Model.Statement is { } t ? $"Statement for {t.CustomerName}" : "Statement";
+}
+@if (Model.Statement is { } s)
+{
+    <p class="nb-meta mb-1">@s.ShopName@(s.ShopPhoneDisplay is not null ? " · " + s.ShopPhoneDisplay : "")</p>
+    <h1 class="nb-page-title">Statement for @s.CustomerName</h1>
+    <p class="nb-meta">@s.CustomerPhoneDisplay@(string.IsNullOrWhiteSpace(s.CustomerEmail) ? "" : " · " + s.CustomerEmail)</p>
+    <p class="nb-meta">Period: @s.PeriodLabel · Printed @Model.PrintedDisplay</p>
+}
+else
+{
+    <h1 class="nb-page-title">Statement</h1>
+}
+<partial name="_PageState" model="Model" />
+
+@if (Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.OfficeTools(User.Role())" />
+}
+
+@if (Model.Statement is { } st)
+{
+    <div class="nb-section nb-no-print">
+        <p class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" class="btn btn-sm nb-btn-primary" data-nb-print>Print statement</button>
+            <a class="btn btn-sm nb-btn-outline" href="@Model.PeriodUrl(null, null)">All time</a>
+            <a class="btn btn-sm nb-btn-outline" href="@Model.PeriodUrl(Model.Today.AddMonths(-3), Model.Today)">Last 3 months</a>
+            <a class="btn btn-sm nb-btn-outline" href="@Model.PeriodUrl(Model.Today.AddMonths(-12), Model.Today)">Last 12 months</a>
+            <a class="btn btn-sm nb-btn-outline" href="/Money/Owed">Back to who owes me</a>
+        </p>
+        <form method="get" class="nb-filters" aria-label="Choose statement dates">
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="from">From</label>
+                    <input class="form-control form-control-sm" type="date" id="from" name="from" value="@Model.From" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="to">To</label>
+                    <input class="form-control form-control-sm" type="date" id="to" name="to" value="@Model.To" />
+                </div>
+                <div class="col-12 col-md-auto">
+                    <button class="btn btn-sm nb-btn-primary" type="submit">Show</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <table class="table nb-table nb-section">
+        <caption class="visually-hidden">Statement lines for @st.CustomerName, @st.PeriodLabel</caption>
+        <thead>
+            <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Details</th>
+                <th scope="col" class="text-end">Charges</th>
+                <th scope="col" class="text-end">Payments</th>
+                <th scope="col" class="text-end">Balance</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td></td>
+                <td>Opening balance</td>
+                <td></td>
+                <td></td>
+                <td class="text-end nb-money">@st.OpeningDisplay</td>
+            </tr>
+            @foreach (var line in st.Lines)
+            {
+                <tr class="@(line.IsVoided ? "nb-voided" : null)">
+                    <td>@line.DateDisplay</td>
+                    <td>@line.Description</td>
+                    <td class="text-end nb-money">@(line.ChargeDisplay ?? "—")</td>
+                    <td class="text-end nb-money">@(line.PaymentDisplay ?? "—")</td>
+                    <td class="text-end nb-money">@line.RunningBalanceDisplay</td>
+                </tr>
+            }
+            <tr>
+                <th scope="row">Closing balance</th>
+                <td colspan="3"><strong>@st.ClosingLabel</strong></td>
+                <td class="text-end nb-money"><strong>@st.ClosingDisplay</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    @if (st.Orders.Count > 0)
+    {
+        <section class="nb-section" aria-labelledby="orders-heading">
+            <h2 id="orders-heading" class="nb-section-title">Orders</h2>
+            <table class="table nb-table">
+                <caption class="visually-hidden">Where each order for @st.CustomerName stands</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Order</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="text-end">Total</th>
+                        <th scope="col" class="text-end">Paid</th>
+                        <th scope="col" class="text-end">Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in st.Orders)
+                    {
+                        <tr>
+                            <td><a asp-page="/Orders/Details" asp-route-id="@o.OrderId">#@o.DisplayRef</a></td>
+                            <td>@o.StatusDisplay</td>
+                            <td class="text-end nb-money">@o.TotalDisplay</td>
+                            <td class="text-end nb-money">@o.PaidDisplay</td>
+                            <td class="text-end nb-money">@o.BalanceDisplay</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+    else
+    {
+        <p class="nb-empty">No orders yet for this customer.</p>
+    }
+
+    <p class="nb-meta">Thank you — @st.ShopName</p>
+}

@@ -20,7 +20,7 @@
         {
             <p class="d-flex flex-wrap gap-2 mb-0">
                 <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
-                <span class="nb-meta align-self-center">CSV and statements come in the next updates.</span>
+                <span class="nb-meta align-self-center">Open a customer for their statement. CSV download comes in a later update.</span>
             </p>
         }
         else
@@ -236,6 +236,12 @@
                                             <span class="nb-meta">No email saved</span>
                                         }
                                     </div>
+                                    @if (Model.CanOfficeTools)
+                                    {
+                                        <p class="nb-meta nb-no-print mt-2 mb-0">
+                                            <a asp-page="/Customers/Statement" asp-route-id="@c.CustomerId">Statement for @c.Name</a>
+                                        </p>
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(c.Email))
                                     {
                                         <details class="nb-reminder-text nb-no-print">
