@@ -4070,3 +4070,7 @@ No temp/sentinel files created (backups from the build phase live under `~/.cach
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed.
+
+## Ralph Balanced re-verify — unpushed range (1 commit) — 2 Dec 2026
+Range `origin/PlanNameCatalogue..HEAD` = `ddefe78` only (the OW5 slice above). Discovery carried forward unchanged. Endpoints (`MoneyController.cs:130,156`), the shared `GroupedOwingAsync` computation (3 references) and the run's own review record confirmed in the committed tree via `git show`. Build (0/0) and full suite (1,863) ran on this identical tree earlier in the session; OW5 slices re-run now: Api 14/14, Application PDF 3/3, Web statement/owed 37/37 PASS. The P4 note (web ignores `DownloadedDocument.Truncated`) stands as recorded. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
+**Status: COMPLETE.**
