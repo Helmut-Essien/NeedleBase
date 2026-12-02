@@ -39,6 +39,7 @@ else
             @if (Model.CanEdit)
             {
                 <a class="btn nb-btn-primary" href="/Customers/Edit/@Uri.EscapeDataString(customer.Id)">Edit customer</a>
+                <a class="btn nb-btn-outline" href="/Orders/New?customer=@Uri.EscapeDataString(customer.Id)">New order</a>
             }
             <a class="btn nb-btn-outline" asp-page="/Orders/Index" asp-route-search="@customer.Phone">View orders</a>
             @if (User.CanSeePayments())

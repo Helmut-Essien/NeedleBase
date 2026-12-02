@@ -48,6 +48,10 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<OrderDetailDto>> GetOrderAsync(string id, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(id)}", null, cancellationToken);
 
+    public Task<ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>> ListCustomerMeasurementsAsync(string customerId, CancellationToken cancellationToken = default) =>
+        SendAsync<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>(HttpMethod.Get,
+            $"api/customers/{Uri.EscapeDataString(customerId)}/measurements?page=1&pageSize={PaginationDefaults.MaxPageSize}", null, cancellationToken);
+
     public Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Post, "api/orders", request, cancellationToken);
 

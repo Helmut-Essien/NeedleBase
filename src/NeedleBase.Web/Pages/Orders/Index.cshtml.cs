@@ -30,6 +30,9 @@ public class IndexModel : AppPageModel
 
     public PaginatedResponse<OrderListItemDto>? Result { get; private set; }
 
+    /// <summary>False while the shop is read-only (no New order button; the Api refuses writes too).</summary>
+    public bool CanCreate { get; private set; }
+
     public static IReadOnlyList<(string Value, string Label)> StatusOptions { get; } =
         new[] { (string.Empty, "All statuses"), (OrderListSort.OpenFilter, "Active (not collected or cancelled)") }
             .Concat(OrderStatus.All.Select(s => (s, OrderStatus.DisplayName(s)))).ToList();
@@ -52,6 +55,8 @@ public class IndexModel : AppPageModel
         }
 
         Result = result.Value;
+        var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+        CanCreate = WriteAccess.CanWrite(status);
         Loaded = true;
         return Page();
     }

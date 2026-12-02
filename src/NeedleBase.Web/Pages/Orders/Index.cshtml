@@ -4,6 +4,10 @@
     ViewData["Title"] = "Orders";
 }
 <h1 class="nb-page-title">Orders</h1>
+@if (Model.CanCreate)
+{
+    <p><a class="btn nb-btn-primary" asp-page="/Orders/New">New order</a></p>
+}
 <form method="get" class="nb-filters" role="search">
     <div>
         <label for="search" class="form-label">Search</label>

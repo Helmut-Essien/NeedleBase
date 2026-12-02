@@ -99,6 +99,7 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     [InlineData("/Orders")]
     [InlineData("/Orders?status=open&search=ama&p=2")]
     [InlineData("/Orders/Details/o1")]
+    [InlineData("/Orders/New")]
     [InlineData("/Customers")]
     [InlineData("/Customers/New")]
     [InlineData("/Customers/Details/c1")]

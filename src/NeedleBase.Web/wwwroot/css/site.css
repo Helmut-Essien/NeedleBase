@@ -870,3 +870,16 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 .nb-report-bar { display: block; width: 100%; height: 6px; margin-top: 4px; }
 .nb-report-bar rect { fill: var(--nb-brand-primary); }
 .nb-report-bar--spent rect { fill: var(--nb-warning); }
+
+/* New order form (web-plan WC3): form + summary side by side on wide screens, sticky summary. */
+.nb-order-grid { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 1024px) {
+  .nb-order-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  .nb-order-summary { position: sticky; top: 1rem; }
+}
+.nb-line-row { border: 1px solid var(--nb-border); border-radius: var(--nb-radius-sm); padding: 1rem; margin: 0 0 1rem; }
+.nb-line-row > legend { float: none; width: auto; padding: 0 0.25rem; margin: 0; font-weight: 600; }
+.nb-summary-lines { margin: 0.5rem 0 0; padding-left: 1.1rem; }
+@media (max-width: 1023.98px) {
+  .nb-savebar { position: sticky; bottom: 0; background: var(--nb-base); padding: 0.75rem 0; }
+}

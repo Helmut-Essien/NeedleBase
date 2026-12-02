@@ -1,0 +1,246 @@
+@page "/Orders/New"
+@using NeedleBase.Application.Common
+@using NeedleBase.Domain.Common
+@using NeedleBase.Domain.Enums
+@using NeedleBase.Web.Services
+@model NeedleBase.Web.Pages.Orders.NewModel
+@{
+    ViewData["Title"] = "New order";
+}
+<a class="nb-back" href="/Orders"><span aria-hidden="true">←</span> Back to orders</a>
+<h1 class="nb-page-title">New order</h1>
+<partial name="_PageState" model="Model" />
+
+@if (Model.BlockedMessage is { } blocked)
+{
+    <div class="alert alert-warning" role="status">@blocked</div>
+}
+
+@if (Model.ShowForm)
+{
+    <div class="nb-order-grid">
+        <form method="post" novalidate class="nb-card" id="order-form">
+            <input type="hidden" asp-for="ClientId" />
+            <input type="hidden" asp-for="CustomerClientId" />
+            <input type="hidden" asp-for="DepositClientId" />
+            <input type="hidden" asp-for="CustomerMode" />
+            <input type="hidden" asp-for="SavedOrderId" />
+            <input type="hidden" asp-for="SavedOrderRef" />
+            <input type="hidden" asp-for="SavedCustomerName" />
+
+            @if (!string.IsNullOrWhiteSpace(Model.FormError))
+            {
+                <div class="alert alert-danger" role="alert" id="form-error" tabindex="-1">@Model.FormError</div>
+            }
+
+            @if (Model.DepositFailed)
+            {
+                <div class="alert alert-warning" role="alert">
+                    <p class="mb-1"><strong>Order #@Model.SavedOrderRef saved for @Model.SavedCustomerName.</strong></p>
+                    <p class="mb-0">The deposit wasn't recorded@(Model.DepositError is null ? "." : ": " + Model.DepositError) Record it below — saving again won't charge twice.</p>
+                </div>
+            }
+
+            <h2 class="nb-section-title">Customer</h2>
+            <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Customer choice">
+                <button type="submit" asp-page-handler="Mode" asp-route-mode="pick" class="btn @(Model.IsNewCustomer ? "nb-btn-outline" : "nb-btn-primary")">Pick a customer</button>
+                <button type="submit" asp-page-handler="Mode" asp-route-mode="new" class="btn @(Model.IsNewCustomer ? "nb-btn-primary" : "nb-btn-outline")">New customer</button>
+            </div>
+
+            @if (Model.IsNewCustomer)
+            {
+                @if (Model.Duplicates.Count > 0)
+                {
+                    <div class="alert alert-warning" role="alert">
+                        <p class="mb-1"><strong>@Model.Duplicates[0].Name already has this number.</strong></p>
+                        <p class="mb-2">
+                            @foreach (var match in Model.Duplicates)
+                            {
+                                <a href="/Customers/Details/@Uri.EscapeDataString(match.Id)">Open @match.Name</a>
+                                <text> · </text>
+                            }
+                            or save this as a different customer:
+                        </p>
+                        <button type="submit" name="SaveAnyway" value="true" class="btn btn-sm nb-btn-outline" data-nb-once-submit>Save anyway</button>
+                    </div>
+                }
+                <div class="mb-3">
+                    <label class="form-label" for="NewCustomerName">Customer name</label>
+                    <input class="form-control @(Model.NewCustomerNameError is null ? "" : "is-invalid")" id="NewCustomerName" name="NewCustomerName" value="@Model.NewCustomerName" maxlength="@FieldLimits.CustomerName" autocomplete="name" aria-describedby="@(Model.NewCustomerNameError is null ? null : "new-name-error")" />
+                    @if (Model.NewCustomerNameError is { } newNameError) { <div class="invalid-feedback" id="new-name-error">@newNameError</div> }
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="NewCustomerPhone">Customer phone</label>
+                    <input class="form-control @(Model.NewCustomerPhoneError is null ? "" : "is-invalid")" id="NewCustomerPhone" name="NewCustomerPhone" value="@Model.NewCustomerPhone" maxlength="@FieldLimits.Phone" inputmode="tel" autocomplete="tel" aria-describedby="new-phone-help@(Model.NewCustomerPhoneError is null ? "" : " new-phone-error")" />
+                    <div class="form-text" id="new-phone-help">@PhoneNumbers.FormatMessage</div>
+                    @if (Model.NewCustomerPhoneError is { } newPhoneError) { <div class="invalid-feedback" id="new-phone-error">@newPhoneError</div> }
+                </div>
+            }
+            else if (Model.ChosenCustomer is { } chosen)
+            {
+                <input type="hidden" asp-for="CustomerId" />
+                <p class="mb-3"><strong>@chosen.Name</strong> · @CustomerSearchKeys.FormatPhone(chosen.Phone)
+                    <a class="btn btn-sm nb-btn-outline ms-2" href="/Orders/New">Change customer</a></p>
+            }
+            else
+            {
+                <div class="mb-3">
+                    <label class="form-label" for="CustomerSearchText">Find the customer</label>
+                    <div class="d-flex gap-2">
+                        <input class="form-control" id="CustomerSearchText" name="CustomerSearchText" value="@Model.CustomerSearchText" maxlength="100" placeholder="Name or phone, e.g. 024 555 0123" />
+                        <button type="submit" asp-page-handler="Find" class="btn nb-btn-outline">Find</button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="CustomerId">Customer</label>
+                    <select class="form-select @(Model.CustomerError is null ? "" : "is-invalid")" id="CustomerId" name="CustomerId" aria-describedby="@(Model.CustomerError is null ? null : "customer-error")">
+                        <option value="">Choose the customer</option>
+                        @foreach (var c in Model.Customers)
+                        {
+                            <option value="@c.Id" selected="@(Model.CustomerId == c.Id)">@c.Name · @CustomerSearchKeys.FormatPhone(c.Phone)</option>
+                        }
+                    </select>
+                    @if (Model.Customers.Count == 0)
+                    {
+                        <div class="form-text">No customers found. Try part of the name or number, or pick New customer.</div>
+                    }
+                    @if (Model.CustomerError is { } customerError) { <div class="invalid-feedback" id="customer-error">@customerError</div> }
+                </div>
+            }
+
+            <h2 class="nb-section-title">Garments</h2>
+            <div data-line-rows>
+                @for (var i = 0; i < Model.Lines.Count; i++)
+                {
+                    var row = Model.Lines[i];
+                    var rowError = i < Model.LineErrors.Count ? Model.LineErrors[i] : null;
+                    <fieldset class="nb-line-row" data-line-row>
+                        <legend class="form-label" data-line-title>Garment @(i + 1)</legend>
+                        <div class="row g-2">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="line-garment-@i">Garment</label>
+                                <select class="form-select" id="line-garment-@i" name="Lines[@i].Garment" data-line-garment>
+                                    <option value="">Choose a garment</option>
+                                    @foreach (var g in GarmentTemplate.All)
+                                    {
+                                        <option value="@g" selected="@(row.Garment == g)">@GarmentTemplate.DisplayName(g)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label" for="line-qty-@i">Quantity</label>
+                                <input class="form-control" id="line-qty-@i" name="Lines[@i].Quantity" value="@(row.Quantity ?? "1")" inputmode="numeric" data-line-qty />
+                            </div>
+                            <div class="col-8 col-md-3">
+                                <label class="form-label" for="line-price-@i">Price each (GH₵)</label>
+                                <input class="form-control" id="line-price-@i" name="Lines[@i].UnitPrice" value="@row.UnitPrice" inputmode="decimal" placeholder="e.g. 150" data-line-price />
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <label class="form-label" for="line-profile-@i">Measurements</label>
+                                <select class="form-select" id="line-profile-@i" name="Lines[@i].ProfileId">
+                                    <option value="">Use the latest for this garment</option>
+                                    @foreach (var m in Model.Measurements)
+                                    {
+                                        <option value="@m.Id" selected="@(row.ProfileId == m.Id)">@m.GarmentTemplateDisplay · taken @NeedleBase.Application.Contracts.Payments.Money.Date(m.MeasuredAtUtc)</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        @if (rowError is not null) { <div class="invalid-feedback d-block" role="alert">@rowError</div> }
+                        @if (Model.Lines.Count > 1)
+                        {
+                            <button type="submit" asp-page-handler="RemoveLine" asp-route-row="@i" class="btn btn-sm nb-btn-outline mt-2" data-line-remove>Remove garment</button>
+                        }
+                    </fieldset>
+                }
+            </div>
+            <p><button type="submit" asp-page-handler="AddLine" class="btn nb-btn-outline" data-line-add>Add another garment</button></p>
+
+            <h2 class="nb-section-title">Dates and notes</h2>
+            <div class="row g-2">
+                <div class="col-6 col-md-4">
+                    <label class="form-label" for="DueDate">Due date</label>
+                    <input class="form-control @(Model.DueDateError is null ? "" : "is-invalid")" type="date" id="DueDate" name="DueDate" value="@Model.DueDate" aria-describedby="@(Model.DueDateError is null ? null : "due-error")" />
+                    @if (Model.DueDateError is { } dueError) { <div class="invalid-feedback" id="due-error">@dueError</div> }
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" for="FittingDate">Fitting date (optional)</label>
+                    <input class="form-control @(Model.FittingDateError is null ? "" : "is-invalid")" type="date" id="FittingDate" name="FittingDate" value="@Model.FittingDate" aria-describedby="@(Model.FittingDateError is null ? null : "fitting-error")" />
+                    @if (Model.FittingDateError is { } fittingError) { <div class="invalid-feedback" id="fitting-error">@fittingError</div> }
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="AssignedToUserId">Assigned to</label>
+                    <select class="form-select" id="AssignedToUserId" name="AssignedToUserId">
+                        <option value="">Not assigned</option>
+                        @foreach (var s in Model.Staff)
+                        {
+                            <option value="@s.UserId" selected="@(Model.AssignedToUserId == s.UserId)">@s.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3 mt-2">
+                <label class="form-label" for="OrderNotes">Order notes (optional)</label>
+                <textarea class="form-control" id="OrderNotes" name="OrderNotes" rows="2" maxlength="@FieldLimits.Notes">@Model.OrderNotes</textarea>
+            </div>
+
+            @if (Model.CanDeposit)
+            {
+                <h2 class="nb-section-title">Deposit taken now (optional)</h2>
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-4">
+                        <label class="form-label" for="DepositAmount">Deposit (GH₵)</label>
+                        <input class="form-control @(Model.DepositError is null ? "" : "is-invalid")" id="DepositAmount" name="DepositAmount" value="@Model.DepositAmount" inputmode="decimal" placeholder="e.g. 300" data-deposit-amount aria-describedby="@(Model.DepositError is null ? null : "deposit-error")" />
+                        @if (Model.DepositError is { } depositError) { <div class="invalid-feedback" id="deposit-error">@depositError</div> }
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label" for="DepositMethod">Method</label>
+                        <select class="form-select" id="DepositMethod" name="DepositMethod">
+                            @foreach (var method in PaymentMethod.All)
+                            {
+                                <option value="@method" selected="@(Model.DepositMethod == method)">@PaymentMethod.DisplayName(method)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            }
+
+            <div class="nb-savebar">
+                @if (Model.DepositFailed)
+                {
+                    <button class="btn nb-btn-primary" type="submit" asp-page-handler="Deposit" data-nb-once-submit>Record deposit now</button>
+                    <a class="btn nb-btn-outline" href="/Orders/Details/@Uri.EscapeDataString(Model.SavedOrderId!)">Open the order</a>
+                }
+                else
+                {
+                    <button class="btn nb-btn-primary" type="submit" data-nb-once-submit>Save order</button>
+                    <a class="btn nb-btn-outline" href="/Orders">Cancel</a>
+                }
+                <p class="form-text mt-2 mb-0">Phones show this after their next sync.</p>
+            </div>
+        </form>
+
+        <aside class="nb-card nb-order-summary" aria-label="Order summary">
+            <h2 class="nb-section-title">Summary</h2>
+            <dl class="nb-dl">
+                <dt>Customer</dt><dd>@(Model.ChosenCustomer?.Name ?? (Model.IsNewCustomer ? Model.NewCustomerName : null) ?? "Not chosen yet")</dd>
+                <dt>Total</dt><dd data-summary-total>@Model.TotalDisplay</dd>
+                @if (Model.CanDeposit)
+                {
+                    <dt>Deposit</dt><dd data-summary-deposit>@NeedleBase.Application.Contracts.Payments.Money.Format(Model.DepositParsed)</dd>
+                    <dt>Left to pay</dt><dd data-summary-left>@Model.LeftDisplay</dd>
+                }
+            </dl>
+            @if (Model.Lines.Any(l => !string.IsNullOrWhiteSpace(l.Garment)))
+            {
+                <ul class="nb-summary-lines">
+                    @foreach (var l in Model.Lines.Where(l => !string.IsNullOrWhiteSpace(l.Garment)))
+                    {
+                        <li>@(l.Quantity ?? "1")× @GarmentTemplate.DisplayName(l.Garment!)</li>
+                    }
+                </ul>
+            }
+        </aside>
+    </div>
+    <script src="~/js/order-lines.js" asp-append-version="true" defer></script>
+}

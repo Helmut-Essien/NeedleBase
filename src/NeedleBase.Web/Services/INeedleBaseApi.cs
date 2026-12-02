@@ -21,6 +21,9 @@ public interface INeedleBaseApi
 
     Task<ApiResult<OrderDetailDto>> GetOrderAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>A customer's measurement sets (newest first), for the order form's profile pick (WC3).</summary>
+    Task<ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>> ListCustomerMeasurementsAsync(string customerId, CancellationToken cancellationToken = default);
+
     /// <summary>New order (web create forms, WC1). The request's client id makes a re-post return the saved order.</summary>
     Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default);
 

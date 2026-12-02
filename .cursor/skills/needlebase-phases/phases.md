@@ -180,7 +180,7 @@ Tests: `LicensingApiTests`, `PlatformLicenseClientTests`, `LicensingRulesTests`,
 | Plan | Doc | Status | Gate |
 |------|-----|--------|------|
 | Order photos (plan step 7c, Cloudflare R2; order photos only, no customer photo) | [photos-plan.md](../needlebase-plans/photos-plan.md) | Plan written and decisions accepted 1 Dec 2026; **not started** | J7 (planned) |
-| Web portal extras — Who owes me, web create forms (orders, payments, customers; online-only), Orders filters/bulk, morning view, reports for any period, production calendar/workload/job sheets/shop display, customer details/regulars/import, team overview, expenses extras; planned PlanCatalog flags `OfficeTools` (Workshop, Production) and `ShopDisplay` (Production) | [web-plan.md](../needlebase-plans/web-plan.md) + feature docs | Plan written and all decisions taken 1 Dec 2026; **D1–D3 + Who owes me OW1–OW7 built; Create on the web WC1–WC2 built**; WC3–WC7 and other groups not started | J8, J8b, J9–J12 (planned) |
+| Web portal extras — Who owes me, web create forms (orders, payments, customers; online-only), Orders filters/bulk, morning view, reports for any period, production calendar/workload/job sheets/shop display, customer details/regulars/import, team overview, expenses extras; planned PlanCatalog flags `OfficeTools` (Workshop, Production) and `ShopDisplay` (Production) | [web-plan.md](../needlebase-plans/web-plan.md) + feature docs | Plan written and all decisions taken 1 Dec 2026; **D1–D3 + Who owes me OW1–OW7 built; Create on the web WC1–WC3 built**; WC4–WC7 and other groups not started | J8, J8b, J9–J12 (planned) |
 
 ## Out of scope until explicitly requested
 

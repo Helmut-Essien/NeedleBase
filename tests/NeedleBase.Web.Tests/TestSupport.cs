@@ -169,6 +169,10 @@ public sealed class FakeApi : INeedleBaseApi
     { Calls.Enqueue("email-consent:" + customerId); EmailConsentChanges.Enqueue((customerId, optedIn)); return Task.FromResult(EmailConsent(customerId, optedIn)); }
     public Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest r, CancellationToken c = default)
     { Calls.Enqueue("create-order"); CreatedOrders.Enqueue(r); return Task.FromResult(CreateOrder(r)); }
+    public Func<string, ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>> Measurements { get; set; } =
+        id => ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>.Ok(Data.Page<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>([]));
+    public Task<ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>> ListCustomerMeasurementsAsync(string customerId, CancellationToken c = default)
+    { Calls.Enqueue("measurements:" + customerId); return Task.FromResult(Measurements(customerId)); }
     public Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest r, CancellationToken c = default)
     { Calls.Enqueue("record-payment:" + orderId); RecordedPayments.Enqueue(r); return Task.FromResult(RecordPayment(orderId, r)); }
     public Task<ApiResult<PaymentDto>> VoidPaymentAsync(string paymentId, VoidPaymentRequest r, CancellationToken c = default)
