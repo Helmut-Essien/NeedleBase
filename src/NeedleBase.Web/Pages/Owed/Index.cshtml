@@ -181,6 +181,7 @@
                                                 <th scope="col" class="text-end">Total</th>
                                                 <th scope="col" class="text-end">Paid</th>
                                                 <th scope="col" class="text-end">Balance</th>
+                                                <th scope="col"><span class="visually-hidden">Actions</span></th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -193,12 +194,18 @@
                                                     <td class="text-end nb-money">@o.TotalDisplay</td>
                                                     <td class="text-end nb-money">@o.PaidDisplay</td>
                                                     <td class="text-end nb-money">@o.BalanceDisplay</td>
+                                                    <td>
+                                                        @if (Model.CanRecordPayments)
+                                                        {
+                                                            <a asp-page="/Payments/Record" asp-route-OrderId="@o.OrderId">Record payment</a>
+                                                        }
+                                                    </td>
                                                 </tr>
                                             }
                                             @if (c.OrderCount > c.Orders.Count)
                                             {
                                                 <tr>
-                                                    <td colspan="6" class="nb-meta">And @(c.OrderCount - c.Orders.Count) more on the customer page.</td>
+                                                    <td colspan="7" class="nb-meta">And @(c.OrderCount - c.Orders.Count) more on the customer page.</td>
                                                 </tr>
                                             }
                                         </tbody>

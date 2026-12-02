@@ -33,6 +33,9 @@ public class IndexModel : AppPageModel
 
     public OwedListResponse? Result { get; private set; }
     public bool CanOfficeTools { get; private set; }
+
+    /// <summary>"Record payment" row actions hide on a read-only shop (WC4; the Record page gates the same way).</summary>
+    public bool CanRecordPayments { get; private set; } = true;
     public bool Filtered { get; private set; }
     public decimal? MinAmountValue { get; private set; }
 
@@ -98,6 +101,7 @@ public class IndexModel : AppPageModel
 
         Result = owed.Value;
         CanOfficeTools = (await subTask) is { IsSuccess: true, Value: SubscriptionStatusDto sub } && sub.CanOfficeTools;
+        CanRecordPayments = (await subTask) is not { IsSuccess: true, Value: SubscriptionStatusDto ro } || !ro.IsReadOnly;
         Loaded = true;
         return Page();
     }

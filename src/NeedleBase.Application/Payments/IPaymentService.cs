@@ -17,4 +17,10 @@ public interface IPaymentService
 
     /// <summary>Voids (reverses) a payment. Idempotent.</summary>
     Task<RecordResult<PaymentDto>> VoidAsync(string id, VoidPaymentRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A5 PDF receipt for one payment (web-plan WC4), same design as the phone share and the receipt email.
+    /// Owner/Manager only, and only on plans with PDF receipts (Workshop and above).
+    /// </summary>
+    Task<RecordResult<PaymentReceiptFileDto>> ReceiptPdfAsync(string paymentId, CancellationToken cancellationToken = default);
 }

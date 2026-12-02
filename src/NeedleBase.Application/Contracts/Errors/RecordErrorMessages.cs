@@ -27,6 +27,7 @@ public static class RecordErrorMessages
     public const string ExpenseFilterInvalid = "EXPENSE_FILTER_INVALID";
     public const string MoneyForbidden = "MONEY_FORBIDDEN";
     public const string MoneyFilterInvalid = "MONEY_FILTER_INVALID";
+    public const string PdfReceiptsNotAllowed = "PDF_RECEIPTS_NOT_ALLOWED";
     public const string FreeCustomerLimit = "FREE_CUSTOMER_LIMIT";
     public const string FreeOrderLimit = "FREE_ORDER_LIMIT";
 
@@ -60,6 +61,7 @@ public static class RecordErrorMessages
         RecordError.ExpenseFilterInvalid => ExpenseFilterInvalid,
         RecordError.MoneyForbidden => MoneyForbidden,
         RecordError.MoneyFilterInvalid => MoneyFilterInvalid,
+        RecordError.PdfReceiptsNotAllowed => PdfReceiptsNotAllowed,
         RecordError.OfficeToolsNotAllowed => NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedCode,
         RecordError.SubscriptionReadOnly => NeedleBase.Application.Licensing.LicenseErrors.ReadOnly,
         RecordError.FreeCustomerLimit => FreeCustomerLimit,
@@ -95,6 +97,7 @@ public static class RecordErrorMessages
         RecordError.ExpenseFilterInvalid => "Check the month and category.",
         RecordError.MoneyForbidden => NeedleBase.Application.Owed.OwedRules.ForbiddenMessage,
         RecordError.MoneyFilterInvalid => "Check the age, amount, status or sort.",
+        RecordError.PdfReceiptsNotAllowed => "PDF receipts come with the Workshop and Production plans.",
         RecordError.OfficeToolsNotAllowed => NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedMessage,
         RecordError.FreeCustomerLimit => NeedleBase.Application.Licensing.FreePlanLimits.CustomerLimitReachedMessage,
         RecordError.FreeOrderLimit => NeedleBase.Application.Licensing.FreePlanLimits.OrderLimitReachedMessage,

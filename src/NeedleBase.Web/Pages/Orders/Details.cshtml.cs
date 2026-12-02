@@ -47,6 +47,12 @@ public class DetailsModel : AppPageModel
 
     /// <summary>"Add expense" is hidden on a read-only shop (the Api refuses it anyway).</summary>
     public bool CanAddExpense { get; private set; }
+
+    /// <summary>
+    /// "Record payment" (web-plan WC4): Owner/Manager with money still left on an open order, hidden on a
+    /// read-only shop (the Record page gives the same gate with its explanation).
+    /// </summary>
+    public bool CanRecordPayment { get; private set; }
     public string? AssigneeName { get; private set; }
     public string? StatusMessage { get; private set; }
     public string? StatusError { get; private set; }
@@ -323,7 +329,14 @@ public class DetailsModel : AppPageModel
         if (expensesTask is not null && (await expensesTask) is { IsSuccess: true } expenses)
         {
             Expenses = expenses.Value; // Starter (EXPENSES_NOT_ALLOWED) or a role change simply hides the card
-            CanAddExpense = (await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken))?.IsReadOnly != true;
+        }
+
+        if (Payments is not null || Expenses is not null)
+        {
+            var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+            CanAddExpense = Expenses is not null && status?.IsReadOnly != true;
+            CanRecordPayment = Payments is not null && Order.Status != OrderStatus.Cancelled &&
+                Payments.Balance > 0m && status?.IsReadOnly != true;
         }
 
         if (historyTask is not null && (await historyTask) is { IsSuccess: true } history)

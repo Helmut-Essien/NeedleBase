@@ -44,6 +44,8 @@ else
             <a class="btn nb-btn-outline" asp-page="/Orders/Index" asp-route-search="@customer.Phone">View orders</a>
             @if (User.CanSeePayments())
             {
+                @* Record payment lands on this customer's owing orders (WC4); each row there opens the form. *@
+                <a class="btn nb-btn-outline" href="/Money/Owed?customer=@Uri.EscapeDataString(customer.Name)">Record payment</a>
                 <a class="btn nb-btn-outline" asp-page="/Customers/Statement" asp-route-id="@customer.Id">Statement</a>
             }
             @if (User.CanSeeActivity())

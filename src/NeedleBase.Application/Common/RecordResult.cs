@@ -59,7 +59,9 @@ public enum RecordError
     /// <summary>Free on this phone: lifetime customer cap reached (deletes do not free a slot).</summary>
     FreeCustomerLimit,
     /// <summary>Free on this phone: lifetime order cap reached (deletes do not free a slot).</summary>
-    FreeOrderLimit
+    FreeOrderLimit,
+    /// <summary>PDF receipts aren't on this plan (Workshop and above).</summary>
+    PdfReceiptsNotAllowed
 }
 
 /// <summary>A failure without a value type; converts to any <see cref="RecordResult{T}"/>.</summary>

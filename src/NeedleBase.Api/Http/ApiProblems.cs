@@ -123,6 +123,7 @@ public static class ApiProblems
                 or NeedleBase.Application.Common.RecordError.PaymentExceedsBalance
                 or NeedleBase.Application.Common.RecordError.Stale => StatusCodes.Status409Conflict,
             NeedleBase.Application.Common.RecordError.PaymentForbidden => StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Common.RecordError.PdfReceiptsNotAllowed => StatusCodes.Status403Forbidden,
             _ => StatusCodes.Status400BadRequest
         };
         var code = RecordErrorMessages.Code(error);

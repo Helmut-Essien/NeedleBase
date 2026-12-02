@@ -178,9 +178,13 @@
                     <h2 id="pay-heading" class="nb-section-title">Payments</h2>
                     <p class="mb-1">@m.PaidSummary</p>
                     <p class="nb-balance">@m.BalanceDisplay</p>
+                    @if (Model.CanRecordPayment)
+                    {
+                        <p class="mt-2"><a class="btn nb-btn-primary" asp-page="/Payments/Record" asp-route-OrderId="@Model.Order!.Id">Record payment</a></p>
+                    }
                     @if (m.Payments.Count == 0)
                     {
-                        <p class="nb-empty mb-0">No payments recorded yet. Record payments in the NeedleBase app.</p>
+                        <p class="nb-empty mb-0">No payments recorded yet.@(Model.CanRecordPayment ? "" : " Record payments in the NeedleBase app.")</p>
                     }
                     else
                     {
