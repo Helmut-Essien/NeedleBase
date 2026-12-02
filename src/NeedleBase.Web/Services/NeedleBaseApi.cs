@@ -71,6 +71,19 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         return SendAsync<PaginatedResponse<CustomerListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
+    public Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDetailDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(id)}", null, cancellationToken);
+
+    public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/customers/phone-matches?phone=").Append(Uri.EscapeDataString(phone.Trim()));
+        Append(url, "excludeId", excludeId);
+        return SendAsync<IReadOnlyList<CustomerListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerEmailConsentDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(customerId)}/email-consent", null, cancellationToken);
+
     public Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<CustomerDetailDto>(HttpMethod.Post, "api/customers", request, cancellationToken);
 

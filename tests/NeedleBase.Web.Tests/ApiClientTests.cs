@@ -268,6 +268,19 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Customer_reads_hit_their_routes()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
+        await api.GetCustomerAsync("c/1");
+        await api.FindCustomersByPhoneAsync(" 024 555 0123 ", "c9");
+        await api.GetEmailConsentAsync("c1");
+
+        Assert.EndsWith("api/customers/c%2F1", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/phone-matches?phone=024%20555%200123&excludeId=c9", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[2].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task Activity_query_carries_filters_as_iso_dates()
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));

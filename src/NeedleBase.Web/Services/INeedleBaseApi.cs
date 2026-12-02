@@ -33,6 +33,14 @@ public interface INeedleBaseApi
 
     Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
 
+    Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Customers with the same number (any formatting), for the non-blocking duplicate warning (WC2).</summary>
+    Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>The customer's current email opt-in state (who/when included), for the edit form (WC2).</summary>
+    Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken cancellationToken = default);
+
     /// <summary>New customer (web create forms, WC1). The request's client id makes a re-post return the saved customer.</summary>
     Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken cancellationToken = default);
 

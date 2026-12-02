@@ -143,6 +143,20 @@ public class CustomerEndpointTests : IClassFixture<NeedleBaseApiFactory>
     }
 
     [Fact]
+    public async Task CreateCustomer_WithInvalidPhone_IsRefusedOnRest()
+    {
+        // REST entry is strict (Lenient stays false off sync): a bad number never saves.
+        var (token, _) = await RegisterAsync("strict");
+        using var request = Authorized(
+            HttpMethod.Post,
+            "/api/customers",
+            token,
+            new CreateCustomerRequest("Efua Mensah", "not-a-phone", null, null));
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Measurements_ForUnknownCustomer_ReturnsNotFound()
     {
         var (token, _) = await RegisterAsync("Miss");

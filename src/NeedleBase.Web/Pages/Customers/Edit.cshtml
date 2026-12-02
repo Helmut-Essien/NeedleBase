@@ -1,0 +1,36 @@
+@page "/Customers/Edit/{id}"
+@model NeedleBase.Web.Pages.Customers.EditModel
+@{
+    ViewData["Title"] = "Edit customer";
+}
+<a class="nb-back" href="@Model.BackUrl"><span aria-hidden="true">←</span> Back to customer</a>
+<h1 class="nb-page-title">Edit customer</h1>
+<partial name="_PageState" model="Model" />
+
+@if (Model.BlockedMessage is { } blocked)
+{
+    <div class="alert alert-warning" role="status">@blocked</div>
+}
+
+@if (Model.ConflictError is { } conflict)
+{
+    <div class="alert alert-warning" role="alert">@conflict <a href="/Customers/Edit/@Uri.EscapeDataString(Model.Id)">Reload this page</a></div>
+}
+
+@if (Model.ShowForm)
+{
+    <form method="post" novalidate class="nb-card">
+        <input type="hidden" asp-for="LoadedPhone" />
+        <input type="hidden" asp-for="BaseModified" />
+        <input type="hidden" asp-for="LoadedEmailKnown" />
+        <input type="hidden" asp-for="LoadedEmailOptIn" />
+        <input type="hidden" asp-for="LoadedWhatsAppKnown" />
+        <input type="hidden" asp-for="LoadedWhatsAppOptIn" />
+        <partial name="_CustomerForm" model="Model" />
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <button class="btn nb-btn-primary" type="submit" data-nb-once-submit>Save customer</button>
+            <a class="btn nb-btn-outline" href="@Model.BackUrl">Cancel</a>
+        </div>
+        <p class="form-text mt-2 mb-0">Phones show this after their next sync.</p>
+    </form>
+}

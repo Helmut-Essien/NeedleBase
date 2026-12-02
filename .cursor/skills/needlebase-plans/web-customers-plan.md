@@ -1,6 +1,6 @@
 # Customers on the web: history, lifetime spend, regulars, lapsed customers and spreadsheet import
 
-**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2); not started.** Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms + minimal details page built 2 Dec 2026); C1–C6 not started.** Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
 
 Why: the web Customers page is a searchable list only — there is **no customer details page on the web**. Owners want to see a customer's whole history, who their regulars are, who hasn't been back, and — when a shop switches to NeedleBase — to bring in the customers they already keep in a notebook or spreadsheet without typing each one on a phone.
 

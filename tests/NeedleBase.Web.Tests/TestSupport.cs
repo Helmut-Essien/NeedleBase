@@ -148,12 +148,25 @@ public sealed class FakeApi : INeedleBaseApi
         (id, r) => ApiResult<PaymentDto>.Ok(Data.Payment(id, "o1", 100m, "Cash") with { IsVoided = true, VoidReason = r.Reason });
     public Func<string, bool, ApiResult<CustomerEmailConsentDto>> EmailConsent { get; set; } =
         (id, on) => ApiResult<CustomerEmailConsentDto>.Ok(new CustomerEmailConsentDto(id, on, "staff", Data.Modified, true));
+    public Func<string, ApiResult<CustomerDetailDto>> Customer { get; set; } = id => ApiResult<CustomerDetailDto>.Ok(Data.Customer(id));
+    public Func<string, string?, ApiResult<IReadOnlyList<CustomerListItemDto>>> PhoneMatches { get; set; } =
+        (phone, excludeId) => ApiResult<IReadOnlyList<CustomerListItemDto>>.Ok([]);
+    public Func<string, ApiResult<CustomerEmailConsentDto>> EmailConsentState { get; set; } =
+        id => ApiResult<CustomerEmailConsentDto>.Ok(new CustomerEmailConsentDto(id, false, null, null, true));
+    public ConcurrentQueue<(string CustomerId, bool OptedIn)> EmailConsentChanges { get; } = new();
+    public UpdateCustomerRequest? LastUpdateCustomer { get; private set; }
+    public Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken c = default)
+    { Calls.Enqueue("customer:" + id); return Task.FromResult(Customer(id)); }
+    public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken c = default)
+    { Calls.Enqueue("phone-matches"); return Task.FromResult(PhoneMatches(phone, excludeId)); }
+    public Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken c = default)
+    { Calls.Enqueue("email-consent-get:" + customerId); return Task.FromResult(EmailConsentState(customerId)); }
     public Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest r, CancellationToken c = default)
     { Calls.Enqueue("create-customer"); CreatedCustomers.Enqueue(r); return Task.FromResult(CreateCustomer(r)); }
     public Task<ApiResult<CustomerDetailDto>> UpdateCustomerAsync(string id, UpdateCustomerRequest r, CancellationToken c = default)
-    { Calls.Enqueue("update-customer:" + id); return Task.FromResult(UpdateCustomer(id, r)); }
+    { Calls.Enqueue("update-customer:" + id); LastUpdateCustomer = r; return Task.FromResult(UpdateCustomer(id, r)); }
     public Task<ApiResult<CustomerEmailConsentDto>> SetEmailConsentAsync(string customerId, bool optedIn, CancellationToken c = default)
-    { Calls.Enqueue("email-consent:" + customerId); return Task.FromResult(EmailConsent(customerId, optedIn)); }
+    { Calls.Enqueue("email-consent:" + customerId); EmailConsentChanges.Enqueue((customerId, optedIn)); return Task.FromResult(EmailConsent(customerId, optedIn)); }
     public Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest r, CancellationToken c = default)
     { Calls.Enqueue("create-order"); CreatedOrders.Enqueue(r); return Task.FromResult(CreateOrder(r)); }
     public Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest r, CancellationToken c = default)
@@ -265,8 +278,11 @@ public static class Data
             built.OpeningBalance, built.Lines, built.ClosingBalance, built.Orders);
     }
 
-    public static CustomerDetailDto Customer(string id, string name = "Efua Mensah") =>
-        new(id, "b1", name, "+233245550123", null, null, Modified, Modified, 0, "efua@example.test");
+    public static CustomerDetailDto Customer(string id, string name = "Efua Mensah", string? notes = null) =>
+        new(id, "b1", name, "+233245550123", notes, null, Modified, Modified, 0, "efua@example.test");
+
+    public static CustomerListItemDto CustomerItem(string id, string name = "Efua Mensah") =>
+        new(id, name, "+233245550123", Modified);
 
     public static PaymentDto Payment(string id, string orderId = "o1", decimal amount = 100m, string method = "Cash") =>
         new(id, orderId, "c1", amount, method, null, Modified, false, null, null, Modified, Modified);

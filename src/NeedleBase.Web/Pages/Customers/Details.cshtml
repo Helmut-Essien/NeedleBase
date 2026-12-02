@@ -1,0 +1,54 @@
+@page "/Customers/Details/{id}"
+@using NeedleBase.Application.Common
+@using NeedleBase.Web.Services
+@model NeedleBase.Web.Pages.Customers.DetailsModel
+@{
+    ViewData["Title"] = Model.Customer?.Name ?? "Customer";
+}
+<a class="nb-back" href="/Customers"><span aria-hidden="true">←</span> Back to customers</a>
+@if (Model.Customer is { } c)
+{
+    <h1 class="nb-page-title">@c.Name</h1>
+}
+else
+{
+    <h1 class="nb-page-title">Customer</h1>
+}
+<partial name="_PageState" model="Model" />
+
+@if (Model.FlashMessage is { } flash)
+{
+    <div class="alert alert-success" role="status">@flash</div>
+}
+
+@if (Model.Customer is { } customer)
+{
+    <section class="nb-card" aria-label="Customer details">
+        <dl class="nb-dl">
+            <dt>Phone</dt><dd><a href="tel:@customer.Phone">@CustomerSearchKeys.FormatPhone(customer.Phone)</a></dd>
+            <dt>Email</dt><dd>@(string.IsNullOrWhiteSpace(customer.Email) ? "Not recorded" : customer.Email)</dd>
+            <dt>Email updates</dt><dd>@Model.EmailUpdatesText</dd>
+            <dt>WhatsApp</dt><dd>@Model.WhatsAppText</dd>
+            <dt>Measurements</dt><dd>@(customer.MeasurementCount == 0 ? "None saved yet — add them in the app." : $"{customer.MeasurementCount} saved — see them in the app.")</dd>
+            @if (!string.IsNullOrWhiteSpace(customer.Notes))
+            {
+                <dt>Notes</dt><dd class="text-break nb-prewrap">@customer.Notes</dd>
+            }
+        </dl>
+        <p class="d-flex flex-wrap gap-2 mb-0">
+            @if (Model.CanEdit)
+            {
+                <a class="btn nb-btn-primary" href="/Customers/Edit/@Uri.EscapeDataString(customer.Id)">Edit customer</a>
+            }
+            <a class="btn nb-btn-outline" asp-page="/Orders/Index" asp-route-search="@customer.Phone">View orders</a>
+            @if (User.CanSeePayments())
+            {
+                <a class="btn nb-btn-outline" asp-page="/Customers/Statement" asp-route-id="@customer.Id">Statement</a>
+            }
+            @if (User.CanSeeActivity())
+            {
+                <a class="btn nb-btn-outline" asp-page="/Activity/Index" asp-route-customer="@customer.Id">History</a>
+            }
+        </p>
+    </section>
+}

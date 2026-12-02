@@ -100,6 +100,8 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     [InlineData("/Orders?status=open&search=ama&p=2")]
     [InlineData("/Orders/Details/o1")]
     [InlineData("/Customers")]
+    [InlineData("/Customers/New")]
+    [InlineData("/Customers/Details/c1")]
     [InlineData("/Payments")]
     public async Task Owner_pages_render_with_shell(string url)
     {
