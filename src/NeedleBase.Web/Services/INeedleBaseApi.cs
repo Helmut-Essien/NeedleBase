@@ -35,6 +35,9 @@ public interface INeedleBaseApi
     /// <summary>Who owes me (Owner/Manager; every paid plan). Filters and paging on the query.</summary>
     Task<ApiResult<OwedListResponse>> GetOwedAsync(OwedQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>Records that a reminder draft was opened (WhatsApp/email; drafts only, nothing is sent).</summary>
+    Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken cancellationToken = default);
+
     Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<AuditEventDto>>> ListActivityAsync(AuditQuery query, CancellationToken cancellationToken = default);

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NeedleBase.Application.Abstractions;
+using NeedleBase.Application.Audit;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Auth;
 using NeedleBase.Application.Contracts.Customers;
@@ -237,6 +238,61 @@ public class MoneyOwedApiTests : IClassFixture<NeedleBaseApiFactory>
         var list = (await owed.Content.ReadFromJsonAsync<OwedListResponse>(JsonOptions))!;
         Assert.Equal(120m, list.TotalOwed);
         Assert.Equal(order.Id, Assert.Single(list.Items.Data.SelectMany(c => c.Orders)).OrderId);
+    }
+
+    [Fact]
+    public async Task Reminder_RecordsAudit_AndListShowsRemindedToday()
+    {
+        var (token, businessId, _) = await RegisterAsync("Rem");
+        var orderId = await CreateOrderAsync(token, "Efua Mensah", "+233245550501", 300m, Today.AddDays(-5));
+        var before = await OwedAsync(token, "");
+        var customer = Assert.Single(before.Items.Data);
+        Assert.Null(customer.LastReminderAt);
+        Assert.Equal("Not reminded yet", customer.LastReminderDisplay);
+        Assert.Contains("GH₵ 300.00 is still to be paid for order #", customer.ReminderText);
+        Assert.Contains(" If you have already paid, please ignore this message.", customer.EmailBody);
+        Assert.EndsWith("payment reminder for order #" + customer.Orders[0].DisplayRef, customer.EmailSubject);
+
+        using var post = await SendAsync(HttpMethod.Post, "/api/money/reminders", token,
+            new RecordReminderRequest { CustomerId = customer.CustomerId, Channel = "whatsapp" });
+        Assert.Equal(HttpStatusCode.NoContent, post.StatusCode);
+
+        var after = await OwedAsync(token, "");
+        var reminded = Assert.Single(after.Items.Data);
+        Assert.NotNull(reminded.LastReminderAt);
+        Assert.Equal("Reminded today", reminded.LastReminderDisplay);
+        Assert.Equal(orderId, reminded.Orders[0].OrderId);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.CurrentBusinessId = businessId;
+        var row = Assert.Single(await db.AuditEvents.Where(e => e.Action == AuditActions.ReminderOpened).ToListAsync());
+        Assert.Equal(customer.CustomerId, row.CustomerId);
+        Assert.Equal(customer.CustomerId, row.EntityId);
+    }
+
+    [Fact]
+    public async Task Reminder_BadChannel400_UnknownCustomer404_Tailor403()
+    {
+        var (token, businessId, _) = await RegisterAsync("RemBad");
+        await CreateOrderAsync(token, "Efua Mensah", "+233245550601", 100m, null);
+        var customerId = Assert.Single((await OwedAsync(token, "")).Items.Data).CustomerId;
+
+        using var badChannel = await SendAsync(HttpMethod.Post, "/api/money/reminders", token,
+            new RecordReminderRequest { CustomerId = customerId, Channel = "sms" });
+        Assert.Equal(HttpStatusCode.BadRequest, badChannel.StatusCode);
+        Assert.Equal("VALIDATION_FAILED", await CodeAsync(badChannel));
+
+        using var unknown = await SendAsync(HttpMethod.Post, "/api/money/reminders", token,
+            new RecordReminderRequest { CustomerId = "01JUNKJUNKJUNKJUNKJUNKJUNK", Channel = "email" });
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal("CUSTOMER_NOT_FOUND", await CodeAsync(unknown));
+
+        var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
+        using var tailorPost = await SendAsync(HttpMethod.Post, "/api/money/reminders", tailor,
+            new RecordReminderRequest { CustomerId = customerId, Channel = "email" });
+        Assert.Equal(HttpStatusCode.Forbidden, tailorPost.StatusCode);
+        Assert.Equal("MONEY_FORBIDDEN", await CodeAsync(tailorPost));
     }
 
     [Fact]

@@ -153,6 +153,7 @@ public static class ApiProblems
         var (status, title) = error switch
         {
             NeedleBase.Application.Common.RecordError.MoneyForbidden => (StatusCodes.Status403Forbidden, "No access to money owed"),
+            NeedleBase.Application.Common.RecordError.CustomerNotFound => (StatusCodes.Status404NotFound, "Customer not found"),
             _ => (StatusCodes.Status400BadRequest, "Couldn't load money owed")
         };
         return Create(ctx, status, RecordErrorMessages.Code(error), title,

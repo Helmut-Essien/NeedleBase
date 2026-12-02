@@ -69,6 +69,9 @@ public static class AuditActions
     /// <summary>Who owes me list viewed (web-owes OW1; throttled 1 h).</summary>
     public const string OwedViewed = "access.owed_viewed";
 
+    /// <summary>A payment-reminder draft was opened (WhatsApp or the owner's own email; web-owes OW3).</summary>
+    public const string ReminderOpened = "money.reminder_opened";
+
     /// <summary>A CSV file was downloaded (web-plan D1; throttled per person and document kind).</summary>
     public const string CsvDownloaded = "export.csv_downloaded";
 
@@ -143,6 +146,7 @@ public static class AuditActions
         PaymentsViewed => "Viewed payments",
         ExpensesViewed => "Viewed expenses",
         OwedViewed => "Viewed who owes me",
+        ReminderOpened => "Payment reminder opened",
         CsvDownloaded => "Downloaded a CSV file",
         PdfDownloaded => "Downloaded a PDF",
         _ => action
@@ -188,6 +192,7 @@ public static class AuditActions
         ("sync.", "Phone sync"),
         ("whatsapp.", "WhatsApp"),
         ("access.", "Sensitive views"),
+        ("money.", "Money reminders"),
         ("export.", "CSV downloads"),
         ("document.", "PDF downloads")
     ];

@@ -69,11 +69,30 @@ public sealed record OwedCustomerDto(
     string AgeBucket,
     bool HasCollectedUnpaid,
     DateTimeOffset? LastPaymentDate,
-    IReadOnlyList<OwedOrderDto> Orders)
+    IReadOnlyList<OwedOrderDto> Orders,
+    DateTimeOffset? LastReminderAt,
+    string LastReminderDisplay,
+    string ReminderText,
+    string EmailSubject,
+    string EmailBody)
 {
     public string TotalOwedDisplay => Money.Format(TotalOwed);
     public string AgeBucketDisplay => OwedAge.Display(AgeBucket);
     public string? LastPaymentDisplay => LastPaymentDate is { } at ? Money.Date(at) : null;
+
+    /// <summary>The customer explicitly asked not to get WhatsApp messages: no reminder button, offer a call.</summary>
+    public bool WhatsAppOptedOut => WhatsAppOptedIn == false;
+}
+
+/// <summary>Records that a reminder draft was opened (web-owes OW3; <c>POST api/money/reminders</c>).</summary>
+public sealed class RecordReminderRequest
+{
+    [System.ComponentModel.DataAnnotations.MaxLength(26)]
+    public string? CustomerId { get; set; }
+
+    /// <summary><c>whatsapp</c> or <c>email</c> (the channel the owner opened; drafts only, nothing is sent).</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? Channel { get; set; }
 }
 
 /// <summary>Count + total for one age bucket (whole filter, not just the page).</summary>

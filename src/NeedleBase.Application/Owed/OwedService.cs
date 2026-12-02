@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NeedleBase.Application.Abstractions;
+using NeedleBase.Application.Audit;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Owed;
 using NeedleBase.Domain.Enums;
@@ -222,22 +223,44 @@ public sealed class OwedService : IOwedService
                 .ToDictionaryAsync(c => c.CustomerId, c => c.OptedIn, cancellationToken)
                 .ConfigureAwait(false);
 
+        var lastReminders = pageIds.Count == 0
+            ? new Dictionary<string, DateTimeOffset>()
+            : await _db.AuditEvents.AsNoTracking()
+                .Where(e => e.Action == AuditActions.ReminderOpened && e.CustomerId != null && pageIds.Contains(e.CustomerId))
+                .GroupBy(e => e.CustomerId!)
+                .Select(g => new { CustomerId = g.Key, At = g.Max(e => e.OccurredAtUtc) })
+                .ToDictionaryAsync(x => x.CustomerId, x => x.At, cancellationToken)
+                .ConfigureAwait(false);
+
+        // Businesses has no tenant filter, so scope it to the caller's own shop id explicitly.
+        var shopName = await _db.Businesses.AsNoTracking()
+            .Where(b => b.Id == _currentUser.BusinessId)
+            .Select(b => b.Name)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
         var items = pageRows.Select(c =>
         {
             emailConsent.TryGetValue(c.CustomerId, out var emailOptedIn);
             bool? whatsAppOptedIn = whatsAppConsent.TryGetValue(c.CustomerId, out var wa) ? wa : null;
             lastPayments.TryGetValue(c.CustomerId, out var lastPay);
             DateTimeOffset? lastPaymentDate = lastPayments.ContainsKey(c.CustomerId) ? lastPay : null;
+            DateTimeOffset? lastReminderAt = lastReminders.TryGetValue(c.CustomerId, out var reminded) ? reminded : null;
             var orders = c.Orders
                 .Take(OwedRules.OrdersPerCustomer)
                 .Select(o => new OwedOrderDto(
                     o.OrderId, o.DisplayRef, o.Status, o.DueDate, o.CreatedAtUtc,
                     o.TotalAmount, o.PaidAmount, o.Balance, o.AgeDays, o.AgeBucket, o.IsCollectedUnpaid))
                 .ToList();
+            var reminderText = OwedReminder.Text(c.Name, shopName, c.TotalOwed, c.OrderCount,
+                orders.Select(o => new OwedReminder.Order(o.DisplayRef, o.DueDate)).ToList());
             return new OwedCustomerDto(
                 c.CustomerId, c.Name, c.Phone, CustomerSearchKeys.FormatPhone(c.Phone), c.Email,
                 emailOptedIn, whatsAppOptedIn, c.TotalOwed, c.OrderCount, c.OldestAgeDays, c.AgeBucket,
-                c.HasCollectedUnpaid, lastPaymentDate, orders);
+                c.HasCollectedUnpaid, lastPaymentDate, orders,
+                lastReminderAt, OwedReminder.RemindedLabel(lastReminderAt, today), reminderText,
+                OwedReminder.EmailSubject(shopName, c.OrderCount, orders.FirstOrDefault()?.DisplayRef),
+                OwedReminder.EmailBody(reminderText));
         }).ToList();
 
         var overpaidNames = overpaid.Select(o => o.CustomerId).Distinct().ToList();
@@ -268,6 +291,33 @@ public sealed class OwedService : IOwedService
             grouped.Sum(c => c.OrderCount),
             byAge,
             overpaidDtos);
+    }
+
+    public async Task<RecordResult<bool>> RecordReminderAsync(string? customerId, string? channel, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_currentUser.BusinessId))
+        {
+            throw new InvalidOperationException("Business context is required.");
+        }
+
+        if (!OwedRules.CanView(_currentUser.Role))
+        {
+            return RecordResult.Fail(RecordError.MoneyForbidden);
+        }
+
+        if (!OwedReminder.IsValidChannel(channel))
+        {
+            return RecordResult.Fail(RecordError.Validation, "Pick WhatsApp or email.");
+        }
+
+        var id = customerId?.Trim();
+        if (string.IsNullOrEmpty(id)
+            || !await _db.Customers.AsNoTracking().AnyAsync(c => c.Id == id, cancellationToken).ConfigureAwait(false))
+        {
+            return RecordResult.Fail(RecordError.CustomerNotFound);
+        }
+
+        return true;
     }
 
     private static RecordFailure? ValidateFilter(OwedQuery query)

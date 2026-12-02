@@ -559,8 +559,12 @@ a.nb-hero:active { box-shadow: var(--nb-inset); }
 .nb-owed-row { border-bottom: 1px solid var(--nb-border); }
 .nb-owed-row__summary { list-style: none; cursor: pointer; padding: 0.75rem 1rem; }
 .nb-owed-row__summary::-webkit-details-marker { display: none; }
-.nb-owed-row__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr) 4rem minmax(6rem, 1fr) minmax(6rem, 1fr); gap: 0.75rem; align-items: center; width: 100%; }
+.nb-owed-row__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr) 4rem minmax(6rem, 1fr) minmax(6rem, 1fr) minmax(7rem, 1fr); gap: 0.75rem; align-items: center; width: 100%; }
 .nb-owed-row__orders-list { padding: 0 1rem 1rem; }
+.nb-reminder-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.nb-reminder-text { margin-top: 0.5rem; }
+.nb-reminder-text summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+.nb-reminder-text textarea { margin-top: 0.25rem; }
 @media (max-width: 767.98px) {
   .nb-owed-row__grid { grid-template-columns: 1fr 1fr; }
   .nb-owed-row__customer { grid-column: 1 / -1; }

@@ -1,6 +1,6 @@
 # Who owes me, reminders and customer statements — web plan
 
-**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10); OW1 built 1 Dec 2026 (API + service + `OwedIndexes`); OW2 built 1 Dec 2026 (`/Money/Owed` page); OW3–OW7 not started. First web extra (after the shared pieces D1–D3), followed by the web create forms ([web-plan.md §5A](web-plan.md)).** Part of [web-plan.md](web-plan.md) (principles, gating, shared document service D1).
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10); OW1 built 1 Dec 2026 (API + service + `OwedIndexes`); OW2 built 1 Dec 2026 (`/Money/Owed` page); OW3 built 2 Dec 2026 (reminders); OW4–OW7 not started. First web extra (after the shared pieces D1–D3), followed by the web create forms ([web-plan.md §5A](web-plan.md)).** Part of [web-plan.md](web-plan.md) (principles, gating, shared document service D1).
 
 Why: getting paid is the biggest pain for most workshop owners. Balances already exist per order (phone and web), but nothing shows "everyone who owes me, oldest first" or produces a statement a customer can be sent. All the data exists; this is mostly a grouped query and good screens.
 
@@ -102,7 +102,7 @@ WhatsApp tap-to-send is the shop messaging its own customer from its own phone/W
 
 1. **OW1 API + service + index migration** (M) — **built 1 Dec 2026**: owed query (`Application/Owed`), DTOs (`Contracts/Owed`), `MoneyController`, rules, audit `access.owed_viewed`, migration `OwedIndexes`, Application + Api tests. *Accept met:* totals match `GET api/orders/{id}/payments` for seeded shops.
 2. **OW2 Web page** (M) — **built 1 Dec 2026**: `/Money/Owed` (`Pages/Owed`, route kept under Money), filters, expand rows, empty/filtered/upsell/Tailor states, nav "Who owes me", Print via `print.css` + `nb-no-print`, Web tests. Reminders / Record payment / Statement / CSV stay OW3–OW5. *Accept met:* Web tests (role, empty, filters, Starter upsell, nav).
-3. **OW3 Reminders** (S): WhatsApp/email drafts (email for any customer with an email; "Copy text"), opt-out/landline handling, reminder audit + "Reminded" column. *Accept:* tests; links open correctly in Chrome (wa.me) and default mail app.
+3. **OW3 Reminders** (S) — **built 2 Dec 2026**: `OwedReminder` text/subject/body builders, `POST api/money/reminders` → throttled `money.reminder_opened` audit (CustomerId set; `AuditEntry` gained CustomerId/OrderId), list carries reminder text + `LastReminderAt`/"Reminded" label (AuditEvents + Businesses on `IApplicationDbContext`); web expanded row: WhatsApp reminder (wa.me), Email reminder (mailto:, any saved email), Copy text with selectable-text fallback, opt-out/landline → Call, agreed/not-agreed info line; clicks logged by a site.js keepalive beacon (links work without JS). *Accept:* Application/Api/Web tests green; real-Chrome wa.me/mail-app click still to verify by hand.
 4. **OW4 Statement** (M): statement builder + API + screen/print page. *Accept:* matches hand-worked example with a voided payment and a cancelled order.
 5. **OW5 PDF + CSV** (S, needs D1): statement PDF, owed CSV. *Accept:* PDF text test; CSV opens in Excel/LibreOffice with GH₵ intact.
 6. **OW6 Dashboard feed + docs + J8** (S): Top 5 owing, uiux docs, journey J8 on Chrome.

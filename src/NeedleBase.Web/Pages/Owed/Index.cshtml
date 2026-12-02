@@ -1,6 +1,7 @@
 @page "/Money/Owed"
 @model NeedleBase.Web.Pages.Owed.IndexModel
 @using NeedleBase.Application.Owed
+@using NeedleBase.Application.WhatsApp
 @using NeedleBase.Web.Pages
 @using NeedleBase.Web.Services
 @{
@@ -12,6 +13,8 @@
 
 @if (Model.Result is { } r)
 {
+    @* Antiforgery token only: site.js reads it to log that a reminder draft was opened (OW3). *@
+    <form method="post" id="nb-reminder-log" class="d-none" aria-hidden="true"></form>
     <div class="nb-section nb-no-print">
         @if (Model.CanOfficeTools)
         {
@@ -140,13 +143,14 @@
                     <th role="columnheader" scope="col" class="text-end">Orders</th>
                     <th role="columnheader" scope="col">Oldest</th>
                     <th role="columnheader" scope="col" class="d-none d-md-table-cell">Last payment</th>
+                    <th role="columnheader" scope="col" class="d-none d-md-table-cell">Reminded</th>
                 </tr>
             </thead>
             <tbody role="rowgroup">
                 @foreach (var c in r.Items.Data)
                 {
                     <tr role="row">
-                        <td role="cell" data-label="Customer" colspan="5" class="p-0 border-0">
+                        <td role="cell" data-label="Customer" colspan="6" class="p-0 border-0">
                             <details class="nb-owed-row">
                                 <summary class="nb-owed-row__summary">
                                     <span class="nb-owed-row__grid">
@@ -162,6 +166,7 @@
                                         <span class="nb-owed-row__orders text-end">@c.OrderCount</span>
                                         <span class="nb-owed-row__age">@c.AgeBucketDisplay@if (c.OldestAgeDays > 0) { <span class="nb-meta"> (@c.OldestAgeDays d)</span> }</span>
                                         <span class="nb-owed-row__paid d-none d-md-inline">@(c.LastPaymentDisplay ?? "—")</span>
+                                        <span class="nb-owed-row__reminded d-none d-md-inline">@c.LastReminderDisplay</span>
                                     </span>
                                 </summary>
                                 <div class="nb-owed-row__orders-list">
@@ -197,6 +202,48 @@
                                             }
                                         </tbody>
                                     </table>
+                                    @{
+                                        var waUrl = WhatsAppLinks.Url(c.Phone, c.ReminderText);
+                                    }
+                                    <div class="nb-reminder-actions nb-no-print">
+                                        @if (c.WhatsAppOptedOut)
+                                        {
+                                            <span class="nb-meta">This customer asked not to get WhatsApp messages.</span>
+                                            <a class="btn btn-sm nb-btn-outline" href="tel:@c.Phone">Call @c.PhoneDisplay</a>
+                                        }
+                                        else if (waUrl is not null)
+                                        {
+                                            <a class="btn btn-sm nb-btn-primary" href="@waUrl" target="_blank" rel="noopener noreferrer"
+                                               data-nb-reminder data-customer="@c.CustomerId" data-channel="whatsapp"
+                                               aria-label="Send WhatsApp reminder to @c.Name">WhatsApp reminder</a>
+                                        }
+                                        else
+                                        {
+                                            <a class="btn btn-sm nb-btn-outline" href="tel:@c.Phone">Call @c.PhoneDisplay</a>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(c.Email))
+                                        {
+                                            <a class="btn btn-sm nb-btn-outline" href="@OwedReminder.EmailUrl(c.Email, c.EmailSubject, c.EmailBody)"
+                                               data-nb-reminder data-customer="@c.CustomerId" data-channel="email"
+                                               aria-label="Email reminder to @c.Name">Email reminder</a>
+                                            <button type="button" class="btn btn-sm nb-btn-outline"
+                                                    data-nb-copy="reminder-text-@c.CustomerId"
+                                                    data-nb-reminder data-customer="@c.CustomerId" data-channel="email">Copy text</button>
+                                            <span class="nb-meta">@(c.EmailOptedIn ? "Agreed to NeedleBase emails" : "Not agreed to NeedleBase emails — this reminder comes from your own email")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="nb-meta">No email saved</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(c.Email))
+                                    {
+                                        <details class="nb-reminder-text nb-no-print">
+                                            <summary>Reminder text</summary>
+                                            <label class="visually-hidden" for="reminder-text-@c.CustomerId">Reminder text for @c.Name</label>
+                                            <textarea id="reminder-text-@c.CustomerId" class="form-control form-control-sm" rows="5" readonly>@OwedReminder.CopyText(c.EmailSubject, c.EmailBody)</textarea>
+                                        </details>
+                                    }
                                 </div>
                             </details>
                         </td>

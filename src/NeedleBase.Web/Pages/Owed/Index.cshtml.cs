@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Licensing;
@@ -9,8 +10,9 @@ using NeedleBase.Web.Services;
 namespace NeedleBase.Web.Pages.Owed;
 
 /// <summary>
-/// Who owes me (web-owes OW2). Owner/Manager. List + filters on every paid plan; Statement/CSV/Print need
-/// <c>OfficeTools</c> (Starter sees the Workshop upsell). Reminders and Record payment ship in later chunks.
+/// Who owes me (web-owes OW2 + OW3 reminders). Owner/Manager. List + filters on every paid plan; Statement/CSV/Print need
+/// <c>OfficeTools</c> (Starter sees the Workshop upsell). Reminders are drafts the owner sends herself (WhatsApp
+/// link, her own email app, or copied text); Record payment ships with the web create forms (WC4).
 /// </summary>
 public class IndexModel : AppPageModel
 {
@@ -125,5 +127,33 @@ public class IndexModel : AppPageModel
         CanOfficeTools = (await subTask) is { IsSuccess: true, Value: SubscriptionStatusDto sub } && sub.CanOfficeTools;
         Loaded = true;
         return Page();
+    }
+
+    /// <summary>
+    /// Records that a reminder draft was opened (site.js beacon on the WhatsApp/email/copy clicks; the link
+    /// itself still opens, so a failed log never blocks the reminder). 204 either way once the role checks out.
+    /// </summary>
+    public async Task<IActionResult> OnPostReminderAsync(string? customerId, string? channel, CancellationToken cancellationToken)
+    {
+        if (!User.CanSeePayments())
+        {
+            return Forbid();
+        }
+
+        if (string.IsNullOrWhiteSpace(customerId) || OwedReminder.NormalizeChannel(channel) is not { } normalized)
+        {
+            return BadRequest();
+        }
+
+        try
+        {
+            await _api.RecordOwedReminderAsync(customerId.Trim(), normalized, cancellationToken);
+        }
+        catch (Exception)
+        {
+            // Best effort: the reminder draft already opened in WhatsApp or the mail app.
+        }
+
+        return new StatusCodeResult(StatusCodes.Status204NoContent);
     }
 }

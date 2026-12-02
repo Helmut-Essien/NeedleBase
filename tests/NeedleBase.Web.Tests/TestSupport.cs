@@ -80,6 +80,10 @@ public sealed class FakeApi : INeedleBaseApi
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int p, int ps, CancellationToken c = default) { Calls.Enqueue("payments"); return Task.FromResult(Payments()); }
     public Task<ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>> GetOwedAsync(NeedleBase.Application.Contracts.Owed.OwedQuery q, CancellationToken c = default)
     { Calls.Enqueue("owed"); OwedQueries.Enqueue(q); return Task.FromResult(Owed(q)); }
+    public ConcurrentQueue<(string CustomerId, string Channel)> Reminders { get; } = new();
+    public Func<string, string, ApiResult<bool>>? RecordReminder { get; set; }
+    public Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken c = default)
+    { Calls.Enqueue("reminder"); Reminders.Enqueue((customerId, channel)); return Task.FromResult(RecordReminder?.Invoke(customerId, channel) ?? ApiResult<bool>.Ok(true)); }
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken c = default) { Calls.Enqueue("staff"); return Task.FromResult(Staff()); }
     public Func<ApiResult<SubscriptionStatusDto>> Subscription { get; set; } = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked);
     public Func<string, ApiResult<SubscriptionStatusDto>>? Attach { get; set; }
@@ -175,13 +179,22 @@ public static class Data
             []);
 
     public static NeedleBase.Application.Contracts.Owed.OwedCustomerDto OwedCustomer(
-        string id = "c1", string name = "Efua Mensah", decimal owed = 200m, bool collected = false) =>
-        new(id, name, "+233245550123", "+233 24 555 0123", "efua@example.test", false, null, owed, 1, 10,
+        string id = "c1", string name = "Efua Mensah", decimal owed = 200m, bool collected = false,
+        string? email = "efua@example.test", bool? whatsAppOptedIn = null, DateTimeOffset? lastReminderAt = null)
+    {
+        var reminderText = $"Hello Efua, this is Ama Stitches. A friendly reminder that GH₵ {owed:0.00} is still to be paid for order #ORD1, due 20 Nov 2026. You can pay by cash or MoMo when you come in. Thank you.";
+        return new(id, name, "+233245550123", "+233 24 555 0123", email, false, whatsAppOptedIn, owed, 1, 10,
             NeedleBase.Application.Owed.OwedAge.Days1To30, collected, null,
             [
                 new("o1", "ORD1", collected ? "Collected" : "New", new DateOnly(2026, 11, 20), Modified, 500m, 300m, owed, 10,
                     NeedleBase.Application.Owed.OwedAge.Days1To30, collected)
-            ]);
+            ],
+            lastReminderAt,
+            lastReminderAt is null ? "Not reminded yet" : "Reminded today",
+            reminderText,
+            "Ama Stitches: payment reminder for order #ORD1",
+            reminderText + " If you have already paid, please ignore this message.");
+    }
 
     public static NeedleBase.Application.Contracts.Owed.OwedListResponse OwedList(
         IReadOnlyList<NeedleBase.Application.Contracts.Owed.OwedCustomerDto> items) =>

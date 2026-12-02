@@ -67,4 +67,35 @@ public sealed class MoneyController : ControllerBase
             cancellationToken: cancellationToken);
         return Ok(result.Value);
     }
+
+    /// <summary>
+    /// A reminder draft was opened (web-owes OW3). Drafts only — WhatsApp/email open on the owner's own device
+    /// and NeedleBase sends nothing — so this only records "reminded" for the list. Best effort audit, throttled
+    /// like the WhatsApp "opened" ping; a failed audit never blocks the reminder.
+    /// </summary>
+    [HttpPost("api/money/reminders")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Reminder([FromBody] RecordReminderRequest? request, CancellationToken cancellationToken = default)
+    {
+        var result = await _owed.RecordReminderAsync(request?.CustomerId, request?.Channel, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return ApiProblems.ForMoney(HttpContext, result.Error, result.Message);
+        }
+
+        var channel = OwedReminder.NormalizeChannel(request!.Channel)!;
+        var customerId = request.CustomerId!.Trim();
+        await _audit.WriteAsync(new AuditEntry(
+                AuditActions.ReminderOpened,
+                channel == OwedReminder.WhatsAppChannel ? "Opened a WhatsApp payment reminder" : "Opened an email payment reminder",
+                _currentUser.BusinessId, _currentUser.UserId, _currentUser.Role, "customer", customerId,
+                CustomerId: customerId),
+            throttleKey: $"{AuditActions.ReminderOpened}:{_currentUser.BusinessId}:{_currentUser.UserId}:{customerId}:{channel}",
+            window: TimeSpan.FromSeconds(30),
+            cancellationToken: cancellationToken);
+        return NoContent();
+    }
 }

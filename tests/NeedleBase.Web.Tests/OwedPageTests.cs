@@ -79,6 +79,24 @@ public class OwedPageModelTests
     }
 
     [Fact]
+    public async Task ReminderPost_ManagerRecords_AndTailorForbidden()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new OwedPage(api), BusinessRole.Manager);
+        var result = await page.OnPostReminderAsync("c1", " WhatsApp ", default);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.StatusCodeResult>(result);
+        Assert.Equal(("c1", "whatsapp"), Assert.Single(api.Reminders));
+
+        var badPage = Pages.With(new OwedPage(new FakeApi()), BusinessRole.Owner);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestResult>(await badPage.OnPostReminderAsync("c1", "sms", default));
+
+        var tailorApi = new FakeApi();
+        var tailor = Pages.With(new OwedPage(tailorApi), BusinessRole.Tailor);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(await tailor.OnPostReminderAsync("c1", "email", default));
+        Assert.Empty(tailorApi.Reminders);
+    }
+
+    [Fact]
     public async Task Starter_without_office_tools_still_lists()
     {
         var api = new FakeApi
@@ -133,6 +151,51 @@ public class OwedRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("data-nb-print", html);
         Assert.DoesNotContain("onclick=", html);
         Assert.DoesNotContain("style=", html);
+    }
+
+    [Fact]
+    public async Task Reminders_RenderWhatsAppEmailCopyAndReminded()
+    {
+        var (status, html) = await GetAsync("/Money/Owed", BusinessRole.Owner);
+        Assert.Equal(System.Net.HttpStatusCode.OK, status);
+        Assert.Contains("WhatsApp reminder", html);
+        Assert.Contains("https://wa.me/233245550123?text=", html);
+        Assert.Contains("data-channel=\"whatsapp\"", html);
+        Assert.Contains("Email reminder", html);
+        Assert.Contains("mailto:efua@example.test?subject=", html);
+        Assert.Contains("data-channel=\"email\"", html);
+        Assert.Contains("Copy text", html);
+        Assert.Contains("data-nb-copy=\"reminder-text-c1\"", html);
+        Assert.Contains("Reminder text", html);
+        Assert.Contains("If you have already paid, please ignore this message.", html);
+        Assert.Contains("Not agreed to NeedleBase emails", html);
+        Assert.Contains("Not reminded yet", html);
+        Assert.Contains("Reminded", html);
+        // The site.js beacon that logs a reminder needs this page's antiforgery token to post.
+        Assert.Contains("id=\"nb-reminder-log\"", html);
+        Assert.Contains("__RequestVerificationToken", html);
+    }
+
+    [Fact]
+    public async Task WhatsAppOptOut_ShowsCallInsteadOfReminder()
+    {
+        _factory.Api.Owed = _ => ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>.Ok(
+            Data.OwedList([Data.OwedCustomer(whatsAppOptedIn: false)]));
+        var (status, html) = await GetAsync("/Money/Owed", BusinessRole.Owner);
+        Assert.Equal(System.Net.HttpStatusCode.OK, status);
+        Assert.Contains("This customer asked not to get WhatsApp messages.", html);
+        Assert.Contains("Call +233 24 555 0123", html);
+        Assert.DoesNotContain("WhatsApp reminder", html);
+    }
+
+    [Fact]
+    public async Task NoEmail_ShowsNoEmailSaved()
+    {
+        _factory.Api.Owed = _ => ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>.Ok(
+            Data.OwedList([Data.OwedCustomer(email: null)]));
+        var (_, html) = await GetAsync("/Money/Owed", BusinessRole.Owner);
+        Assert.Contains("No email saved", html);
+        Assert.DoesNotContain("Email reminder", html);
     }
 
     [Fact]

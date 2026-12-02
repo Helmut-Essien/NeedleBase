@@ -9,6 +9,12 @@ namespace NeedleBase.Application.Abstractions;
 /// </summary>
 public interface IApplicationDbContext
 {
+    /// <summary>The caller's own shop row (no tenant filter on Businesses; always scope by the current BusinessId).</summary>
+    DbSet<Business> Businesses { get; }
+
+    /// <summary>Append-only audit trail (tenant-filtered). Read for "last reminded" and similar history lookups.</summary>
+    DbSet<AuditEvent> AuditEvents { get; }
+
     DbSet<Customer> Customers { get; }
 
     DbSet<MeasurementProfile> MeasurementProfiles { get; }
