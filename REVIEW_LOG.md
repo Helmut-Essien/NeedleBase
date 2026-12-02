@@ -4178,3 +4178,32 @@ No temp/sentinel files created by this run (test temp DBs go to `%TEMP%` and are
 ## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
 Range `origin/PlanNameCatalogue..HEAD` = `b2f5251` (OW7) + `c9484f0` (review record), both fully reviewed and gated earlier in this session (record above). Discovery carried forward unchanged. Committed-tree checks via `git show`: tenant-filtered owed queries, `b > 0` positive-only rule, load-generation guard, `Owed = null` on field clear, `OrderCount: > 0` text guard all present; log commit touches only `REVIEW_LOG.md`. Build (0/0) and full suite (1,872) ran on this identical code tree earlier in the session (only `REVIEW_LOG.md` changed after); affected slice re-run now on the committed tree: Mobile.Tests 466/466 PASS (includes the 3 `CustomerOwedTests` and every `IOrderLocalService` test-double consumer). No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
 **Status: COMPLETE.**
+
+## Ralph Balanced — WC1 web API client + form pattern slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 11 modified files + 4 new (`Services/ClientIds.cs`, `Services/ApiProblemExtensions.cs`, `Services/WriteAccess.cs`, `tests/.../FormPatternTests.cs`) on branch `PlanNameCatalogue` (139 insertions, 14 deletions + new files). Slice: six typed write methods on `INeedleBaseApi`/`NeedleBaseApi` (create/update customer, email consent, create order, record/void payment), `ClientIds` hidden-id helper (Expenses create form rewired to it), `ApiProblemExtensions` + `AppPageModel.FailForm`, `WriteAccess` read-only gate, `FakeApi` stubs, 6 new tests, WC1 status in 5 plan/skill docs. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/wc1-form-pattern-20261202-091618/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin `JAVA_HOME`) → 0 warnings, 0 errors |
+| Lint | N/A | `grep -in "format\|lint" .github/workflows/ci.yml` → no format/lint step (CI defines build+test only, 9 dotnet invocations) |
+| Test | PASS | 1,878 tests, 0 failed (Domain 116, Application 573, Web 312 incl. 6 new WC1 tests, Mobile 466, Api 411) |
+| Perf | N/A | Classification C: no page calls the new write methods yet; no existing path changed except the Expenses form's id minting (same cost) |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | `FailForm` skips ModelState when `Fail` redirects (401); client methods delegate to the shared `SendAsync<T>` (201 + offline + ProblemDetails inherited; double-submit test proves 201 success); Expenses rewiring equivalent on real input (hidden ids carry no whitespace; `KeepOrNew` trim covered in `FormPatternTests`) |
+| 2 Edge cases | PASS | F1 recorded (P3) | `KeyMatches("Lines[0]")` → segment "0" matches no field name; `AddToModelState` empty key = validation-summary level (standard ASP.NET); overlong/missing posted id → minted (`ClientIds.IsUsable`), matching the Api's `[MaxLength(FieldLimits.Id)]` |
+| 3 Security | PASS | — | Only two `INeedleBaseApi` implementers exist (real + `FakeApi`), both updated; every id `Uri.EscapeDataString` (tests assert `c%2F1`, `p%2F1`); no new server endpoints — role/read-only enforcement stays server-side (consent PUT `RequireManagerOrOwner`, `SubscriptionWriteGuard`); Web helpers are presentation-only and say so (`WriteAccess` comment) |
+| 4 Senior dev / test integrity | PASS | — | Double-submit proven at the client (same request posted twice → identical `"id"` bodies, success both times, `ApiClientTests.Create_customer_double_submit_sends_the_same_client_id`); server replay verified at `OrderService.cs:168` / `PaymentService.cs:129`. REST-level replay tests from web-plan §5A.4 stay scheduled with WC2–WC4 (outside WC1's acceptance: unit tests + idempotent double submit) |
+| 5 UI/UX | N/A | — | No `.cshtml` or page markup in the slice (file list in snapshot); only a page-model helper + services |
+
+### Findings
+- **Recorded F1 (P3, no action per autonomy rules)** — `ApiProblemExtensions.FieldError` returns the first enumerated match; with both `"Amount"` and `"Lines[0].Amount"` keys it doesn't guarantee exact-name priority. In practice JSON insertion order puts the plain key first; revisit if WC3 (nested garment lines) shows a wrong message. Fix would be two-pass matching.
+
+### Teardown
+No temp/sentinel files created by this run. `git status --porcelain` after commits: clean. Nothing outside the slice touched.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. WC1 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Next in the web track: WC2 (new/edit customer forms).
