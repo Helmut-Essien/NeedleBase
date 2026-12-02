@@ -28,4 +28,10 @@ public interface IOwedService
     /// Owner/Manager only and the plan must include OfficeTools (Workshop and above).
     /// </summary>
     Task<RecordResult<OwedCsvExport>> OwedCsvAsync(OwedQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The dashboard "Top owing" feed (web-owes OW6): the first <paramref name="take"/> customers of the
+    /// owed list (oldest first), without the list's per-page enrichment. Owner/Manager only; every paid plan.
+    /// </summary>
+    Task<RecordResult<IReadOnlyList<TopOwingCustomerDto>>> TopOwingAsync(int take, CancellationToken cancellationToken = default);
 }

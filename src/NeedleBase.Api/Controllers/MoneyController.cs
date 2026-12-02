@@ -150,6 +150,21 @@ public sealed class MoneyController : ControllerBase
     }
 
     /// <summary>
+    /// The dashboard "Top owing" feed (web-owes OW6): the owed list's first customers, oldest first.
+    /// Owner/Manager only; no plan gate (it is the list, shortened).
+    /// </summary>
+    [HttpGet("api/money/owed/top")]
+    [ProducesResponseType(typeof(IReadOnlyList<TopOwingCustomerDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> TopOwing([FromQuery] int take = 5, CancellationToken cancellationToken = default)
+    {
+        var result = await _owed.TopOwingAsync(take, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ApiProblems.ForMoney(HttpContext, result.Error, result.Message);
+    }
+
+    /// <summary>
     /// Who owes me as a CSV file (web-owes OW5, D1 documents): one row per owing order, same filters as the
     /// list. Owner/Manager only; needs the Workshop office tools. Capped by the CSV writer (10,000 rows).
     /// </summary>

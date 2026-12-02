@@ -119,6 +119,9 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         return SendAsync<CustomerStatementDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
+    public Task<ApiResult<IReadOnlyList<TopOwingCustomerDto>>> GetTopOwingAsync(int take = 5, CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<TopOwingCustomerDto>>(HttpMethod.Get, $"api/money/owed/top?take={Math.Clamp(take, 1, 20)}", null, cancellationToken);
+
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<StaffNameDto>>(HttpMethod.Get, "api/staff/names", null, cancellationToken);
 

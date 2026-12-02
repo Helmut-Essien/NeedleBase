@@ -89,6 +89,10 @@ public sealed class FakeApi : INeedleBaseApi
     public (string CustomerId, DateOnly? From, DateOnly? To)? LastStatement { get; private set; }
     public Task<ApiResult<NeedleBase.Application.Contracts.Owed.CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken c = default)
     { Calls.Enqueue("statement"); LastStatement = (customerId, from, to); return Task.FromResult(Statement(customerId)); }
+    public Func<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Owed.TopOwingCustomerDto>>> TopOwing { get; set; } =
+        () => ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Owed.TopOwingCustomerDto>>.Ok(Data.TopOwing());
+    public Task<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Owed.TopOwingCustomerDto>>> GetTopOwingAsync(int take = 5, CancellationToken c = default)
+    { Calls.Enqueue("top-owing:" + take); return Task.FromResult(TopOwing()); }
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken c = default) { Calls.Enqueue("staff"); return Task.FromResult(Staff()); }
     public Func<ApiResult<SubscriptionStatusDto>> Subscription { get; set; } = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked);
     public Func<string, ApiResult<SubscriptionStatusDto>>? Attach { get; set; }
@@ -232,6 +236,12 @@ public static class Data
             "+233 24 555 9999", null, null, "All time",
             built.OpeningBalance, built.Lines, built.ClosingBalance, built.Orders);
     }
+
+    public static IReadOnlyList<NeedleBase.Application.Contracts.Owed.TopOwingCustomerDto> TopOwing() =>
+    [
+        new("c1", "Efua Mensah", 200m, 1, 45, NeedleBase.Application.Owed.OwedAge.Days31To60, true),
+        new("c2", "Ama Darko", 150m, 2, 10, NeedleBase.Application.Owed.OwedAge.Days1To30, false)
+    ];
 
     public static ApiResult<T> Problem<T>(HttpStatusCode status, string? code = null, string? detail = null) =>
         ApiResult<T>.Fail(new ApiProblem((int)status, code, null, detail, new Dictionary<string, string[]>()));

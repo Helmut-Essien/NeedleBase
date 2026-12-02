@@ -493,6 +493,46 @@ public class MoneyOwedApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal("MONEY_FORBIDDEN", await CodeAsync(tailorCsv));
     }
 
+    [Fact]
+    public async Task TopOwing_FirstFiveOldestFirst_MatchesList_Tailor403_StarterOk()
+    {
+        var (token, businessId, _) = await RegisterAsync("Top");
+        // Six customers owing, ages 60, 50, 40, 30, 20, 10 days (due dates in the past).
+        var names = new List<string>();
+        for (var i = 0; i < 6; i++)
+        {
+            var name = $"Top{i} Customer";
+            names.Add(name);
+            await CreateOrderAsync(token, name, $"+2332455510{i:00}", 100m + i, Today.AddDays(-(60 - i * 10)));
+        }
+
+        using var topResponse = await SendAsync(HttpMethod.Get, "/api/money/owed/top", token);
+        Assert.Equal(HttpStatusCode.OK, topResponse.StatusCode);
+        var top = (await topResponse.Content.ReadFromJsonAsync<List<TopOwingCustomerDto>>(JsonOptions))!;
+        Assert.Equal(5, top.Count);
+        var list = await OwedAsync(token, "pageSize=5");
+        Assert.Equal(
+            list.Items.Data.Select(c => c.CustomerId).ToList(),
+            top.Select(t => t.CustomerId).ToList());
+        Assert.Equal(list.Items.Data[0].TotalOwed, top[0].TotalOwed);
+        Assert.Equal("Top0 Customer", top[0].Name);
+
+        using var twoResponse = await SendAsync(HttpMethod.Get, "/api/money/owed/top?take=2", token);
+        var two = (await twoResponse.Content.ReadFromJsonAsync<List<TopOwingCustomerDto>>(JsonOptions))!;
+        Assert.Equal(2, two.Count);
+
+        // No plan gate on the feed: a Starter shop still sees who owes them.
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        using var starterResponse = await SendAsync(HttpMethod.Get, "/api/money/owed/top", token);
+        Assert.Equal(HttpStatusCode.OK, starterResponse.StatusCode);
+
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
+        using var tailorResponse = await SendAsync(HttpMethod.Get, "/api/money/owed/top", tailor);
+        Assert.Equal(HttpStatusCode.Forbidden, tailorResponse.StatusCode);
+        Assert.Equal("MONEY_FORBIDDEN", await CodeAsync(tailorResponse));
+    }
+
     private async Task<CustomerStatementDto> StatementAsync(string token, string customerId, string query)
     {
         var url = string.IsNullOrEmpty(query)

@@ -433,6 +433,28 @@ public sealed class OwedService : IOwedService
         return new OwedCsvExport(rows);
     }
 
+    public async Task<RecordResult<IReadOnlyList<TopOwingCustomerDto>>> TopOwingAsync(int take, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_currentUser.BusinessId))
+        {
+            throw new InvalidOperationException("Business context is required.");
+        }
+
+        if (!OwedRules.CanView(_currentUser.Role))
+        {
+            return RecordResult.Fail(RecordError.MoneyForbidden);
+        }
+
+        var today = BusinessTime.Today(_clock.UtcNow);
+        var (grouped, _) = await GroupedOwingAsync(new OwedQuery(), today, cancellationToken).ConfigureAwait(false);
+        var rows = SortGrouped(grouped, OwedRules.SortOldest)
+            .Take(Math.Clamp(take, 1, 20))
+            .Select(c => new TopOwingCustomerDto(c.CustomerId, c.Name, c.TotalOwed, c.OrderCount,
+                c.OldestAgeDays, c.AgeBucket, c.HasCollectedUnpaid))
+            .ToList();
+        return rows;
+    }
+
     private static IEnumerable<CustomerAgg> SortGrouped(List<CustomerAgg> grouped, string? sort) => sort switch
     {
         OwedRules.SortBiggest => grouped

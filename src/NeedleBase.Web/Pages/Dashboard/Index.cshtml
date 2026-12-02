@@ -111,6 +111,25 @@
                         </ul>
                     }
                 </section>
+
+                @if (Model.TopOwing.Count > 0)
+                {
+                    <section class="nb-card mt-4" aria-labelledby="top-owing-heading">
+                        <h2 id="top-owing-heading" class="nb-section-title">Top owing</h2>
+                        <ul class="nb-list">
+                            @foreach (var c in Model.TopOwing)
+                            {
+                                <li>
+                                    <a class="nb-list__row" href="/Money/Owed?customer=@Uri.EscapeDataString(c.Name)">
+                                        <span class="nb-list__body"><strong>@c.Name</strong><br /><span class="nb-meta">@c.OrderCount @(c.OrderCount == 1 ? "order" : "orders") · @c.AgeBucketDisplay</span>@if (c.HasCollectedUnpaid) { <span class="nb-chip nb-chip--overdue"><span aria-hidden="true">!</span> Collected, not paid</span> }</span>
+                                        <span class="nb-money">@c.TotalOwedDisplay</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                        <p class="mb-0 mt-2"><a href="/Money/Owed">See all who owes me</a></p>
+                    </section>
+                }
             }
         </div>
     </div>

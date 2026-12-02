@@ -4074,3 +4074,36 @@ No temp/sentinel files created (backups from the build phase live under `~/.cach
 ## Ralph Balanced re-verify — unpushed range (1 commit) — 2 Dec 2026
 Range `origin/PlanNameCatalogue..HEAD` = `ddefe78` only (the OW5 slice above). Discovery carried forward unchanged. Endpoints (`MoneyController.cs:130,156`), the shared `GroupedOwingAsync` computation (3 references) and the run's own review record confirmed in the committed tree via `git show`. Build (0/0) and full suite (1,863) ran on this identical tree earlier in the session; OW5 slices re-run now: Api 14/14, Application PDF 3/3, Web statement/owed 37/37 PASS. The P4 note (web ignores `DownloadedDocument.Truncated`) stands as recorded. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
 **Status: COMPLETE.**
+
+---
+
+## Ralph Balanced — OW6 Top owing feed + J8 (working-tree slice) — 2 Dec 2026
+
+### Snapshot
+Branch `PlanNameCatalogue` @ `f7cdc97`; 19 slice files (18 modified + 1 new): Api (`GET api/money/owed/top`), Application (`TopOwingAsync`, `TopOwingCustomerDto`), Web (dashboard card + client), tests, uiux/plan docs. Discovery carried forward (same repo/CI; no lint step in `ci.yml`).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → 0 warnings, 0 errors |
+| Lint | N/A | No lint/format step in `.github/workflows/ci.yml` |
+| Test | PASS | 1,869 tests, 0 failed (Domain 116, Application 573, Web 306, Mobile 463, Api 411) |
+| Perf | N/A | Classification B; no perf harness in repo |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Guards mirror `OwedCsvAsync`; feed failure isolated to the card (`Index.cshtml.cs` best-effort block; test `Feed_failure_hides_the_card_not_the_page`) |
+| 2 Edge cases | PASS | — | `take` clamped 1–20 in service and client; empty feed hides the card (`Model.TopOwing.Count > 0`); `take=abc` is a framework 400 |
+| 3 Security | PASS | — | Role gate in service (Api test: Tailor 403 `MONEY_FORBIDDEN`); Razor-encoded names; row href `Uri.EscapeDataString`; diff secrets grep: no matches |
+| 4 Senior dev | PASS | — | Classification B: dashboard (Owner/Manager) now also runs the owing computation — same cost shape as the owed list's first page, low-frequency page, fresh numbers required (W10: no cross-request cache). API additive; `DashboardSummaryDto` untouched by design |
+| 5 UI/UX | PASS | — | Runtime evidence: J8 headless-Chrome run this session, 14/14 checks (Top owing card → See all → filters → statement → PDF/CSV downloads). Age in words, chip has text, standard `nb-list`/`nb-chip` patterns |
+
+### Findings
+- **None fixed** — no P0–P3 findings met the fix bar.
+
+### Teardown
+J8 artefacts were already cleaned in the build phase (instances stopped, `/tmp/nb-ow6-check` deleted; one cancelled test order with voided payments remains in the local dev DB — orders with payments cannot be deleted by design). Nothing created by this run; `git status --porcelain` after commit: clean.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed.

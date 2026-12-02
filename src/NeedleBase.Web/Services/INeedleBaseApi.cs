@@ -41,6 +41,9 @@ public interface INeedleBaseApi
     /// <summary>A customer's statement over a period (Owner/Manager; Workshop office tools). Null bound = all time.</summary>
     Task<ApiResult<CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
 
+    /// <summary>The dashboard "Top owing" feed (Owner/Manager; every paid plan).</summary>
+    Task<ApiResult<IReadOnlyList<TopOwingCustomerDto>>> GetTopOwingAsync(int take = 5, CancellationToken cancellationToken = default);
+
     Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<AuditEventDto>>> ListActivityAsync(AuditQuery query, CancellationToken cancellationToken = default);
