@@ -28,6 +28,7 @@ else
     <div class="nb-section nb-no-print">
         <p class="d-flex flex-wrap gap-2 mb-2">
             <button type="button" class="btn btn-sm nb-btn-primary" data-nb-print>Print statement</button>
+            <a class="btn btn-sm nb-btn-outline" href="@Model.PdfUrl()">Download PDF</a>
             <a class="btn btn-sm nb-btn-outline" href="@Model.PeriodUrl(null, null)">All time</a>
             <a class="btn btn-sm nb-btn-outline" href="@Model.PeriodUrl(Model.Today.AddMonths(-3), Model.Today)">Last 3 months</a>
             <a class="btn btn-sm nb-btn-outline" href="@Model.PeriodUrl(Model.Today.AddMonths(-12), Model.Today)">Last 12 months</a>

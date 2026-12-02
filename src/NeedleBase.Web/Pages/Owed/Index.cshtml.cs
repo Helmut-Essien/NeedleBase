@@ -74,34 +74,7 @@ public class IndexModel : AppPageModel
             return Page();
         }
 
-        Age = OwedAge.IsValid(Age) ? Age : null;
-        // Blank / "any" / "oldest" stay null so Filtered and the query string stay clean.
-        Status = !string.IsNullOrWhiteSpace(Status)
-            && OwedRules.IsValidStatusFilter(Status)
-            && !string.Equals(Status, OwedRules.StatusAny, StringComparison.OrdinalIgnoreCase)
-            ? OwedRules.NormalizeStatusFilter(Status)
-            : null;
-        Sort = !string.IsNullOrWhiteSpace(Sort)
-            && OwedRules.IsValidSort(Sort)
-            && !string.Equals(Sort, OwedRules.SortOldest, StringComparison.OrdinalIgnoreCase)
-            ? OwedRules.NormalizeSort(Sort)
-            : null;
-        Customer = QueryText.Normalize(Customer, 100);
-
-        if (!string.IsNullOrWhiteSpace(MinAmount)
-            && decimal.TryParse(MinAmount.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var min)
-            && min >= 0)
-        {
-            MinAmountValue = decimal.Round(min, 2, MidpointRounding.AwayFromZero);
-        }
-        else
-        {
-            MinAmount = null;
-            MinAmountValue = null;
-        }
-
-        Filtered = Age is not null || MinAmountValue is not null || Customer is not null || Status is not null
-            || CollectedOnly || Sort is not null;
+        NormalizeFilters();
 
         var owedTask = _api.GetOwedAsync(new OwedQuery
         {
@@ -155,5 +128,69 @@ public class IndexModel : AppPageModel
         }
 
         return new StatusCodeResult(StatusCodes.Status204NoContent);
+    }
+
+    /// <summary>CSV download link carrying the current filters (OW5).</summary>
+    public string CsvUrl()
+    {
+        var query = string.Join("&", FilterValues()
+            .Where(kv => kv.Value is not null)
+            .Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value!)}"));
+        return "/Money/Owed?handler=Csv" + (query.Length == 0 ? string.Empty : "&" + query);
+    }
+
+    /// <summary>Downloads the who-owes-me CSV (OW5) through the Api and streams the bytes back.</summary>
+    public async Task<IActionResult> OnGetCsvAsync(CancellationToken cancellationToken)
+    {
+        if (!User.CanSeePayments())
+        {
+            return Forbid();
+        }
+
+        NormalizeFilters();
+        var query = string.Join("&", FilterValues()
+            .Where(kv => kv.Value is not null)
+            .Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value!)}"));
+        var apiPath = "api/money/owed.csv" + (query.Length == 0 ? string.Empty : "?" + query);
+        var result = await _api.DownloadDocumentAsync(apiPath, "needlebase-money-owed.csv", cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            // Back to the list, which renders the upsell or error state for the same gates.
+            return Redirect(FilterUrl());
+        }
+
+        return File(result.Value.Bytes, result.Value.ContentType, result.Value.FileName);
+    }
+
+    private void NormalizeFilters()
+    {
+        Age = OwedAge.IsValid(Age) ? Age : null;
+        // Blank / "any" / "oldest" stay null so Filtered and the query string stay clean.
+        Status = !string.IsNullOrWhiteSpace(Status)
+            && OwedRules.IsValidStatusFilter(Status)
+            && !string.Equals(Status, OwedRules.StatusAny, StringComparison.OrdinalIgnoreCase)
+            ? OwedRules.NormalizeStatusFilter(Status)
+            : null;
+        Sort = !string.IsNullOrWhiteSpace(Sort)
+            && OwedRules.IsValidSort(Sort)
+            && !string.Equals(Sort, OwedRules.SortOldest, StringComparison.OrdinalIgnoreCase)
+            ? OwedRules.NormalizeSort(Sort)
+            : null;
+        Customer = QueryText.Normalize(Customer, 100);
+
+        if (!string.IsNullOrWhiteSpace(MinAmount)
+            && decimal.TryParse(MinAmount.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var min)
+            && min >= 0)
+        {
+            MinAmountValue = decimal.Round(min, 2, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            MinAmount = null;
+            MinAmountValue = null;
+        }
+
+        Filtered = Age is not null || MinAmountValue is not null || Customer is not null || Status is not null
+            || CollectedOnly || Sort is not null;
     }
 }

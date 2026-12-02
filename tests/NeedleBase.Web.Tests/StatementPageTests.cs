@@ -84,6 +84,35 @@ public class StatementPageModelTests
     }
 
     [Fact]
+    public async Task Pdf_download_streams_the_api_bytes()
+    {
+        var api = new FakeApi
+        {
+            Document = _ => ApiResult<DownloadedDocument>.Ok(
+                new DownloadedDocument("%PDF-1.4 fake"u8.ToArray(), "statement-efua-2026-12-02.pdf", "application/pdf", false))
+        };
+        var page = Pages.With(new StatementPage(api) { Id = "c1", From = "2026-11-01" }, BusinessRole.Owner);
+        var file = Assert.IsType<Microsoft.AspNetCore.Mvc.FileContentResult>(await page.OnGetPdfAsync(default));
+        Assert.Equal("statement-efua-2026-12-02.pdf", file.FileDownloadName);
+        Assert.Equal("application/pdf", file.ContentType);
+        Assert.Contains("document:api/customers/c1/statement.pdf?from=2026-11-01", api.Calls);
+        Assert.Contains("handler=Pdf", page.PdfUrl());
+        Assert.Contains("from=2026-11-01", page.PdfUrl());
+    }
+
+    [Fact]
+    public async Task Pdf_gate_failure_redirects_back_to_the_page()
+    {
+        var api = new FakeApi
+        {
+            Document = _ => Data.Problem<DownloadedDocument>(HttpStatusCode.Forbidden, "OFFICE_TOOLS_NOT_ALLOWED")
+        };
+        var page = Pages.With(new StatementPage(api) { Id = "c1" }, BusinessRole.Owner);
+        var redirect = Assert.IsType<RedirectResult>(await page.OnGetPdfAsync(default));
+        Assert.Equal("/Customers/Statement/c1", redirect.Url);
+    }
+
+    [Fact]
     public async Task Unknown_customer_shows_the_api_error()
     {
         var api = new FakeApi
@@ -138,6 +167,8 @@ public class StatementRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("GH₵ 200.00", html);
         Assert.Contains("Print statement", html);
         Assert.Contains("data-nb-print", html);
+        Assert.Contains("Download PDF", html);
+        Assert.Contains("handler=Pdf", html);
         Assert.Contains("Last 3 months", html);
         Assert.Contains("Thank you — Ama Stitches", html);
         Assert.DoesNotContain("onclick=", html);
@@ -154,6 +185,8 @@ public class StatementRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("Statement for Efua Mensah", html);
         Assert.Contains("/Customers/Statement/c1", html);
+        Assert.Contains("Download CSV", html);
+        Assert.Contains("handler=Csv", html);
     }
 
     [Fact]

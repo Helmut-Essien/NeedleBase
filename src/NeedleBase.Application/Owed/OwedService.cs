@@ -44,12 +44,129 @@ public sealed class OwedService : IOwedService
             return filterError;
         }
 
-        var ageFilter = string.IsNullOrWhiteSpace(query.Age) ? null : query.Age.Trim();
-        var statusFilter = OwedRules.NormalizeStatusFilter(query.Status);
         var sort = OwedRules.NormalizeSort(query.Sort);
-        var customerSearch = QueryText.Normalize(query.Customer, 100);
         var (page, pageSize) = PaginatedResponse<OwedCustomerDto>.Normalize(query.Page, query.PageSize);
         var today = BusinessTime.Today(_clock.UtcNow);
+        var (grouped, overpaid) = await GroupedOwingAsync(query, today, cancellationToken).ConfigureAwait(false);
+
+        var byAge = OwedAge.All
+            .Select(bucket =>
+            {
+                var inBucket = grouped.Where(c => c.AgeBucket == bucket).ToList();
+                return new AgeBucketDto(bucket, inBucket.Count, inBucket.Sum(c => c.TotalOwed));
+            })
+            .ToList();
+
+        IEnumerable<CustomerAgg> sorted = SortGrouped(grouped, sort);
+
+        var all = sorted.ToList();
+        var totalCount = all.Count;
+        var pageRows = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var pageIds = pageRows.Select(c => c.CustomerId).ToList();
+
+        var lastPayments = pageIds.Count == 0
+            ? new Dictionary<string, DateTimeOffset>()
+            : await _db.Payments.AsNoTracking()
+                .Where(p => !p.IsVoided && pageIds.Contains(p.CustomerId))
+                .GroupBy(p => p.CustomerId)
+                .Select(g => new { CustomerId = g.Key, At = g.Max(p => p.RecordedAtUtc) })
+                .ToDictionaryAsync(x => x.CustomerId, x => x.At, cancellationToken)
+                .ConfigureAwait(false);
+
+        var emailConsent = pageIds.Count == 0
+            ? new Dictionary<string, bool>()
+            : await _db.CustomerEmailConsents.AsNoTracking()
+                .Where(c => pageIds.Contains(c.CustomerId))
+                .ToDictionaryAsync(c => c.CustomerId, c => c.OptedIn, cancellationToken)
+                .ConfigureAwait(false);
+
+        var whatsAppConsent = pageIds.Count == 0
+            ? new Dictionary<string, bool>()
+            : await _db.WhatsAppConsents.AsNoTracking()
+                .Where(c => pageIds.Contains(c.CustomerId))
+                .ToDictionaryAsync(c => c.CustomerId, c => c.OptedIn, cancellationToken)
+                .ConfigureAwait(false);
+
+        var lastReminders = pageIds.Count == 0
+            ? new Dictionary<string, DateTimeOffset>()
+            : await _db.AuditEvents.AsNoTracking()
+                .Where(e => e.Action == AuditActions.ReminderOpened && e.CustomerId != null && pageIds.Contains(e.CustomerId))
+                .GroupBy(e => e.CustomerId!)
+                .Select(g => new { CustomerId = g.Key, At = g.Max(e => e.OccurredAtUtc) })
+                .ToDictionaryAsync(x => x.CustomerId, x => x.At, cancellationToken)
+                .ConfigureAwait(false);
+
+        // Businesses has no tenant filter, so scope it to the caller's own shop id explicitly.
+        var shopName = await _db.Businesses.AsNoTracking()
+            .Where(b => b.Id == _currentUser.BusinessId)
+            .Select(b => b.Name)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var items = pageRows.Select(c =>
+        {
+            emailConsent.TryGetValue(c.CustomerId, out var emailOptedIn);
+            bool? whatsAppOptedIn = whatsAppConsent.TryGetValue(c.CustomerId, out var wa) ? wa : null;
+            lastPayments.TryGetValue(c.CustomerId, out var lastPay);
+            DateTimeOffset? lastPaymentDate = lastPayments.ContainsKey(c.CustomerId) ? lastPay : null;
+            DateTimeOffset? lastReminderAt = lastReminders.TryGetValue(c.CustomerId, out var reminded) ? reminded : null;
+            var orders = c.Orders
+                .Take(OwedRules.OrdersPerCustomer)
+                .Select(o => new OwedOrderDto(
+                    o.OrderId, o.DisplayRef, o.Status, o.DueDate, o.CreatedAtUtc,
+                    o.TotalAmount, o.PaidAmount, o.Balance, o.AgeDays, o.AgeBucket, o.IsCollectedUnpaid))
+                .ToList();
+            var reminderText = OwedReminder.Text(c.Name, shopName, c.TotalOwed, c.OrderCount,
+                orders.Select(o => new OwedReminder.Order(o.DisplayRef, o.DueDate)).ToList());
+            return new OwedCustomerDto(
+                c.CustomerId, c.Name, c.Phone, CustomerSearchKeys.FormatPhone(c.Phone), c.Email,
+                emailOptedIn, whatsAppOptedIn, c.TotalOwed, c.OrderCount, c.OldestAgeDays, c.AgeBucket,
+                c.HasCollectedUnpaid, lastPaymentDate, orders,
+                lastReminderAt, OwedReminder.RemindedLabel(lastReminderAt, today), reminderText,
+                OwedReminder.EmailSubject(shopName, c.OrderCount, orders.FirstOrDefault()?.DisplayRef),
+                OwedReminder.EmailBody(reminderText));
+        }).ToList();
+
+        var overpaidNames = overpaid.Select(o => o.CustomerId).Distinct().ToList();
+        var overpaidCustomerNames = overpaidNames.Count == 0
+            ? new Dictionary<string, string>()
+            : await _db.Customers.AsNoTracking()
+                .Where(c => overpaidNames.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken)
+                .ConfigureAwait(false);
+
+        var overpaidDtos = overpaid
+            .OrderByDescending(o => o.Paid - o.TotalAmount)
+            .ThenBy(o => o.DisplayRef, StringComparer.Ordinal)
+            .Select(o =>
+            {
+                overpaidCustomerNames.TryGetValue(o.CustomerId, out var name);
+                var over = o.Paid - o.TotalAmount;
+                return new OwedOverpaidOrderDto(
+                    o.Id, o.DisplayRef, o.CustomerId, name ?? string.Empty, o.Status,
+                    o.TotalAmount, o.Paid, over);
+            })
+            .ToList();
+
+        return new OwedListResponse(
+            PaginatedResponse<OwedCustomerDto>.Create(items, totalCount, page, pageSize),
+            grouped.Sum(c => c.TotalOwed),
+            grouped.Count,
+            grouped.Sum(c => c.OrderCount),
+            byAge,
+            overpaidDtos);
+    }
+
+    /// <summary>
+    /// Balances → owing orders → per-customer groups with the list filters applied (shared by the paged list
+    /// and the CSV export, so the file always matches the screen). Overpaid orders come back separately.
+    /// </summary>
+    private async Task<(List<CustomerAgg> Grouped, List<OrderBalanceRow> Overpaid)> GroupedOwingAsync(
+        OwedQuery query, DateOnly today, CancellationToken cancellationToken)
+    {
+        var ageFilter = string.IsNullOrWhiteSpace(query.Age) ? null : query.Age.Trim();
+        var statusFilter = OwedRules.NormalizeStatusFilter(query.Status);
+        var customerSearch = QueryText.Normalize(query.Customer, 100);
 
         // Same balance shape as DashboardService (correlated non-voided sum).
         var balanceRows = await _db.Orders.AsNoTracking()
@@ -173,126 +290,7 @@ public sealed class OwedService : IOwedService
             .Select(x => x!)
             .ToList();
 
-        var byAge = OwedAge.All
-            .Select(bucket =>
-            {
-                var inBucket = grouped.Where(c => c.AgeBucket == bucket).ToList();
-                return new AgeBucketDto(bucket, inBucket.Count, inBucket.Sum(c => c.TotalOwed));
-            })
-            .ToList();
-
-        IEnumerable<CustomerAgg> sorted = sort switch
-        {
-            OwedRules.SortBiggest => grouped
-                .OrderByDescending(c => c.TotalOwed)
-                .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(c => c.CustomerId, StringComparer.Ordinal),
-            OwedRules.SortName => grouped
-                .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(c => c.CustomerId, StringComparer.Ordinal),
-            _ => grouped
-                .OrderByDescending(c => c.OldestAgeDays)
-                .ThenByDescending(c => c.HasCollectedUnpaid)
-                .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(c => c.CustomerId, StringComparer.Ordinal)
-        };
-
-        var all = sorted.ToList();
-        var totalCount = all.Count;
-        var pageRows = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-        var pageIds = pageRows.Select(c => c.CustomerId).ToList();
-
-        var lastPayments = pageIds.Count == 0
-            ? new Dictionary<string, DateTimeOffset>()
-            : await _db.Payments.AsNoTracking()
-                .Where(p => !p.IsVoided && pageIds.Contains(p.CustomerId))
-                .GroupBy(p => p.CustomerId)
-                .Select(g => new { CustomerId = g.Key, At = g.Max(p => p.RecordedAtUtc) })
-                .ToDictionaryAsync(x => x.CustomerId, x => x.At, cancellationToken)
-                .ConfigureAwait(false);
-
-        var emailConsent = pageIds.Count == 0
-            ? new Dictionary<string, bool>()
-            : await _db.CustomerEmailConsents.AsNoTracking()
-                .Where(c => pageIds.Contains(c.CustomerId))
-                .ToDictionaryAsync(c => c.CustomerId, c => c.OptedIn, cancellationToken)
-                .ConfigureAwait(false);
-
-        var whatsAppConsent = pageIds.Count == 0
-            ? new Dictionary<string, bool>()
-            : await _db.WhatsAppConsents.AsNoTracking()
-                .Where(c => pageIds.Contains(c.CustomerId))
-                .ToDictionaryAsync(c => c.CustomerId, c => c.OptedIn, cancellationToken)
-                .ConfigureAwait(false);
-
-        var lastReminders = pageIds.Count == 0
-            ? new Dictionary<string, DateTimeOffset>()
-            : await _db.AuditEvents.AsNoTracking()
-                .Where(e => e.Action == AuditActions.ReminderOpened && e.CustomerId != null && pageIds.Contains(e.CustomerId))
-                .GroupBy(e => e.CustomerId!)
-                .Select(g => new { CustomerId = g.Key, At = g.Max(e => e.OccurredAtUtc) })
-                .ToDictionaryAsync(x => x.CustomerId, x => x.At, cancellationToken)
-                .ConfigureAwait(false);
-
-        // Businesses has no tenant filter, so scope it to the caller's own shop id explicitly.
-        var shopName = await _db.Businesses.AsNoTracking()
-            .Where(b => b.Id == _currentUser.BusinessId)
-            .Select(b => b.Name)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var items = pageRows.Select(c =>
-        {
-            emailConsent.TryGetValue(c.CustomerId, out var emailOptedIn);
-            bool? whatsAppOptedIn = whatsAppConsent.TryGetValue(c.CustomerId, out var wa) ? wa : null;
-            lastPayments.TryGetValue(c.CustomerId, out var lastPay);
-            DateTimeOffset? lastPaymentDate = lastPayments.ContainsKey(c.CustomerId) ? lastPay : null;
-            DateTimeOffset? lastReminderAt = lastReminders.TryGetValue(c.CustomerId, out var reminded) ? reminded : null;
-            var orders = c.Orders
-                .Take(OwedRules.OrdersPerCustomer)
-                .Select(o => new OwedOrderDto(
-                    o.OrderId, o.DisplayRef, o.Status, o.DueDate, o.CreatedAtUtc,
-                    o.TotalAmount, o.PaidAmount, o.Balance, o.AgeDays, o.AgeBucket, o.IsCollectedUnpaid))
-                .ToList();
-            var reminderText = OwedReminder.Text(c.Name, shopName, c.TotalOwed, c.OrderCount,
-                orders.Select(o => new OwedReminder.Order(o.DisplayRef, o.DueDate)).ToList());
-            return new OwedCustomerDto(
-                c.CustomerId, c.Name, c.Phone, CustomerSearchKeys.FormatPhone(c.Phone), c.Email,
-                emailOptedIn, whatsAppOptedIn, c.TotalOwed, c.OrderCount, c.OldestAgeDays, c.AgeBucket,
-                c.HasCollectedUnpaid, lastPaymentDate, orders,
-                lastReminderAt, OwedReminder.RemindedLabel(lastReminderAt, today), reminderText,
-                OwedReminder.EmailSubject(shopName, c.OrderCount, orders.FirstOrDefault()?.DisplayRef),
-                OwedReminder.EmailBody(reminderText));
-        }).ToList();
-
-        var overpaidNames = overpaid.Select(o => o.CustomerId).Distinct().ToList();
-        var overpaidCustomerNames = overpaidNames.Count == 0
-            ? new Dictionary<string, string>()
-            : await _db.Customers.AsNoTracking()
-                .Where(c => overpaidNames.Contains(c.Id))
-                .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken)
-                .ConfigureAwait(false);
-
-        var overpaidDtos = overpaid
-            .OrderByDescending(o => o.Paid - o.TotalAmount)
-            .ThenBy(o => o.DisplayRef, StringComparer.Ordinal)
-            .Select(o =>
-            {
-                overpaidCustomerNames.TryGetValue(o.CustomerId, out var name);
-                var over = o.Paid - o.TotalAmount;
-                return new OwedOverpaidOrderDto(
-                    o.Id, o.DisplayRef, o.CustomerId, name ?? string.Empty, o.Status,
-                    o.TotalAmount, o.Paid, over);
-            })
-            .ToList();
-
-        return new OwedListResponse(
-            PaginatedResponse<OwedCustomerDto>.Create(items, totalCount, page, pageSize),
-            grouped.Sum(c => c.TotalOwed),
-            grouped.Count,
-            grouped.Sum(c => c.OrderCount),
-            byAge,
-            overpaidDtos);
+        return (grouped, overpaid);
     }
 
     public async Task<RecordResult<bool>> RecordReminderAsync(string? customerId, string? channel, CancellationToken cancellationToken = default)
@@ -387,6 +385,69 @@ public sealed class OwedService : IOwedService
             from, to, CustomerStatement.PeriodLabel(from, to),
             built.OpeningBalance, built.Lines, built.ClosingBalance, built.Orders);
     }
+
+    public async Task<RecordResult<StatementFileDto>> StatementPdfAsync(string? customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default)
+    {
+        var statement = await StatementAsync(customerId, from, to, cancellationToken).ConfigureAwait(false);
+        if (!statement.IsSuccess)
+        {
+            return RecordResult.Fail(statement.Error, statement.Detail);
+        }
+
+        var (bytes, fileName) = StatementPdf.Build(statement.Value!, BusinessTime.Today(_clock.UtcNow));
+        return new StatementFileDto(bytes, fileName);
+    }
+
+    public async Task<RecordResult<OwedCsvExport>> OwedCsvAsync(OwedQuery query, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_currentUser.BusinessId))
+        {
+            throw new InvalidOperationException("Business context is required.");
+        }
+
+        if (!OwedRules.CanView(_currentUser.Role))
+        {
+            return RecordResult.Fail(RecordError.MoneyForbidden);
+        }
+
+        ArgumentNullException.ThrowIfNull(query);
+        if (ValidateFilter(query) is { } filterError)
+        {
+            return filterError;
+        }
+
+        var entitlements = await _plans.GetEntitlementsAsync(_currentUser.BusinessId, cancellationToken).ConfigureAwait(false);
+        if (!Licensing.OfficeToolsRules.HasOfficeTools(entitlements))
+        {
+            return RecordResult.Fail(RecordError.OfficeToolsNotAllowed);
+        }
+
+        var today = BusinessTime.Today(_clock.UtcNow);
+        var (grouped, _) = await GroupedOwingAsync(query, today, cancellationToken).ConfigureAwait(false);
+        var rows = SortGrouped(grouped, OwedRules.NormalizeSort(query.Sort))
+            .SelectMany(c => c.Orders.Select(o => new OwedCsvRowDto(
+                c.Name, CustomerSearchKeys.FormatPhone(c.Phone), o.DisplayRef, o.Status, o.CreatedAtUtc,
+                o.DueDate, o.TotalAmount, o.PaidAmount, o.Balance, o.AgeDays,
+                o.Status == OrderStatus.Collected)))
+            .ToList();
+        return new OwedCsvExport(rows);
+    }
+
+    private static IEnumerable<CustomerAgg> SortGrouped(List<CustomerAgg> grouped, string? sort) => sort switch
+    {
+        OwedRules.SortBiggest => grouped
+            .OrderByDescending(c => c.TotalOwed)
+            .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.CustomerId, StringComparer.Ordinal),
+        OwedRules.SortName => grouped
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.CustomerId, StringComparer.Ordinal),
+        _ => grouped
+            .OrderByDescending(c => c.OldestAgeDays)
+            .ThenByDescending(c => c.HasCollectedUnpaid)
+            .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.CustomerId, StringComparer.Ordinal)
+    };
 
     private static RecordFailure? ValidateFilter(OwedQuery query)
     {

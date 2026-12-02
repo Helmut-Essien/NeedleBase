@@ -19,4 +19,13 @@ public interface IOwedService
     /// of another shop is <see cref="RecordError.CustomerNotFound"/>. Null bounds mean all time on that side.
     /// </summary>
     Task<RecordResult<CustomerStatementDto>> StatementAsync(string? customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
+
+    /// <summary>The statement as an A4 PDF (web-owes OW5). Same gates as <see cref="StatementAsync"/>.</summary>
+    Task<RecordResult<StatementFileDto>> StatementPdfAsync(string? customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Every owing order for the CSV export (web-owes OW5), with the same filters as the on-screen list.
+    /// Owner/Manager only and the plan must include OfficeTools (Workshop and above).
+    /// </summary>
+    Task<RecordResult<OwedCsvExport>> OwedCsvAsync(OwedQuery query, CancellationToken cancellationToken = default);
 }

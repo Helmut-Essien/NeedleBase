@@ -97,6 +97,27 @@ public class OwedPageModelTests
     }
 
     [Fact]
+    public async Task Csv_download_streams_bytes_with_current_filters()
+    {
+        var api = new FakeApi
+        {
+            Document = _ => ApiResult<DownloadedDocument>.Ok(
+                new DownloadedDocument("Customer,Phone"u8.ToArray(), "needlebase-money-owed-2026-12-02.csv", "text/csv; charset=utf-8", false))
+        };
+        var page = Pages.With(new OwedPage(api) { Customer = "Efua", CollectedOnly = true }, BusinessRole.Manager);
+        var file = Assert.IsType<Microsoft.AspNetCore.Mvc.FileContentResult>(await page.OnGetCsvAsync(default));
+        Assert.Equal("needlebase-money-owed-2026-12-02.csv", file.FileDownloadName);
+        Assert.Contains("document:api/money/owed.csv?customer=Efua&collectedOnly=true", api.Calls);
+        Assert.Contains("handler=Csv", page.CsvUrl());
+        Assert.Contains("customer=Efua", page.CsvUrl());
+
+        var tailorApi = new FakeApi();
+        var tailor = Pages.With(new OwedPage(tailorApi), BusinessRole.Tailor);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(await tailor.OnGetCsvAsync(default));
+        Assert.Empty(tailorApi.Calls);
+    }
+
+    [Fact]
     public async Task Starter_without_office_tools_still_lists()
     {
         var api = new FakeApi

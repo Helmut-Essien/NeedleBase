@@ -20,7 +20,8 @@
         {
             <p class="d-flex flex-wrap gap-2 mb-0">
                 <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
-                <span class="nb-meta align-self-center">Open a customer for their statement. CSV download comes in a later update.</span>
+                <a class="btn btn-sm nb-btn-outline" href="@Model.CsvUrl()">Download CSV</a>
+                <span class="nb-meta align-self-center">Open a customer for their statement.</span>
             </p>
         }
         else

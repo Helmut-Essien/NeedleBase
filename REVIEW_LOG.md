@@ -4035,3 +4035,38 @@ No temp/sentinel files created (fixes edited slice files in place; pre-fix backu
 ## Ralph Balanced re-verify — unpushed range (1 commit) — 2 Dec 2026
 Range `origin/PlanNameCatalogue..HEAD` = `19a9d26` only (the OW4 slice above). Discovery carried forward unchanged. F1 (`Statement.cshtml:32-33` closed preset ranges) and F2 (`OwedService.cs:343` single entitlement read, `HasOfficeToolsAsync` gone) confirmed present in the committed tree via `git show`. Build (0/0) and full test suite (1,855) ran on this identical tree earlier in the session; statement slices re-run now: Api 12/12, Web 10/10, Application 11/11 PASS. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
 **Status: COMPLETE.**
+
+---
+
+## Ralph Balanced — OW5 statement PDF + owed CSV (working-tree slice) — 2 Dec 2026
+
+### Snapshot
+Branch `PlanNameCatalogue` @ `c9a7b77`; 19 slice files (16 modified + 3 new): Application (`StatementPdf`, `OwedDocuments`, `OwedService` refactor + `StatementPdfAsync`/`OwedCsvAsync`), Api (`statement.pdf`, `owed.csv`), Web (Download PDF/CSV handlers + buttons), tests, docs. Discovery carried forward (same repo/CI; no lint step in `ci.yml`).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → 0 warnings, 0 errors |
+| Lint | N/A | No lint/format step in `.github/workflows/ci.yml` |
+| Test | PASS | 1,863 tests, 0 failed (Domain 116, Application 573, Web 301, Mobile 463, Api 410) |
+| Perf | N/A | Classification B (CSV/statement reads are customer/shop-scoped; owed computation already loads balances in memory since OW1); no perf harness in repo |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Extraction is a verbatim move (`git diff OwedService.cs`: tail unchanged, now fed by `GroupedOwingAsync`); controller checks the typed result before streaming; audit can't break a download (`AuditLog.cs:73` catches) |
+| 2 Edge cases | PASS | — | Empty statement PDF prints "Nothing owed" + "No orders yet…" (test); empty CSV still writes BOM+header (`CsvWriter.FlushAsync` doc); >10,000-row CSV sets the truncated header (`totalRows: rows.Count`) |
+| 3 Security | PASS | — | Role+plan gates run in the service before any byte; `CsvCell.Text` formula-guards names/phones; statement DTO carries no payment notes/void reasons; web download path validated (`NeedleBaseApi.cs:226` `IsSafeApiPath`); secrets grep on the diff: no matches |
+| 4 Senior dev | PASS | — | API additive only; no migrations; 14 Api owed tests (incl. all OW1–OW4 regressions) pass against the refactored service |
+| 5 UI/UX | PASS | — | Download PDF only renders with a loaded statement (page is plan-gated); Download CSV inside the `CanOfficeTools` block; button row is `nb-no-print` |
+
+### Findings
+- **None fixed** — no P0–P3 findings met the fix bar.
+- **Recorded (P4)** — the web handlers ignore `DownloadedDocument.Truncated` (a >10,000-order CSV); the file is delivered and the API marks the header, but the page can't banner a file download. Accepted at this scale; revisit if a shop ever nears the cap.
+- **Dismissed** — `FilterSummary` runs only after service-side filter validation (`OwedAge.Display` also falls back to the raw bucket, `OwedAge.cs:29`); PDF closing summary duplicates no totals (`A4Document.Summary` single bold item).
+
+### Teardown
+No temp/sentinel files created (backups from the build phase live under `~/.cache/needlebase-ci/backups/ow5-docs-20261202-080045/`, outside the repo). `git status --porcelain` after commit: clean.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed.

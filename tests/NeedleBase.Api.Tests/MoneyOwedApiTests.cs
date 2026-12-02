@@ -421,6 +421,78 @@ public class MoneyOwedApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal(120m, statement.ClosingBalance);
     }
 
+    [Fact]
+    public async Task StatementPdf_ReturnsPdfWithText_AndWritesAudit()
+    {
+        var (token, businessId, _) = await RegisterAsync("StmtPdf");
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var customerId = await CreateCustomerAsync(token, "Efua Mensah", "+233245550901");
+        var orderId = await CreateOrderForAsync(token, customerId, 300m);
+        Assert.Equal(HttpStatusCode.Created, (await RecordAsync(token, orderId, 100m)).Status);
+        var (_, voidMe, _) = await RecordAsync(token, orderId, 50m);
+        await VoidAsync(token, voidMe!.Id, "Wrong amount");
+
+        using var response = await SendAsync(HttpMethod.Get, $"/api/customers/{customerId}/statement.pdf", token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        var disposition = response.Content.Headers.ContentDisposition?.ToString() ?? string.Empty;
+        Assert.Contains("statement-efua-", disposition);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(bytes));
+        var text = NeedleBase.TestSupport.PdfText.Extract(bytes);
+        Assert.Contains("Statement for Efua Mensah", text);
+        Assert.Contains("Payment voided — not counted", text);
+        Assert.Contains("Balance owed GH₵ 200.00", text);
+
+        using var auditResponse = await SendAsync(HttpMethod.Get, "/api/audit?action=document.pdf_downloaded", token);
+        Assert.Equal(HttpStatusCode.OK, auditResponse.StatusCode);
+        var audit = (await auditResponse.Content.ReadFromJsonAsync<PaginatedResponse<AuditEventDto>>(JsonOptions))!;
+        var row = Assert.Single(audit.Data);
+        Assert.Equal("Downloaded customer statement (PDF)", row.Summary);
+    }
+
+    [Fact]
+    public async Task OwedCsv_OneRowPerOwingOrder_FiltersApply_GatesHold()
+    {
+        var (token, businessId, _) = await RegisterAsync("Csv");
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var owing = await CreateOrderAsync(token, "Efua Mensah", "+233245550902", 300m, Today.AddDays(-5));
+        Assert.Equal(HttpStatusCode.Created, (await RecordAsync(token, owing, 100m)).Status);
+        var collected = await CreateOrderAsync(token, "Ama Darko", "+233245550903", 150m, Today.AddDays(-3));
+        await SetStatusAsync(token, collected, OrderStatus.Collected);
+
+        using var csv = await SendAsync(HttpMethod.Get, "/api/money/owed.csv", token);
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        Assert.Equal("text/csv", csv.Content.Headers.ContentType?.MediaType);
+        var body = await csv.Content.ReadAsStringAsync();
+        Assert.StartsWith("\uFEFFCustomer,Phone,Order,Status,Created,Due,Total,Paid,Balance,Days,Collected", body);
+        Assert.Contains("Efua Mensah", body);
+        Assert.Contains("300.00,100.00,200.00", body);
+        Assert.Contains("Ama Darko", body);
+
+        using var collectedOnly = await SendAsync(HttpMethod.Get, "/api/money/owed.csv?collectedOnly=true", token);
+        var filtered = await collectedOnly.Content.ReadAsStringAsync();
+        Assert.Contains("Ama Darko", filtered);
+        Assert.DoesNotContain("Efua Mensah", filtered);
+        Assert.Contains(",Yes", filtered);
+
+        var customerId = (await OwedAsync(token, "")).Items.Data
+            .Single(c => c.Orders.Any(o => o.OrderId == owing)).CustomerId;
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        using var starterCsv = await SendAsync(HttpMethod.Get, "/api/money/owed.csv", token);
+        Assert.Equal(HttpStatusCode.Forbidden, starterCsv.StatusCode);
+        Assert.Equal("OFFICE_TOOLS_NOT_ALLOWED", await CodeAsync(starterCsv));
+        using var starterPdf = await SendAsync(HttpMethod.Get, $"/api/customers/{customerId}/statement.pdf", token);
+        Assert.Equal(HttpStatusCode.Forbidden, starterPdf.StatusCode);
+        Assert.Equal("OFFICE_TOOLS_NOT_ALLOWED", await CodeAsync(starterPdf));
+
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
+        using var tailorCsv = await SendAsync(HttpMethod.Get, "/api/money/owed.csv", tailor);
+        Assert.Equal(HttpStatusCode.Forbidden, tailorCsv.StatusCode);
+        Assert.Equal("MONEY_FORBIDDEN", await CodeAsync(tailorCsv));
+    }
+
     private async Task<CustomerStatementDto> StatementAsync(string token, string customerId, string query)
     {
         var url = string.IsNullOrEmpty(query)

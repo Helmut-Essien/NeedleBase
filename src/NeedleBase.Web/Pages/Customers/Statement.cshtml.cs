@@ -55,6 +55,57 @@ public class StatementModel : AppPageModel
         return $"/Customers/Statement/{Uri.EscapeDataString(Id)}" + (parts.Count == 0 ? string.Empty : "?" + string.Join("&", parts));
     }
 
+    /// <summary>Link to the PDF download for the period currently chosen.</summary>
+    public string PdfUrl()
+    {
+        var url = $"/Customers/Statement/{Uri.EscapeDataString(Id)}?handler=Pdf";
+        if (!string.IsNullOrWhiteSpace(From))
+        {
+            url += "&from=" + Uri.EscapeDataString(From.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(To))
+        {
+            url += "&to=" + Uri.EscapeDataString(To.Trim());
+        }
+
+        return url;
+    }
+
+    /// <summary>Downloads the statement PDF (OW5) through the Api and streams the bytes back.</summary>
+    public async Task<IActionResult> OnGetPdfAsync(CancellationToken cancellationToken)
+    {
+        if (!User.CanSeePayments())
+        {
+            return Forbid();
+        }
+
+        var from = ParseDay(From);
+        var to = ParseDay(To);
+        var apiPath = new System.Text.StringBuilder("api/customers/")
+            .Append(Uri.EscapeDataString(Id)).Append("/statement.pdf");
+        var separator = '?';
+        if (from is { } f)
+        {
+            apiPath.Append(separator).Append("from=").Append(f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            separator = '&';
+        }
+
+        if (to is { } t)
+        {
+            apiPath.Append(separator).Append("to=").Append(t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
+        var result = await _api.DownloadDocumentAsync(apiPath.ToString(), "statement.pdf", cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            // Back to the page, which renders the upsell or error state for the same gates.
+            return Redirect(PeriodUrl(from, to));
+        }
+
+        return File(result.Value.Bytes, result.Value.ContentType, result.Value.FileName);
+    }
+
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
         if (!User.CanSeePayments())

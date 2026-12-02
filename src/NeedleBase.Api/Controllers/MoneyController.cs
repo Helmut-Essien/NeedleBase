@@ -5,7 +5,9 @@ using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Audit;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Owed;
+using NeedleBase.Application.Documents;
 using NeedleBase.Application.Owed;
+using NeedleBase.Domain.Enums;
 
 namespace NeedleBase.Api.Controllers;
 
@@ -119,5 +121,125 @@ public sealed class MoneyController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : ApiProblems.ForMoney(HttpContext, result.Error, result.Message);
+    }
+
+    /// <summary>
+    /// The statement as an A4 PDF (web-owes OW5, D1 documents). Same gates as the statement itself
+    /// (Owner/Manager, Workshop office tools); the download is audit-logged, throttled to one entry an hour.
+    /// </summary>
+    [HttpGet("api/customers/{customerId}/statement.pdf")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> StatementPdf(
+        string customerId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _owed.StatementPdfAsync(customerId, from, to, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return ApiProblems.ForMoney(HttpContext, result.Error, result.Message);
+        }
+
+        await DocumentAudit.LogAsync(_audit, AuditActions.PdfDownloaded, "customer statement", null,
+            _currentUser.BusinessId, _currentUser.UserId, cancellationToken);
+        return DocumentResponses.Pdf(result.Value!.Bytes, result.Value.FileName);
+    }
+
+    /// <summary>
+    /// Who owes me as a CSV file (web-owes OW5, D1 documents): one row per owing order, same filters as the
+    /// list. Owner/Manager only; needs the Workshop office tools. Capped by the CSV writer (10,000 rows).
+    /// </summary>
+    [HttpGet("api/money/owed.csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> OwedCsv(
+        [FromQuery] string? age,
+        [FromQuery] decimal? minAmount,
+        [FromQuery] decimal? maxAmount,
+        [FromQuery] string? customer,
+        [FromQuery] string? status,
+        [FromQuery] bool collectedOnly = false,
+        [FromQuery] string? sort = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new OwedQuery
+        {
+            Age = age,
+            MinAmount = minAmount,
+            MaxAmount = maxAmount,
+            Customer = customer,
+            Status = status,
+            CollectedOnly = collectedOnly,
+            Sort = sort
+        };
+        var result = await _owed.OwedCsvAsync(query, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return ApiProblems.ForMoney(HttpContext, result.Error, result.Message);
+        }
+
+        var rows = result.Value!.Rows;
+        await DocumentAudit.LogAsync(_audit, AuditActions.CsvDownloaded, "money owed",
+            FilterSummary(query), _currentUser.BusinessId, _currentUser.UserId, cancellationToken);
+        var fileName = DocumentFiles.FileName("money-owed",
+            NeedleBase.Application.Common.BusinessTime.Today(DateTimeOffset.UtcNow), "csv");
+        await DocumentResponses.WriteCsvAsync(Response, fileName,
+            ["Customer", "Phone", "Order", "Status", "Created", "Due", "Total", "Paid", "Balance", "Days", "Collected"],
+            async (writer, ct) =>
+            {
+                foreach (var r in rows)
+                {
+                    if (!await writer.WriteRowAsync(
+                    [
+                        CsvCell.Text(r.CustomerName), CsvCell.Text(r.PhoneDisplay), CsvCell.Text(r.DisplayRef),
+                        CsvCell.Text(OrderStatus.DisplayName(r.Status)), CsvCell.Date(r.CreatedAtUtc),
+                        CsvCell.Date(r.DueDate), CsvCell.Amount(r.TotalAmount), CsvCell.Amount(r.PaidAmount),
+                        CsvCell.Amount(r.Balance), CsvCell.Number(r.AgeDays),
+                        CsvCell.Text(r.IsCollected ? "Yes" : "No")
+                    ], ct).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+                }
+            },
+            totalRows: rows.Count,
+            cancellationToken: cancellationToken);
+        return new EmptyResult();
+    }
+
+    private static string? FilterSummary(OwedQuery query)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query.Age))
+        {
+            parts.Add("age " + OwedAge.Display(query.Age.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status) && query.Status.Trim() is { } s && s != OwedRules.StatusAny)
+        {
+            parts.Add("status " + s);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Customer))
+        {
+            parts.Add("customer " + query.Customer.Trim());
+        }
+
+        if (query.CollectedOnly)
+        {
+            parts.Add("collected, not paid only");
+        }
+
+        if (query.MinAmount is { } min)
+        {
+            parts.Add($"at least {min:0.00}");
+        }
+
+        return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 }
