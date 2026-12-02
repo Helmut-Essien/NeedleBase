@@ -4274,3 +4274,37 @@ Smoke servers (Api 5036, Web 5273) started and killed by this run; smoke order c
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. WC3 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. J8b steps 5+ (record payment, receipt, void, phone sync view) complete with WC4–WC6; the formal J8b browser journey runs at WC7. Next: WC4 (record payment + receipts).
+
+## Ralph Balanced — WC4 record payment + receipts slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 19 modified files + 4 new (`Payments/Record.cshtml(.cs)`, `RecordPaymentTests.cs`, `PaymentReceiptPdfApiTests.cs`) on branch `PlanNameCatalogue` (HEAD `9d89b87`). Slice: `/Payments/Record?orderId=` form (balance prefilled, method/date/note, client-id replay-safe, read-only + Tailor gates, success state with WhatsApp receipt text + Workshop+ PDF download), `GET api/payments/{id}/receipt.pdf` (`PaymentService.ReceiptPdfAsync`, `PdfReceipts` entitlement, audit-logged), entry buttons on order details / owed rows / customer page, `RecordError.PdfReceiptsNotAllowed` + copy, 17 new tests. Live curl smoke on dev Api 5036/Web 5273 (own processes, stopped and cleaned after): form POST → 302 success, payment id == client id, PDF 200 `%PDF`, identical replay → still 1 payment. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/wc4-record-payment-202612021130/` (one miss, recorded below).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin `JAVA_HOME`), output to `/tmp/ralph-build.log` → exit 0, 0 warnings, 0 errors (first attempt FAILED — see F1; re-run after fix PASS) |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh`, none touched |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release` → exit 0; 1,930 tests, 0 failed (Domain 116, Application 573, Web 359 incl. 13 `RecordPaymentTests` + 2 render rows, Mobile 466, Api 416 incl. 4 receipt tests) |
+| Perf | N/A | Classification C: on-demand A5 render via the shared `ReceiptPdf` (same cost as the phone/email paths); record page makes 3 parallel Api calls + cached subscription status. No hot path, no harness needed |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Null-context guard after `LoadContextAsync` (`Record.cshtml.cs:122-127`, POST twin at 157); date-backstop alignment web §5A.3 vs service (`PaymentService.cs:158`); double-click race serialized server-side (`LockForPaymentAsync` + idempotent replay; live replay → 1 payment) |
+| 2 Edge cases | PASS | — | Balance ≤ 0 hides the form (`Record.cshtml.cs:180`); `1,000.50` / `GH₵ 50` parse via shared `EditModel.ParseMoney`; voided-payment receipt prints VOIDED (Api test); receipt owed-balance text uses non-voided paid sum |
+| 3 Security | PASS | — | Endpoint role gate (`PaymentRules.CanManage` in `ReceiptPdfAsync`) + plan gate + tenant filter (Api tests: Tailor 403 `PAYMENT_FORBIDDEN`, Starter 403 `PDF_RECEIPTS_NOT_ALLOWED`, other-shop 404); receipt handler `Forbid()` for non-money roles and `Uri.EscapeDataString(paymentId)`; WhatsApp text escaped (`WhatsAppLinks.cs:64`); Razor encoding throughout; `git diff` secrets scan clean |
+| 4 Senior dev / test integrity | PASS | F1 fixed (P2) | `IPlanAccess` registered scoped (`Infrastructure/DependencyInjection.cs:41`), no direct `new PaymentService(` anywhere (grep); `RecordError` member appended at enum end, no numeric persistence in sync (grep); email acceptance rests on `CustomerEmailChannelTests`, whose `RecordAsync` posts to the same REST endpoint the web uses (opted-in receives receipt email; not-opted-in receives none) |
+| 5 UI/UX | PASS | — | Plan-§5A.2 success state + actions; exact §5A.3 copy at `Record.cshtml.cs:194,205`; entry buttons follow role/balance/read-only (test `OrderDetails_RecordButton_FollowsBalanceAndReadOnly`); owed rows gained an Actions column in the existing `.nb-owed-row__orders-list` table (same responsive pattern); labels + `role="alert"`/`role="status"` consistent with shipped forms |
+
+### Findings
+- **Fixed F1 (P2)** — `tests/NeedleBase.Web.Tests/RecordPaymentTests.cs:79`: `null` passed for the non-nullable `ApiProblem.Errors`, a CS8625 that only `-warnaserror` catches; plain `dotnet test` compiled it silently, and the slice's first "clean build" result was masked by a `| tail` pipe (exit code of `tail`, summary unseen). Fixed with an empty dictionary (the `CustomerFormTests` pattern) and re-ran the clean build unmasked (`set -o pipefail`, log to file) → 0/0. Lesson recorded: verify gate output, not pipe exit codes.
+- **Recorded F2 (P3, no action)** — `ApiProblems.ForPayment` titles every refusal "Couldn't save the payment", including the receipt download 403; the `code` and `detail` are correct and the web shows the detail. Pre-existing convention on that mapper (also covers GET 404s); revisit only if a second non-save caller appears.
+- **Recorded F3 (P3, no action, by design)** — the web receipt text omits the shop phone (the website has no business-phone source; comment at `Record.cshtml.cs` WhatsAppHref); the phone and the email receipts include it. The customer-page "Record payment" lands on the customer's owing orders rather than a bare form, because a customer can owe on several orders; the C2 customer page may deepen this.
+
+### Process note
+`needlebase-api/SKILL.md` was edited (one appended clause noting the new endpoint) without a prior backup — the only backup miss this slice; the file was otherwise clean in git, so the change is fully visible in the diff.
+
+### Teardown
+Smoke servers (started by the slice work on Api 5036 / Web 5273) were killed and their ports verified closed; smoke payment voided via the Api and the order cancelled (one named "WC4 Smoke Efua" customer + cancelled order remain in dev data, as with WC3); no `.cursor/ralph/` sentinels exist; `/tmp/wc4-*` and `/tmp/ralph-*.log` are outside the repo. `git status --porcelain` after commits: only the intended commits ahead of origin.
+
+### Status
+**COMPLETE WITH NOTES** — all mandatory gates PASS; F1 fixed in-slice; F2/F3 are recorded P3s. WC4 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Next: WC5 (void payment + cancel order).
