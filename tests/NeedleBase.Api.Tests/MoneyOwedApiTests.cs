@@ -12,6 +12,7 @@ using Microsoft.Extensions.Hosting;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Audit;
 using NeedleBase.Application.Common;
+using NeedleBase.Application.Contracts.Audit;
 using NeedleBase.Application.Contracts.Auth;
 using NeedleBase.Application.Contracts.Customers;
 using NeedleBase.Application.Contracts.Licensing;
@@ -269,6 +270,32 @@ public class MoneyOwedApiTests : IClassFixture<NeedleBaseApiFactory>
         var row = Assert.Single(await db.AuditEvents.Where(e => e.Action == AuditActions.ReminderOpened).ToListAsync());
         Assert.Equal(customer.CustomerId, row.CustomerId);
         Assert.Equal(customer.CustomerId, row.EntityId);
+    }
+
+    [Fact]
+    public async Task Reminder_AppearsInActivity_ByGroupAndCustomer()
+    {
+        var (token, _, _) = await RegisterAsync("RemAct");
+        await CreateOrderAsync(token, "Efua Mensah", "+233245550701", 100m, null);
+        var customerId = Assert.Single((await OwedAsync(token, "")).Items.Data).CustomerId;
+
+        using var post = await SendAsync(HttpMethod.Post, "/api/money/reminders", token,
+            new RecordReminderRequest { CustomerId = customerId, Channel = "email" });
+        Assert.Equal(HttpStatusCode.NoContent, post.StatusCode);
+
+        using var groupResponse = await SendAsync(HttpMethod.Get, "/api/audit?action=money.", token);
+        Assert.Equal(HttpStatusCode.OK, groupResponse.StatusCode);
+        var group = (await groupResponse.Content.ReadFromJsonAsync<PaginatedResponse<AuditEventDto>>(JsonOptions))!;
+        var row = Assert.Single(group.Data);
+        Assert.Equal(AuditActions.ReminderOpened, row.Action);
+        Assert.Equal("Payment reminder opened", row.ActionDisplay);
+        Assert.Equal(customerId, row.CustomerId);
+        Assert.Equal("Opened an email payment reminder", row.Summary);
+
+        using var exactResponse = await SendAsync(HttpMethod.Get, $"/api/audit?customerId={customerId}&action={AuditActions.ReminderOpened}", token);
+        Assert.Equal(HttpStatusCode.OK, exactResponse.StatusCode);
+        var exact = (await exactResponse.Content.ReadFromJsonAsync<PaginatedResponse<AuditEventDto>>(JsonOptions))!;
+        Assert.Single(exact.Data);
     }
 
     [Fact]
