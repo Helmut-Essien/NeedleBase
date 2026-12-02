@@ -4140,3 +4140,7 @@ No temp/sentinel files created (pre-fix backup under `~/.cache/needlebase-ci/bac
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed. This should return the CI Api step to green.
+
+## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
+Range `origin/PlanNameCatalogue..HEAD` = `f5bd695` (OW6) + `272a8ab` (flaky-test fix), both fully reviewed and gated earlier in this session (records above). Discovery carried forward unchanged. Committed-tree checks via `git show`: `owed/top` endpoint and dashboard "Top owing" card present; recipient-scoped assertion present at `StaffApiTests.PlanEmails.cs:239-242`. Build (0/0) and full suite (1,869) ran on this identical tree earlier in the session; affected slices re-run now: Api owed + digest test 16/16, Web dashboard 13/13 PASS. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
+**Status: COMPLETE.**
