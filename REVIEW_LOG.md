@@ -4144,3 +4144,33 @@ No temp/sentinel files created (pre-fix backup under `~/.cache/needlebase-ci/bac
 ## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
 Range `origin/PlanNameCatalogue..HEAD` = `f5bd695` (OW6) + `272a8ab` (flaky-test fix), both fully reviewed and gated earlier in this session (records above). Discovery carried forward unchanged. Committed-tree checks via `git show`: `owed/top` endpoint and dashboard "Top owing" card present; recipient-scoped assertion present at `StaffApiTests.PlanEmails.cs:239-242`. Build (0/0) and full suite (1,869) ran on this identical tree earlier in the session; affected slices re-run now: Api owed + digest test 16/16, Web dashboard 13/13 PASS. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
 **Status: COMPLETE.**
+
+## Ralph Balanced — OW7 phone owed line slice — 2 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 11 modified files + new `tests/NeedleBase.Mobile.Tests/CustomerOwedTests.cs` on branch `PlanNameCatalogue` (100 insertions, 11 deletions + 173-line test file). Slice: `IOrderLocalService.GetOwedForCustomerAsync` + `CustomerOwedDto`, `OrderLocalService` implementation, `CustomerDetailViewModel` owed line, `CustomerDetailPage.xaml` label, 3 new tests, OW7 status updates in 7 plan/skill docs. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/ow7-phone-20261202-085618/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin `JAVA_HOME`) → 0 warnings, 0 errors |
+| Lint | N/A | `grep -in "format\|lint" .github/workflows/ci.yml` → no format/lint step (CI defines build+test only) |
+| Test | PASS | 1,872 tests, 0 failed (Domain 116, Application 573, Web 306, Mobile 466 incl. 3 new `CustomerOwedTests`, Api 411) |
+| Perf | N/A | Classification B (page-load local read, no harness). Index evidence: `LocalDbContext` Orders config `HasIndex(x => new { x.BusinessId, x.CustomerId })`; payments read bounded to this customer's orders |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Generation guard `if (generation == _loadGeneration)` before `Owed = owedNow` (`CustomerDetailViewModel.cs` LoadAsync); owed read has its own try/catch (line hidden, page never fails); service early-returns `(0,0)` on no orders and defaults unpaid orders to 0 via `TryGetValue` (`OrderLocalService.cs` GetOwedForCustomerAsync) |
+| 2 Edge cases | PASS | F1 fixed (test strengthened) | SQLite `IN` list at >32k orders/customer dismissed: per-customer on-device scale, existing local services use the same pattern. Unicode/format via `Money.Format` en-GH (`PaymentDtos.cs:107-112`) |
+| 3 Security | PASS | — | Tenant filters on both queries (`o.BusinessId == businessId`, `p.BusinessId == businessId`); no raw SQL; no role gate needed — plan-approved phone line (`web-owes-plan.md` §1) and the phone already shows order balances to signed-in staff; `Owed = null` in `ClearCustomerFields()` so a reused page never shows the previous customer's money |
+| 4 Senior dev / test integrity | PASS | P4 note (accepted) | Interface member carries a zero default (precedent `ILocalDatabaseService.cs:18` `CountUnsyncedAsync => Task.FromResult(0)`) so six hand-written test doubles compile unchanged; only production implementation is `OrderLocalService`. Tests run the real services against real SQLite, incl. VM end-to-end. DI: `AddSingleton<IOrderLocalService, OrderLocalService>()` `MauiProgram.cs:98`, `AddTransient<CustomerDetailViewModel>()` `MauiProgram.cs:135` — optional trailing ctor param is container-filled |
+| 5 UI/UX | PASS | — | Label 16 bold `Charcoal` (#202A32 on white, `Colors.xaml:18`), `SemanticProperties.Description="Money this customer still owes"`, hidden when `HasOwed` false, singular/plural in `OwedText`, copy matches the plan's decided wording; compiled bindings validated by the warnaserror build |
+
+### Findings
+- **Fixed F1 (P3, test integrity)** — `CustomerOwedTests.cs`: the exact-zero boundary (order paid in full, balance == 0) was not exercised; the `b > 0` filter was only bracketed by −50 and positive cases. Added a paid-in-full GH₵ 120 order; expected total/count unchanged (600 / 2). Suite re-run green.
+- **Dismissed (P4, accepted)** — the DIM zero default could mask a forgotten override in a hypothetical second implementation; documented in the interface comment, one production implementation exists, plan-complete feature. No action.
+
+### Teardown
+No temp/sentinel files created by this run (test temp DBs go to `%TEMP%` and are per-test GUID files, the established pattern). `git status --porcelain` after commits: clean. Nothing outside the slice touched.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. OW7 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Who owes me OW1–OW7 is complete.
