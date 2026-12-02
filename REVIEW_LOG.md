@@ -4107,3 +4107,36 @@ J8 artefacts were already cleaned in the build phase (instances stopped, `/tmp/n
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed.
+
+---
+
+## Ralph Balanced — flaky bulk-digest test fix (working-tree slice) — 2 Dec 2026
+
+### Snapshot
+Branch `PlanNameCatalogue` @ `f5bd695`; 1 file: `tests/NeedleBase.Api.Tests/StaffApiTests.PlanEmails.cs` (assertion scoping). Slice originated from a CI failure (`Reassign_sends_one_bulk_digest_not_one_per_order`: expected 1, actual 2). Discovery carried forward (same repo/CI; no lint step in `ci.yml`).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → 0 warnings, 0 errors |
+| Lint | N/A | No lint/format step in `.github/workflows/ci.yml` |
+| Test | PASS | 1,869 tests, 0 failed (Domain 116, Application 573, Web 306, Mobile 463, Api 411); the fixed test itself passed 8/8 repeat runs before this gate |
+| Perf | N/A | Classification C (test-only change; no product path touched) |
+
+### Pass ledger
+| Pass | State | Findings | Dismissals (evidence) |
+|---|---|---|---|
+| 1 Bugs/control flow | PASS | — | Only a test predicate changed; digest delivery is awaited (`WaitForAsync`) before counting |
+| 2 Edge cases | PASS | — | Late creation emails target `fromId` only (`CreateOrderAsync(owner.Token, fromId)` ×3, `StaffApiTests.cs:320-330`), so recipient-scoping removes the race entirely; no scenario email to `toId` can queue after the digest |
+| 3 Security | N/A→PASS | — | No product code, no secrets (verbatim diff in run snapshot) |
+| 4 Senior dev / test integrity | PASS | F1 fixed | Assertion keeps its teeth: per-order emails to the recipient would count 3 and fail; "3 orders" body assert retained. Product behaviour verified correct in `PlanEmailService.cs:99-163` (1 order → single, many → one digest) |
+| 5 UI/UX | N/A | — | Diff is a single test file |
+
+### Findings
+- **Fixed F1 (P2, flaky test)** — `StaffApiTests.PlanEmails.cs:239`: counted `order_assigned`/`order_assigned_bulk` emails to **any** recipient; creation singles to the first tailor race through the async SMTP queue (`PlanEmailAssignmentBuffer` → `TryQueue` → background sender) and can land after the test's drain, inflating 1 → 2 (seen in CI; locally too fast to reproduce, 6/6 passes pre-fix). Now counts only the digest recipient. Product code untouched.
+
+### Teardown
+No temp/sentinel files created (pre-fix backup under `~/.cache/needlebase-ci/backups/ci-digest-flake-20261202-083724/`). `git status --porcelain` after commit: clean.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed. This should return the CI Api step to green.

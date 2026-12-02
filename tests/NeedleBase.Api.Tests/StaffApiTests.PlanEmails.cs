@@ -236,7 +236,10 @@ public sealed partial class StaffApiTests
 
         var digest = await mail.WaitForAsync(toTokens.User!.Email, "order_assigned_bulk");
         Assert.Contains("3 orders", digest.TextBody);
-        Assert.Equal(1, mail.Sent.Count(m => m.Kind is "order_assigned" or "order_assigned_bulk"));
+        // Count only this recipient: creating the orders emailed the first tailor one by one through the
+        // async queue, and those can land in Sent after the drain above — they must not fail this assert.
+        Assert.Equal(1, mail.Sent.Count(m =>
+            m.ToAddress == toTokens.User!.Email && m.Kind is "order_assigned" or "order_assigned_bulk"));
     }
 
     [Fact]
