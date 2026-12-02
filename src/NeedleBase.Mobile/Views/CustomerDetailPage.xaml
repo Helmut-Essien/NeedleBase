@@ -36,6 +36,12 @@
                    TextColor="{StaticResource Gray600}"
                    IsVisible="{Binding HasEmail}"
                    SemanticProperties.Description="Customer email" />
+            <Label Text="{Binding OwedText}"
+                   FontSize="16"
+                   FontAttributes="Bold"
+                   TextColor="{StaticResource Charcoal}"
+                   IsVisible="{Binding HasOwed}"
+                   SemanticProperties.Description="Money this customer still owes" />
             <Label Text="{Binding Notes}"
                    FontSize="14"
                    TextColor="{StaticResource Gray600}"

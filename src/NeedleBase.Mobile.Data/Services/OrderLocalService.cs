@@ -219,6 +219,41 @@ public sealed class OrderLocalService : IOrderLocalService
         return new OrderCountsDto(active, ready, byStatus);
     }
 
+    public async Task<CustomerOwedDto> GetOwedForCustomerAsync(
+        string businessId,
+        string customerId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(businessId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerId);
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+
+        var orders = await db.Orders.AsNoTracking()
+            .Where(o => o.BusinessId == businessId && o.CustomerId == customerId && o.Status != OrderStatus.Cancelled)
+            .Select(o => new { o.Id, o.TotalAmount })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (orders.Count == 0)
+        {
+            return new CustomerOwedDto(0m, 0);
+        }
+
+        var orderIds = orders.Select(o => o.Id).ToList();
+        var paidByOrder = await db.Payments.AsNoTracking()
+            .Where(p => p.BusinessId == businessId && orderIds.Contains(p.OrderId) && !p.IsVoided)
+            .GroupBy(p => p.OrderId)
+            .Select(g => new { OrderId = g.Key, Paid = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.OrderId, x => x.Paid, cancellationToken).ConfigureAwait(false);
+
+        // Same rule as the web owed list: only positive balances count; overpayments never net off.
+        var balances = orders
+            .Select(o => o.TotalAmount - (paidByOrder.TryGetValue(o.Id, out var paid) ? paid : 0m))
+            .Where(b => b > 0)
+            .ToList();
+        return new CustomerOwedDto(balances.Sum(), balances.Count);
+    }
+
     public async Task<RecordResult<OrderDetailDto>> SaveAsync(
         string businessId,
         CreateOrderRequest request,

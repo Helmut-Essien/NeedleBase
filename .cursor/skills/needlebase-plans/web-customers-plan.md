@@ -6,7 +6,7 @@ Why: the web Customers page is a searchable list only — there is **no customer
 
 ## 1. Scope
 
-**Phone keeps (simple):** search, call, WhatsApp, customer detail with measurements and orders, add/edit customer, add measurements. No change. (Optional later: the "Owes GH₵ X" line from web-owes-plan OW7.)
+**Phone keeps (simple):** search, call, WhatsApp, customer detail with measurements and orders, add/edit customer, add measurements. No change. (The "Owes GH₵ X across N orders" line from web-owes-plan OW7 is built, 2 Dec 2026.)
 
 **Web adds:**
 - **Customer details page** `/Customers/Details/{id}` (Starter+): name, phone (`FormatPhone`), email (Owner/Manager), notes (Owner/Manager), WhatsApp and email consent state (changed through Edit customer, WC2, which records who and when like the phone), buttons "New order", "Record payment" (Owner/Manager) and "Edit customer" from the web create forms (WC2–WC4), first order date, last visit (latest order or payment), lifetime spend (non-voided payments, Owner/Manager), number of orders, current balance with link to the statement, orders table (newest first, status, due, total, balance), payments table (Owner/Manager), measurements summary (latest profile per garment; read-only — measurements stay phone-only). If WC2 shipped a minimal details page first, C2 replaces it.
