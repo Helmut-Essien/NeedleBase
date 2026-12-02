@@ -243,6 +243,24 @@ public class RecordPaymentTests
     }
 
     [Fact]
+    public async Task Overpaid_ShowsOverpaid_NoRecordForm()
+    {
+        // WC6: an offline phone paid an order the web had settled — the extra shows as overpaid, never a form.
+        var api = new FakeApi
+        {
+            OrderPayments = () => ApiResult<OrderPaymentsDto>.Ok(new OrderPaymentsDto("o1", "New", 100m, 150m, []))
+        };
+        var page = Page(api);
+        await page.OnGetAsync(default);
+        Assert.False(page.ShowForm);
+
+        var details = Pages.With(new DetailsModel(api) { Id = "o1" }, "Owner", "/Orders/Details");
+        await details.OnGetAsync(default);
+        Assert.Contains("overpaid", details.Payments!.BalanceDisplay);
+        Assert.False(details.CanRecordPayment);
+    }
+
+    [Fact]
     public async Task OrderDetails_RecordButton_FollowsBalanceAndReadOnly()
     {
         var api = new FakeApi();

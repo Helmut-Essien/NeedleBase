@@ -122,17 +122,34 @@ public class VoidCancelTests
     }
 
     [Fact]
-    public async Task VoidPost_ApiFailure_KeepsPage_WithMessage()
+    public async Task VoidPost_Stale_GetsFriendlyConflictCopy()
     {
+        // WC6: a phone changed the payment first — the web explains in the plan's words, not raw Api text.
         var api = ApiWithPayment();
         api.VoidPayment = (_, _) => ApiResult<PaymentDto>.Fail(new ApiProblem(
-            409, "STALE_UPDATE", null, "This payment changed on another device.", new Dictionary<string, string[]>()));
+            409, "STALE_UPDATE", null, "Changed by someone else since you opened it.", new Dictionary<string, string[]>()));
         var page = VoidPage(api);
 
         var result = await page.OnPostAsync(default);
 
         Assert.IsType<PageResult>(result);
-        Assert.Equal("This payment changed on another device.", page.FormError);
+        Assert.Contains("changed on another device", page.FormError);
+        Assert.Contains("latest version", page.FormError);
+        Assert.Null(page.PageError); // no duplicate banner
+    }
+
+    [Fact]
+    public async Task VoidPost_ApiFailure_KeepsPage_WithMessage()
+    {
+        var api = ApiWithPayment();
+        api.VoidPayment = (_, _) => ApiResult<PaymentDto>.Fail(new ApiProblem(
+            400, "PAYMENT_INVALID", null, "Check the amount and how the customer paid.", new Dictionary<string, string[]>()));
+        var page = VoidPage(api);
+
+        var result = await page.OnPostAsync(default);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("Check the amount and how the customer paid.", page.FormError);
         Assert.Null(page.PageError); // no duplicate banner
     }
 

@@ -114,6 +114,10 @@ Use step 6 of the single checklist in [needlebase-domain](../needlebase-domain/S
 - `src/NeedleBase.Application/Contracts/.../Sync*.cs`
 - `src/NeedleBase.Api` sync endpoints / Infrastructure sync services
 
+## Web-created rows on pull (WC6, 2 Dec 2026) [tests]
+
+The website writes through the plain REST endpoints (no web sync). `tests/NeedleBase.Api.Tests/WebCreatedPullTests.cs` proves REST-created customers, orders and payments arrive intact on a sync pull, that a REST void and cancel show up on the next pull from the saved cursor, and that a REST customer delete arrives as a tombstone. The class sits in the `SyncEpoch` collection and waits out epoch re-stamps like the endpoint tests.
+
 ## Third audit (21 Oct 2026) [code]
 - **Triggers**: start/login, connectivity back, local save (2 s debounce), manual Sync now, **app foreground** (`Window.Activated` → `SyncService.OnForeground`, throttled to once per 30 s, skipped during backoff/blocked/session-expired) and a **10 min foreground timer** (stopped on `Window.Stopped`). **Pull-to-refresh** on Customers/Orders runs `SyncForRefreshAsync` (Sync now, waits ≤15 s) before reloading.
 - **Access revoked**: refresh returning `ACCOUNT_DEACTIVATED` / `NO_MEMBERSHIP` stores `access_revoked` (secure storage; survives a kill). `AccessRevokedService` (startup, or `SyncService.AccessRevoked` after a 401) stops sync and waits, tells the user how many unsynced changes are lost, wipes the DB + session (`WipeRevokedAccessAsync`), then shows Login. Only a definite server answer sets the flag, so offline never wipes. Plain expiry (other 401 codes) keeps data as before.

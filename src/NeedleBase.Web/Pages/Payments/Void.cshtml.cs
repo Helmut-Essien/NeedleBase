@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Mvc;
+using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Licensing;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Licensing;
@@ -135,7 +136,9 @@ public class VoidModel : AppPageModel
 
         await LoadContextAsync(cancellationToken); // fresh copy for the retry
         FailForm(result);
-        FormError = result.Message;
+        FormError = result.Code == StaleUpdate.Code
+            ? "This payment was changed on another device. The page now shows the latest version — check it, then try again if you still need to."
+            : result.Message;
         PageError = null; // the form alert carries the message; the page banner would repeat it
         return Page();
     }
