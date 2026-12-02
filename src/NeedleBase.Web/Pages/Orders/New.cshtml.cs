@@ -122,6 +122,9 @@ public class NewModel : AppPageModel
     public async Task<IActionResult> OnPostModeAsync(string mode, CancellationToken cancellationToken)
     {
         CustomerMode = mode == "new" ? "new" : "pick";
+        // The request itself posted the previous mode; without this the rendered hidden
+        // field echoes the attempted (old) value and the switch never sticks (J8b).
+        ModelState.Remove(nameof(CustomerMode));
         await PrepareAsync(cancellationToken);
         return Page();
     }

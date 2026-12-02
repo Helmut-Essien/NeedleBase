@@ -19,7 +19,7 @@
 @if (Model.ShowForm)
 {
     <div class="nb-order-grid">
-        <form method="post" novalidate class="nb-card" id="order-form">
+        <form method="post" asp-page="/Orders/New" novalidate class="nb-card" id="order-form">
             <input type="hidden" asp-for="ClientId" />
             <input type="hidden" asp-for="CustomerClientId" />
             <input type="hidden" asp-for="DepositClientId" />

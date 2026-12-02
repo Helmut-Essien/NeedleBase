@@ -60,6 +60,16 @@ public class IndexModel : PageModel
 }
 ```
 
+## Create forms (WC1–WC7, built 2 Dec 2026)
+
+The web can create customers and orders (with deposit), record and void payments and cancel orders — **online-only**, through the same Api rules as phone sync; **measurements stay phone-only** (the web shows them read-only). Detail: [web-plan §5A](../needlebase-plans/web-plan.md); journey J8b ([journeys.md](../needlebase-uiux/journeys.md)) ran the whole desk flow in Chrome.
+
+Form lessons paid for in J8b — all three were invisible to page-model tests (which skip antiforgery) and GET-only render tests:
+
+- **Every POST form must render its own antiforgery token.** `/Orders/New` shipped without one; a real browser submit got the friendly 400. Verify against served HTML (`RenderTests.Every_post_form_carries_an_antiforgery_token`); never hand-add a token in a curl smoke — a token borrowed from another form on the page (e.g. the layout logout form) validates too, and masks the bug.
+- **A form mixing handler buttons with a default submit needs a pinned clean action** (`asp-page="/Orders/New"`): after a Mode/Find post the address bar carries `?handler=…`, and an action-less form posts Save to that URL, where the stale handler swallows it.
+- **A handler that changes a bound property must clear ModelState** (`ModelState.Remove(nameof(CustomerMode))`), or `asp-for` re-renders the attempted (old) value and the change silently doesn't stick.
+
 ## Services to include
 
 - `ApiAuthService` — login, refresh, current user/business (the `AuthApi` client adds the browser IP as X-Forwarded-For via `ForwardClientIpHandler`, so the Api's per-IP limits and login throttle see each visitor; a 429 `LOGIN_THROTTLED` shows the shared `AuthErrorMessages` copy)  

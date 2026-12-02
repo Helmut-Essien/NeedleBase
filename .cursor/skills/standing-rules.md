@@ -23,6 +23,7 @@ dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror
 ```
 
 - All tests must pass.
+- Verify web form posts the way a browser sends them: the rendered form must carry its own antiforgery token (check the served HTML). Never hand-add a token to a curl smoke — page-model tests skip antiforgery, and a token borrowed from another form on the page validates too, so the smoke passes while real submits fail (J8b, 2 Dec 2026).
 
 ## Product copy
 

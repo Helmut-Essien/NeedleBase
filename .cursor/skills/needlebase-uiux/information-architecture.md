@@ -106,7 +106,7 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | Nav item | Purpose |
 |----------|---------|
 | **Dashboard** | Active/overdue, deadlines, balances, recent payments, workload by status, activity, quick actions |
-| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes). No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders. Web customer detail page is planned (see below) |
+| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes). No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders. Web customer detail page built (WC2) |
 | **Measurements** | Cross-customer measurement work + templates; deep link from customer |
 | **Orders** | Filterable table; detail; bulk useful actions |
 | **Production** | Board grouped by status; assignment; fitting/delivery calendar |
@@ -116,14 +116,14 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | **Expenses** | Money out by month, category or order; record an expense; detail with void (kept in the records) |
 | **Settings** | Business, units, currency, notifications, licence (usage meters not built on the phone), sync diagnostics |
 
-### Planned web additions (decided 1 Dec 2026; D1–D3 + Who owes me list built)
+### Web additions (decided 1 Dec 2026; D1–D3, Who owes me and web create built)
 
-From [web-plan.md](../needlebase-plans/web-plan.md). **Mostly planned** — only describe built pieces as existing (`/Money/Owed` list is built; reminders/statement/CSV and the other rows below are not). Rule: counter/offline work stays on the phone; the web can also create and record, but is online-only. **Activity is web-only on purpose** (a review task). Measurements are still edited only on the phone; the web shows them read-only. Plan gates: **Starter** = viewing, create forms, import, Who owes me + reminder drafts, board basics; **`OfficeTools`** (Workshop, Production) = printable/exportable layouts and the office extras; **`ShopDisplay`** (Production) = shop TV view.
+From [web-plan.md](../needlebase-plans/web-plan.md). **Built and planned mix** — only describe built pieces as existing (Who owes me OW1–OW7 and web create WC1–WC7 are built; the remaining rows below are not). Rule: counter/offline work stays on the phone; **the web can create and record, but is online-only; measurements are phone-only** — edited only on the phone, shown read-only on the web. **Activity is web-only on purpose** (a review task). Plan gates: **Starter** = viewing, create forms, import, Who owes me + reminder drafts, board basics; **`OfficeTools`** (Workshop, Production) = printable/exportable layouts and the office extras; **`ShopDisplay`** (Production) = shop TV view.
 
 | Planned item | Where | Who | Plan | Doc |
 |--------------|-------|-----|------|-----|
-| **Who owes me** (`/Money/Owed`) — **list built**; reminders, statement (`/Customers/Statement/{id}`), CSV not built | Sidebar under Payments | Owner/Manager | List Starter+ (Print needs `OfficeTools`); reminder drafts Starter+; statement/CSV `OfficeTools` | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) |
-| **New order** (`/Orders/New`), **New/Edit customer** (`/Customers/New`, `/Customers/Edit/{id}`), **Record payment**, void payment, cancel order | Buttons on Orders, Customers, Order details, Who owes me, customer page | Payments: Owner/Manager; orders/customers per API role rules (to verify vs phone) | Every paid plan | [web-plan.md §5A](../needlebase-plans/web-plan.md) |
+| **Who owes me** (`/Money/Owed`) — **built** (list, reminder drafts, statement at `/Customers/Statement/{id}`, statement PDF, owed CSV, dashboard Top owing, phone owed line) | Sidebar under Payments | Owner/Manager | List Starter+ (Print needs `OfficeTools`); reminder drafts Starter+; statement/CSV `OfficeTools` | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) |
+| **New order** (`/Orders/New`), **New/Edit customer** (`/Customers/New`, `/Customers/Edit/{id}`), **Record payment**, void payment, cancel order — **built (WC1–WC7; journey J8b run 2 Dec 2026)** | Buttons on Orders, Customers, Order details, Who owes me, customer page | Payments: Owner/Manager; orders/customers per API role rules (to verify vs phone) | Every paid plan | [web-plan.md §5A](../needlebase-plans/web-plan.md) |
 | **Customer details** (`/Customers/Details/{id}`), Regulars / Not seen lately (`/Customers/Insights`), **Import** (`/Customers/Import`) | Customers | Details: all (money for Owner/Manager); insights + import Owner/Manager | Details + import Starter+; insights `OfficeTools` | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Orders filters, bulk status/assign, Orders CSV | Orders | Bulk Owner/Manager | Filters Starter+; bulk/CSV `OfficeTools` | web-plan §5 |
 | Morning view (Dashboard: due today, overdue, fittings today, ready not collected, top owing) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; full `OfficeTools` | web-plan §6 |
