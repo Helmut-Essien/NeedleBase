@@ -4207,3 +4207,7 @@ No temp/sentinel files created by this run. `git status --porcelain` after commi
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. WC1 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Next in the web track: WC2 (new/edit customer forms).
+
+## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
+Range `origin/PlanNameCatalogue..HEAD` = `eaf51a7` (WC1) + `c647743` (review record), both fully reviewed and gated earlier in this session (record above). Discovery carried forward unchanged. Committed-tree checks via `git show`: six write methods delegate to `SendAsync<T>` with `Uri.EscapeDataString` ids; Expenses create form uses `ClientIds.New()`/`KeepOrNew`; log commit touches only `REVIEW_LOG.md`. Build (0/0) and full suite (1,878) ran on this identical code tree earlier in the session (only `REVIEW_LOG.md` changed after); affected project re-run now on the committed tree: Web.Tests 312/312 PASS (includes `ApiClientTests`, `FormPatternTests`, Expenses page tests). The P3 recorded in the slice review (`FieldError` exact-match priority) stands as recorded; no new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
+**Status: COMPLETE.**
