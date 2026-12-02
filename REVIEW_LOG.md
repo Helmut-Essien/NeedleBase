@@ -4308,3 +4308,32 @@ Smoke servers (started by the slice work on Api 5036 / Web 5273) were killed and
 
 ### Status
 **COMPLETE WITH NOTES** — all mandatory gates PASS; F1 fixed in-slice; F2/F3 are recorded P3s. WC4 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Next: WC5 (void payment + cancel order).
+
+## Ralph Balanced — re-verify of unpushed WC4 commits — 2 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`; unpushed range `origin/PlanNameCatalogue..HEAD` = `7fe03bb` (WC4 slice, 23 files) + `d8a1583` (review record); `git diff 9d89b87..HEAD --stat` = 24 files, 1,106 insertions; working tree clean before and after. Commit authorization: granted by the Ralph prompt. No new files created by this run.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (`set -o pipefail`, log `/tmp/ralph-reverify-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh`, none touched |
+| Test | PASS (flake documented) | Full-solution run: 1,929/1,930 — the only failure was `EmailQueueTests.FailingMessage_DoesNotHoldUpTheNext_AndIsRetriedThenDropped` (`ReviewFixesTests.cs:111`, asserts a 250 ms send budget; "good mail took 784 ms" under full-solution load after the long clean build). It is pre-existing and **not in this diff** (`git diff --name-only` count 0). Standalone: the test passes 3/3 and the full Api suite passes 416/416 (also 416/416 twice during the slice review) |
+| Perf | N/A | Classification C (unchanged): on-demand A5 PDF render; 3 parallel page calls |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS | Committed `Record.cshtml.cs` POST flow re-read from `7fe03bb` (null-context guard, read-only → cancelled → balance order, over-balance copy at `Record.cshtml.cs:194`); `ReceiptPdfAsync` role gate first (`PaymentService.cs:246`); F1 fix verified inside the committed blob (`RecordPaymentTests.cs:79` now passes an empty dictionary) |
+| 2 Edge cases | PASS | No change from the slice review; nothing new surfaced re-reading the committed hunks |
+| 3 Security | PASS | Endpoint gates and other-shop 404 are covered by the committed Api tests (4/4 in suite); no secrets in `9d89b87..HEAD` (diff scan) |
+| 4 Senior dev | PASS | Commit contains exactly the 23 slice files (name list checked); no sentinel or scratch files; no lingering dev servers from the smoke (ports 5036/5273 verified closed) |
+| 5 UI/UX | PASS | Unchanged from slice review; render coverage for `/Payments/Record` (with and without `orderId`) passes in `RenderTests` |
+
+### Findings
+- **Open (out-of-slice, pre-existing):** the `EmailQueueTests` 250 ms timing assertion flakes under full-solution parallel load on this machine. It fails intermittently only in that loaded context and passes in isolation and in standalone suite runs. Not touched here (G5: stay in slice; the WC4 diff doesn't include it). If it keeps biting, a future run should either raise the budget or mark the test load-tolerant — owner's call.
+
+### Teardown
+No temp files or processes created by this run (logs at `/tmp/ralph-reverify-*.log` live outside the repo). `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build PASS; tests PASS with one documented out-of-slice timing flake; no new in-slice findings; the committed WC4 slice stands as reviewed. This re-verify record committed separately. Not pushed. Next: WC5 (void payment + cancel order).
