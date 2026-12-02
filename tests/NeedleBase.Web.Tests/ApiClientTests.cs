@@ -226,6 +226,48 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Write_methods_hit_their_routes_with_escaped_ids()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
+        await api.CreateOrderAsync(new CreateOrderRequest { Id = "o-new", CustomerId = "c1" });
+        await api.UpdateCustomerAsync("c/1", new NeedleBase.Application.Contracts.Customers.UpdateCustomerRequest("Efua", "+233245550123", null, null));
+        await api.RecordPaymentAsync("o1", new NeedleBase.Application.Contracts.Payments.RecordPaymentRequest { Id = "p1", Amount = 50m, Method = "Cash" });
+        await api.VoidPaymentAsync("p/1", new NeedleBase.Application.Contracts.Payments.VoidPaymentRequest { Reason = "Wrong amount" });
+        await api.SetEmailConsentAsync("c1", true);
+
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("api/orders", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Equal(HttpMethod.Put, handler.Requests[1].Method);
+        Assert.EndsWith("api/customers/c%2F1", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.Equal(HttpMethod.Post, handler.Requests[2].Method);
+        Assert.EndsWith("api/orders/o1/payments", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"id\":\"p1\"", handler.Bodies[2]);
+        Assert.Equal(HttpMethod.Post, handler.Requests[3].Method);
+        Assert.EndsWith("api/payments/p%2F1/void", handler.Requests[3].RequestUri!.AbsoluteUri);
+        Assert.Equal(HttpMethod.Put, handler.Requests[4].Method);
+        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[4].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"optedIn\":true", handler.Bodies[4]);
+    }
+
+    [Fact]
+    public async Task Create_customer_double_submit_sends_the_same_client_id()
+    {
+        const string saved = """{"id":"c-new","businessId":"b1","name":"Efua Mensah","phone":"+233245550123","notes":null,"photoRef":null,"createdAtUtc":"2026-12-02T09:00:00+00:00","dateModifiedUtc":"2026-12-02T09:00:00+00:00","measurementCount":0,"email":null}""";
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.Created, saved));
+        var request = new NeedleBase.Application.Contracts.Customers.CreateCustomerRequest(
+            "Efua Mensah", "+233245550123", null, null, id: "c-new");
+
+        // Double click / refresh re-post: the client sends the same id both times, so the Api replays the save.
+        var first = await api.CreateCustomerAsync(request);
+        var second = await api.CreateCustomerAsync(request);
+
+        Assert.True(first.IsSuccess && second.IsSuccess);
+        Assert.Equal("c-new", first.Value!.Id);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Bodies, body => Assert.Contains("\"id\":\"c-new\"", body));
+    }
+
+    [Fact]
     public async Task Activity_query_carries_filters_as_iso_dates()
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));

@@ -82,7 +82,7 @@ public class CreateModel : AppPageModel
     {
         OrderId = string.IsNullOrWhiteSpace(OrderId) ? null : OrderId.Trim();
         FromOrder = OrderId is not null;
-        ClientId = IdGenerator.NewId();
+        ClientId = ClientIds.New();
         SpentOn = TodayKey;
         return await PrepareAsync(cancellationToken) ?? Page();
     }
@@ -95,10 +95,7 @@ public class CreateModel : AppPageModel
             return await PrepareAsync(cancellationToken) ?? Page();
         }
 
-        if (string.IsNullOrWhiteSpace(ClientId) || ClientId.Length > FieldLimits.Id)
-        {
-            ClientId = IdGenerator.NewId();
-        }
+        ClientId = ClientIds.KeepOrNew(ClientId);
 
         var entry = Validate(out var amount, out var date);
         if (entry is null)
@@ -143,7 +140,7 @@ public class CreateModel : AppPageModel
                 break;
             case RecordErrorMessages.ExpenseConflict:
                 FormError = ConflictMessage;
-                ClientId = IdGenerator.NewId();
+                ClientId = ClientIds.New();
                 break;
             default:
                 FormError = result.Message;

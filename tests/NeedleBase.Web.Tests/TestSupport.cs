@@ -132,6 +132,34 @@ public sealed class FakeApi : INeedleBaseApi
     public Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseDto>> VoidExpenseAsync(string id, NeedleBase.Application.Contracts.Expenses.VoidExpenseRequest r, CancellationToken c = default)
     { Calls.Enqueue("void-expense:" + id); return Task.FromResult(VoidExpense(id, r)); }
     public Task<ApiResult<NeedleBase.Application.Contracts.Reports.MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken c = default) { Calls.Enqueue("report:" + month); return Task.FromResult(MonthlyReport(month)); }
+    // Web create forms (WC1): write calls, captured for assertions.
+    public ConcurrentQueue<CreateCustomerRequest> CreatedCustomers { get; } = new();
+    public ConcurrentQueue<CreateOrderRequest> CreatedOrders { get; } = new();
+    public ConcurrentQueue<RecordPaymentRequest> RecordedPayments { get; } = new();
+    public Func<CreateCustomerRequest, ApiResult<CustomerDetailDto>> CreateCustomer { get; set; } =
+        r => ApiResult<CustomerDetailDto>.Ok(Data.Customer(r.Id ?? "c-new", r.Name));
+    public Func<string, UpdateCustomerRequest, ApiResult<CustomerDetailDto>> UpdateCustomer { get; set; } =
+        (id, r) => ApiResult<CustomerDetailDto>.Ok(Data.Customer(id, r.Name));
+    public Func<CreateOrderRequest, ApiResult<OrderDetailDto>> CreateOrder { get; set; } =
+        r => ApiResult<OrderDetailDto>.Ok(Data.Detail(r.Id ?? "o-new"));
+    public Func<string, RecordPaymentRequest, ApiResult<PaymentDto>> RecordPayment { get; set; } =
+        (orderId, r) => ApiResult<PaymentDto>.Ok(Data.Payment(r.Id ?? "p-new", orderId, r.Amount, r.Method));
+    public Func<string, VoidPaymentRequest, ApiResult<PaymentDto>> VoidPayment { get; set; } =
+        (id, r) => ApiResult<PaymentDto>.Ok(Data.Payment(id, "o1", 100m, "Cash") with { IsVoided = true, VoidReason = r.Reason });
+    public Func<string, bool, ApiResult<CustomerEmailConsentDto>> EmailConsent { get; set; } =
+        (id, on) => ApiResult<CustomerEmailConsentDto>.Ok(new CustomerEmailConsentDto(id, on, "staff", Data.Modified, true));
+    public Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest r, CancellationToken c = default)
+    { Calls.Enqueue("create-customer"); CreatedCustomers.Enqueue(r); return Task.FromResult(CreateCustomer(r)); }
+    public Task<ApiResult<CustomerDetailDto>> UpdateCustomerAsync(string id, UpdateCustomerRequest r, CancellationToken c = default)
+    { Calls.Enqueue("update-customer:" + id); return Task.FromResult(UpdateCustomer(id, r)); }
+    public Task<ApiResult<CustomerEmailConsentDto>> SetEmailConsentAsync(string customerId, bool optedIn, CancellationToken c = default)
+    { Calls.Enqueue("email-consent:" + customerId); return Task.FromResult(EmailConsent(customerId, optedIn)); }
+    public Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest r, CancellationToken c = default)
+    { Calls.Enqueue("create-order"); CreatedOrders.Enqueue(r); return Task.FromResult(CreateOrder(r)); }
+    public Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest r, CancellationToken c = default)
+    { Calls.Enqueue("record-payment:" + orderId); RecordedPayments.Enqueue(r); return Task.FromResult(RecordPayment(orderId, r)); }
+    public Task<ApiResult<PaymentDto>> VoidPaymentAsync(string paymentId, VoidPaymentRequest r, CancellationToken c = default)
+    { Calls.Enqueue("void-payment:" + paymentId); return Task.FromResult(VoidPayment(paymentId, r)); }
     public AuditQuery? LastActivityQuery { get; private set; }
     public Task<ApiResult<PaginatedResponse<AuditEventDto>>> ListActivityAsync(AuditQuery q, CancellationToken c = default) { Calls.Enqueue("activity"); LastActivityQuery = q; return Task.FromResult(Activity(q)); }
 }
@@ -236,6 +264,12 @@ public static class Data
             "+233 24 555 9999", null, null, "All time",
             built.OpeningBalance, built.Lines, built.ClosingBalance, built.Orders);
     }
+
+    public static CustomerDetailDto Customer(string id, string name = "Efua Mensah") =>
+        new(id, "b1", name, "+233245550123", null, null, Modified, Modified, 0, "efua@example.test");
+
+    public static PaymentDto Payment(string id, string orderId = "o1", decimal amount = 100m, string method = "Cash") =>
+        new(id, orderId, "c1", amount, method, null, Modified, false, null, null, Modified, Modified);
 
     public static IReadOnlyList<NeedleBase.Application.Contracts.Owed.TopOwingCustomerDto> TopOwing() =>
     [

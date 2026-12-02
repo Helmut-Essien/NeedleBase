@@ -21,6 +21,9 @@ public interface INeedleBaseApi
 
     Task<ApiResult<OrderDetailDto>> GetOrderAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>New order (web create forms, WC1). The request's client id makes a re-post return the saved order.</summary>
+    Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default);
+
     Task<ApiResult<OrderDetailDto>> UpdateOrderAsync(string id, UpdateOrderRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiResult<OrderDetailDto>> UpdateOrderAssigneeAsync(string id, UpdateOrderAssigneeRequest request, CancellationToken cancellationToken = default);
@@ -29,6 +32,20 @@ public interface INeedleBaseApi
     Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>New customer (web create forms, WC1). The request's client id makes a re-post return the saved customer.</summary>
+    Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<CustomerDetailDto>> UpdateCustomerAsync(string id, UpdateCustomerRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Records the customer's email opt-in/out with who and when (Owner/Manager; allowed while read-only).</summary>
+    Task<ApiResult<CustomerEmailConsentDto>> SetEmailConsentAsync(string customerId, bool optedIn, CancellationToken cancellationToken = default);
+
+    /// <summary>Records a payment on an order (Owner/Manager). The request's client id makes a re-post safe.</summary>
+    Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Voids a payment; it stays on record and stops counting (Owner/Manager).</summary>
+    Task<ApiResult<PaymentDto>> VoidPaymentAsync(string paymentId, VoidPaymentRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
 

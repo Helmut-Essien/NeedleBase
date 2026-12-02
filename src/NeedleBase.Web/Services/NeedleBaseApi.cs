@@ -48,6 +48,9 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<OrderDetailDto>> GetOrderAsync(string id, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(id)}", null, cancellationToken);
 
+    public Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<OrderDetailDto>(HttpMethod.Post, "api/orders", request, cancellationToken);
+
     public Task<ApiResult<OrderDetailDto>> UpdateOrderAsync(string id, UpdateOrderRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Put, $"api/orders/{Uri.EscapeDataString(id)}", request, cancellationToken);
 
@@ -67,6 +70,22 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         Append(url, "search", search);
         return SendAsync<PaginatedResponse<CustomerListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
+
+    public Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDetailDto>(HttpMethod.Post, "api/customers", request, cancellationToken);
+
+    public Task<ApiResult<CustomerDetailDto>> UpdateCustomerAsync(string id, UpdateCustomerRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDetailDto>(HttpMethod.Put, $"api/customers/{Uri.EscapeDataString(id)}", request, cancellationToken);
+
+    public Task<ApiResult<CustomerEmailConsentDto>> SetEmailConsentAsync(string customerId, bool optedIn, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerEmailConsentDto>(HttpMethod.Put, $"api/customers/{Uri.EscapeDataString(customerId)}/email-consent",
+            new SetCustomerEmailConsentRequest { OptedIn = optedIn }, cancellationToken);
+
+    public Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<PaymentDto>(HttpMethod.Post, $"api/orders/{Uri.EscapeDataString(orderId)}/payments", request, cancellationToken);
+
+    public Task<ApiResult<PaymentDto>> VoidPaymentAsync(string paymentId, VoidPaymentRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<PaymentDto>(HttpMethod.Post, $"api/payments/{Uri.EscapeDataString(paymentId)}/void", request, cancellationToken);
 
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int page, int pageSize, CancellationToken cancellationToken = default) =>
         SendAsync<PaginatedResponse<PaymentListItemDto>>(HttpMethod.Get,
