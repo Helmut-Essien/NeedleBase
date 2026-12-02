@@ -4399,3 +4399,32 @@ Perf-run servers (started for the slice measurement on Api 5036/Web 5273) were k
 
 ### Status
 **COMPLETE WITH NOTES** — all mandatory gates PASS incl. the perf budget; no open P0/P1. WC6 slice committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Remaining in the group: WC7 (docs + J8b browser journey), which closes Create on the web.
+
+## Ralph Balanced — re-verify of unpushed WC6 commits — 2 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`; unpushed range `origin/PlanNameCatalogue..HEAD` = `34bb677` (WC6 slice, 10 files) + `166eda9` (review record) only — origin already holds everything through WC5. Working tree clean before and after. Commit authorization: granted by the Ralph prompt. No new files created by this run.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (`set -o pipefail`, log `/tmp/ralph-wc6re-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh`, none touched |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release` → exit 0; 1,948 tests, 0 failed (116/573/374/466/419; Api suite green in the combined run, no flake this time) |
+| Perf | PASS (carried) | Plan budget < 500 ms p95 measured in the WC6 slice run (worst 39.5 ms); the re-verified diff contains no timing-relevant code (one copy mapping + tests + docs) |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS | Committed `Void.cshtml.cs:140` carries the STALE → friendly-copy ternary exactly as reviewed; pull harness unchanged in `34bb677` |
+| 2 Edge cases | PASS | Nothing new; slice-review dismissals stand |
+| 3 Security | PASS | Slice commit contains exactly the 10 expected files; review commit touches only `REVIEW_LOG.md`; no secrets beyond the suite's fictional test credentials |
+| 4 Senior dev | PASS | Perf servers from the slice measurement are gone (ports 5036/5273 verified closed); skills-doc claims re-checked against the committed test file (`[Collection(SyncEpochCollection.Name)]` at `WebCreatedPullTests.cs:20`, named `email: email` at `:155`) |
+| 5 UI/UX | PASS | Single copy string, verified in the committed blob; consistent with the plan's conflict wording |
+
+### Findings
+- None new. Carried open item (out-of-slice): the `EmailQueueTests` 250 ms timing assertion remains load-sensitive in principle (green in this combined run and in standalone runs). Owner's call, untouched.
+
+### Teardown
+No temp files or processes created by this run (logs at `/tmp/ralph-wc6re-*.log`, outside the repo). `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE** — build/test/perf all PASS, no findings. This re-verify record committed separately. Not pushed. Remaining in the group: WC7 (docs + J8b browser journey), which closes Create on the web.
