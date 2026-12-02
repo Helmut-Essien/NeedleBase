@@ -4241,3 +4241,7 @@ Smoke servers (Api 5036, Web 5273) started and killed by this run; smoke custome
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. WC2 slice committed with the fixes (authorized by the Ralph prompt); this log committed separately. Not pushed. Next in the web track: WC3 (new order; role-parity check first).
+
+## Ralph Balanced re-verify — unpushed range (2 commits) — 2 Dec 2026
+Range `origin/PlanNameCatalogue..HEAD` = `1da80c6` (WC2) + `019ac34` (review record), both fully reviewed and gated earlier in this session (record above, incl. the live curl smoke and the two in-run fixes F1/F2). Discovery carried forward unchanged. Committed-tree checks via `git show`: `CanConsents` gate, `Task.WhenAll` parallel loads, 23-file slice scope; log commit touches only `REVIEW_LOG.md`. Build (0/0) and full suite (1,897) ran on this identical code tree earlier in the session (only `REVIEW_LOG.md` changed after); affected projects re-run now on the committed tree: Web.Tests 330/330 and `CustomerEndpointTests` 6/6 PASS. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
+**Status: COMPLETE.**
