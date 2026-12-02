@@ -4031,3 +4031,7 @@ No temp/sentinel files created (fixes edited slice files in place; pre-fix backu
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. Committed (authorized by the Ralph prompt); not pushed.
+
+## Ralph Balanced re-verify — unpushed range (1 commit) — 2 Dec 2026
+Range `origin/PlanNameCatalogue..HEAD` = `19a9d26` only (the OW4 slice above). Discovery carried forward unchanged. F1 (`Statement.cshtml:32-33` closed preset ranges) and F2 (`OwedService.cs:343` single entitlement read, `HasOfficeToolsAsync` gone) confirmed present in the committed tree via `git show`. Build (0/0) and full test suite (1,855) ran on this identical tree earlier in the session; statement slices re-run now: Api 12/12, Web 10/10, Application 11/11 PASS. No new or repeated findings; no open P0/P1. Teardown: no temp files created; tree clean.
+**Status: COMPLETE.**
