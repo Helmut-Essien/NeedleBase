@@ -3953,3 +3953,46 @@ No loop artifacts in the repo; backup outside the repo (`~/.cache/needlebase-ci/
 
 ### Status
 **COMPLETE WITH NOTES** — gates PASS; no open P0/P1. Commits: test + this record.
+
+---
+
+## Ralph Balanced — unpushed commits re-run #4 (OW3 range) — 2 Dec 2026
+
+### Discovery (re-run on named range)
+- Scope: `origin/PlanNameCatalogue..HEAD` = 6 commits (`3df9648`…`ddf13c3`); working tree clean at start. The one item open across runs 1–3 — real-Chrome click verification — hits the G8 stop rule if left unresolved again, so this run resolves it at runtime instead of re-recording it.
+- Runtime this run: Api (`:5036`) + Web (`:5272`) Release binaries (Development env, dev Postgres), seeded owner `ama@amastitches.dev`; headless Chrome 158 via raw CDP from Node 24. Commit **authorized**.
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | live Api: created customer + order (`unit:"cm"` is the wire value — first attempt with `"Centimetres"` correctly 400'd) | none in slice code | dev-data creation error was the probe's payload, not a product bug (Api tests use the constant) |
+| 2 Edge | PASS | `GET api/money/owed?customer=Browser` live | none | reminder text/subject/`Not reminded yet` exact on live server |
+| 3 Security | PASS | curl web login (antiforgery + `NeedleBaseAuth` cookie), Chrome with only the auth cookie set | none | login 302 → Dashboard; owed page 200 only with cookie |
+| 4 Senior | PASS | full gates (below) | class **B** unchanged | no code changed this run; only the plan doc's verification note |
+| 5 UI/UX | PASS | **headless Chrome (CDP)**: DOM hrefs, real Copy click, reload | **Open item from runs 1–3 RESOLVED** (below) | pressing Send inside WhatsApp/mail app is the owner's by design (tap-to-send) |
+
+### Runtime evidence (Pass 5)
+- BEFORE: `a[data-channel="whatsapp"].href = https://wa.me/233245550999?text=Hello%20Browser…GH₵%20300.00…order%20%237VPGZ2AY…`, `a[data-channel="email"].href = mailto:browsercheck@example.test?subject=Ama%20Stitches%3A…`, Copy button present.
+- Real click on Copy → button label became "Reminder copied. Paste it into your email." (clipboard feedback) and the site.js beacon posted (antiforgery + handler + Api audit).
+- Reload → `{ remindedToday: true, notReminded: false }`: the row shows "Reminded today".
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (Temurin) | exit 0 |
+| Lint | N/A | no lint/format step defined in repo | — |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` | Domain 116, Application 559, Web 288, Mobile 463, Api 405 — Failed: 0 (1,831) |
+| Perf | N/A | class B, no harness | — |
+
+### Findings
+**Fixed/Resolved:**
+- [UNVERIFIED → VERIFIED] Real-browser reminder loop (see Pass 5 evidence). `web-owes-plan.md` OW3 accept line updated; committed with this run's doc commit.
+**Dismissed:** all prior runs' items (production code untouched since `3df9648`).
+**Open:** none for OW3. (OW4 statement is next by plan, not started.)
+**Out-of-scope:** OW4+.
+
+### Teardown
+Stopped the Api/Web processes started here; deleted the browser-check customer/order through the Api (204/204); removed `/tmp/nb-ow3-check` (incl. Chrome profile, cookies, probe script). Docker Postgres left running (shared dev/test infra from earlier runs). Working tree clean after commits.
+
+### Status
+**COMPLETE** — gates PASS; no open P0/P1; OW3's browser verification finally done at runtime.
