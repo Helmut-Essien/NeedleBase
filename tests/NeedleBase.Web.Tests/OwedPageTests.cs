@@ -177,6 +177,32 @@ public class OwedRenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
+    public async Task ReminderBeacon_OverHttp_NeedsAntiforgery_ThenRecords()
+    {
+        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Role", BusinessRole.Owner);
+        using var getResponse = await client.GetAsync("/Money/Owed");
+        var html = System.Net.WebUtility.HtmlDecode(await getResponse.Content.ReadAsStringAsync());
+        var marker = "name=\"__RequestVerificationToken\"";
+        var at = html.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(at >= 0, "No antiforgery token on the page for the reminder beacon.");
+        var valueAt = html.IndexOf("value=\"", at, StringComparison.Ordinal) + "value=\"".Length;
+        var token = html[valueAt..html.IndexOf('"', valueAt)];
+
+        using var noToken = await client.PostAsync("/Money/Owed?handler=Reminder",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("customerId", "c1"), new KeyValuePair<string, string>("channel", "whatsapp")]));
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, noToken.StatusCode);
+
+        using var ok = await client.PostAsync("/Money/Owed?handler=Reminder",
+            new FormUrlEncodedContent([
+                new KeyValuePair<string, string>("__RequestVerificationToken", token),
+                new KeyValuePair<string, string>("customerId", "c1"),
+                new KeyValuePair<string, string>("channel", "whatsapp")]));
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, ok.StatusCode);
+        Assert.Contains(_factory.Api.Reminders, r => r == ("c1", "whatsapp"));
+    }
+
+    [Fact]
     public async Task WhatsAppOptOut_ShowsCallInsteadOfReminder()
     {
         _factory.Api.Owed = _ => ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>.Ok(
