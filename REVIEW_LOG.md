@@ -3834,3 +3834,47 @@ No `.cursor/ralph/` created. No temp/sentinel files in the repo. Backups only un
 
 ### Status
 **COMPLETE** — OW2 committed `3f86505`; mandatory gates PASS; no open P0/P1.
+
+---
+
+## Ralph Balanced — web-owes OW3 (reminders) — 2 Dec 2026
+
+### Discovery (Step 0)
+- Repo: `/home/helmut/Documents/My Projects/NeedleBase`; branch `PlanNameCatalogue`; slice = OW3 working-tree diff (24 modified + 2 untracked at snapshot)
+- Commands (from `.github/workflows/ci.yml` + standing rules): build `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror`; tests `dotnet test` per project. No lint/format step exists in CI (`grep -c format .github/workflows/ci.yml` = 0; code-gaps G3 records format not enforced)
+- Projects touched: Application, Api, Infrastructure (AuditLog only), Web, Application/Api/Web tests
+- Runtime: Postgres `:5435` up (docker); Chrome present; builds run with `JAVA_HOME=$HOME/.local/jdks/jdk-17.0.21.1+2` (Temurin; Ubuntu JDK `17.0.21.0.3` triggers the pre-existing Android XA0033 — fixed on the machine earlier today); commit: **authorized** (Ralph Balanced prompt)
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | git diff read (server + web), OwedService/MoneyController flow | none | `request!` safe: `RecordReminderAsync` validates channel/id before controller dereferences (MoneyController.Reminder) |
+| 2 Edge | PASS | OwedReminderTests (single/multi/capped refs, blank name/shop, future reminder, channels) | P2 High: no evidence the beacon antiforgery token renders → fixed (below) | orderCount>refs ellipsis; TextCut 1000 cap; Accra-day labels |
+| 3 Security | PASS | MoneyController/ApiProblems, tenant-filtered `Customers.AnyAsync`, Razor encoding | none | Tailor 403 `MONEY_FORBIDDEN` + unknown/foreign customer 404 (Api tests); audit summary has no names/phones; bearer API = no CSRF surface; beacon POST antiforgery-protected |
+| 4 Senior | PASS | diff vs OW1/OW2 patterns, index check `(BusinessId, CustomerId, OccurredAtUtc)` in ApplicationDbContext | class **B** (list endpoint): +2 indexed queries/page, no N+1; additive DTO/endpoint; no migration; no perf harness in repo → measurement N/A-limited | Businesses scoped by explicit own-BusinessId (no tenant filter exists); AuditEntry CustomerId/OrderId additive-optional |
+| 5 UI/UX | PASS | Index.cshtml, site.css grid, site.js beacon/copy, OwedRenderTests | P2 above (shared with Pass 2) | named links (`aria-label` with customer name); opt-out/landline → Call; selectable-text fallback; Reminded hidden <md like Last payment |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=…temurin… dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `0 Error(s)` (exit 0 under -warnaserror ⇒ 0 warnings) |
+| Lint | N/A | no lint/format command defined in repo (evidence above) | — |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` | Domain 116, Application 559, Web 287, Mobile 463, Api 404 — Failed: 0 (1,829) |
+| Perf | N/A | class B, no harness exists | noted, indexed queries only |
+
+### Findings
+**Fixed:**
+- P2 High — beacon evidence gap: `site.js` logs a reminder via `fetch(?handler=Reminder)` using the `#nb-reminder-log` form's `__RequestVerificationToken`; nothing proved the token renders, so logging could have failed silently forever. Added assertions to `OwedPageTests.Reminders_RenderWhatsAppEmailCopyAndReminded` (`id="nb-reminder-log"` + `__RequestVerificationToken` in HTML); render tests 5/5 PASS, full Web suite 287 PASS.
+**Dismissed:**
+- Page handler swallows API failures (204 anyway) — intentional best-effort, mirrors `Orders/Details.OnPostWhatsAppAsync`; the draft link itself already opened.
+- Cross-shop reminder target — `OwedService.RecordReminderAsync` checks the tenant-filtered `Customers` set, so a foreign id is the same 404 as unknown (Api test covers unknown; filter is the G1-tested fail-closed filter).
+- Email draft shown without email opt-in — decided W12 (owner sends from her own mail app); automatic NeedleBase emails unchanged.
+**Open (non-blocking):**
+- [UNVERIFIED] Real-Chrome click-through (wa.me / default mail app / "Reminded today" after refresh) — hrefs + handler covered by tests; journey J8 runs at OW6 (web-owes-plan.md updated to say so).
+**Out-of-scope:** OW4 statement, OW5 PDF/CSV, OW6 dashboard feed, photos 7c.
+
+### Teardown
+No `.cursor/ralph/` or sentinel/temp files were created in the repo this run. Backups live outside the repo (`~/.cache/needlebase-ci/backups/ow3-reminders-*`). Working tree clean after the commits below.
+
+### Status
+**COMPLETE WITH NOTES** — OW3 committed `3df9648`; mandatory gates PASS; no open P0/P1; one [UNVERIFIED] manual browser check deferred to J8/OW6 by plan.
