@@ -4461,3 +4461,35 @@ Dev Api/Web started by this run were killed; ports 5036/5273/9223 verified close
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, no open P0/P1. WC7 committed (authorized by the Ralph prompt); this log committed separately. Not pushed. Create on the web (WC1–WC7) is complete; the next plan groups (Orders filters/bulk/morning view → Reports → Production → Customers → Staff → Expenses extras) and order photos (7c) start only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed WC7 commits — 3 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`; unpushed range `origin/PlanNameCatalogue..HEAD` = `1203e83` (WC7 slice, 10 files) + `f95bf54` (review record) only. Working tree clean before. Commit authorization: granted by the Ralph prompt. Performance classification: C (one form attribute + one `ModelState.Remove` + tests/docs; no hot path).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (log `/tmp/ralph-wc7re-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | `.github/workflows/ci.yml` defines build+test only; shellcheck covers `scripts/*.sh`, none touched by the slice |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` (log `/tmp/ralph-wc7re-tests.log`) → exit 0; 1,958 tests, 0 failed (116/573/384/466/419); Web suite re-run after the doc fix: 384/384 |
+| Perf | N/A (class C) | Production diff is one form attribute + one `ModelState.Remove` — no API, query or render-volume change; no measurement warranted |
+
+### Pass ledger
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS | `New.cshtml:22` `asp-page="/Orders/New"` pins action + token injection; `New.cshtml.cs:125` `ModelState.Remove(nameof(CustomerMode))` (property at `:39`); Find/AddLine/RemoveLine (`:132-153`) mutate no bound scalar re-rendered by `asp-for` |
+| 2 Edge cases | PASS | Mode ternary defaults unknown `mode` values to `pick`; token theory guards unclosed forms per page (`RenderTests.cs:160-162`) |
+| 3 Security | PASS | Diff secrets scan empty beyond `__RequestVerificationToken`; the fix strengthens CSRF (form was unsubmittable, not unprotected-but-accepted); no contract/auth changes |
+| 4 Senior dev | PASS after F1 fix | No API/DTO/migration changes; 1,958 tests green; F1 below |
+| 5 UI/UX | PASS | No visual/semantic markup change (action attribute + hidden token); existing labels/ARIA untouched; live J8b browser run carried from the slice run (24/24), not re-run here |
+
+### Findings
+- **Fixed F1 (P2, High):** `.cursor/skills/needlebase-web/SKILL.md:102` still read "Create on the web WC1–WC6 built … WC7 … still planned" and "Who owes me OW1–OW4 built", contradicting the Create-forms section the WC7 commit itself added (`:63`, WC1–WC7 built) and the same paragraph's OW1–OW7-complete clause. Fixed in `4c375fc` (WC1–WC7 / OW1–OW7 built).
+- **Carried F2 (P3, recorded):** the token theory's `/Payments/Void` case asserts only the shell form under FakeApi defaults; the real Void form is covered by the live Chrome runs. Untouched.
+- **Carried F3 (P4, dismissed):** `needlebase-plans/SKILL.md` web-extras header still opens "not started" (historical plan framing; the Progress sentence in the same paragraph carries current status). Untouched per the prior run's dismissal.
+- No P0/P1.
+
+### Teardown
+This run started the `needlebase-postgres-1` container for the Api tests (port 5435 was closed before) and stopped it again afterwards. Logs live in `/tmp/ralph-wc7re-*.log` (outside the repo); backups in `~/.cache/needlebase-ci/backups/ralph-wc7re-20261203192403/`. No `.cursor/ralph/` sentinels created. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE WITH NOTES** — all mandatory gates PASS, no open P0/P1; notes are the carried P3/P4 above and J8b carried (not re-run in Chrome this run; the mode-switch POST is covered end-to-end by `RenderTests.Posting_the_mode_switch_sticks_and_stays_submittable`). Fix committed (`4c375fc`, authorized by the Ralph prompt); this log committed separately. Not pushed.
