@@ -140,11 +140,19 @@ public interface INeedleBaseApi
         string id, NeedleBase.Application.Contracts.Expenses.VoidExpenseRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Order list filters (server-side paging/filtering).</summary>
+/// <summary>Order list filters (server-side paging/filtering; O1/O2 date and money filters as query text).</summary>
 public sealed record OrderQuery(
     int Page = 1,
     int PageSize = PaginationDefaults.DefaultPageSize,
     string? Search = null,
     string? Status = null,
     string? Sort = null,
-    string? AssignedTo = null);
+    string? AssignedTo = null,
+    string? DueFrom = null,
+    string? DueTo = null,
+    string? CreatedFrom = null,
+    string? CreatedTo = null,
+    decimal? MinTotal = null,
+    decimal? MaxTotal = null,
+    bool HasBalance = false,
+    bool Overdue = false);

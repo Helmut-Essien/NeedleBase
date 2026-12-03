@@ -42,6 +42,30 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         Append(url, "status", query.Status);
         Append(url, "sort", query.Sort);
         Append(url, "assignedTo", query.AssignedTo);
+        Append(url, "dueFrom", query.DueFrom);
+        Append(url, "dueTo", query.DueTo);
+        Append(url, "createdFrom", query.CreatedFrom);
+        Append(url, "createdTo", query.CreatedTo);
+        if (query.MinTotal is { } minTotal)
+        {
+            Append(url, "minTotal", minTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.MaxTotal is { } maxTotal)
+        {
+            Append(url, "maxTotal", maxTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.HasBalance)
+        {
+            Append(url, "hasBalance", "true");
+        }
+
+        if (query.Overdue)
+        {
+            Append(url, "overdue", "true");
+        }
+
         return SendAsync<PaginatedResponse<OrderListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 

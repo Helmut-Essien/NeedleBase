@@ -636,7 +636,9 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 .form-control::placeholder { color: var(--nb-text-tertiary); }
 .form-label { font-weight: 500; font-size: 0.8125rem; color: var(--nb-text-secondary); margin-bottom: 0.375rem; }
 .nb-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-bottom: 2rem; padding: 1.25rem 1.5rem; border-radius: var(--nb-radius); border: 1px solid var(--nb-edge); box-shadow: var(--nb-raise); }
-.nb-filters > div { flex: 1 1 11rem; min-width: 0; }
+.nb-filters > div, .nb-filters > fieldset { flex: 1 1 11rem; min-width: 0; }
+.nb-filter-group { border: 0; margin: 0; padding: 0; }
+.nb-filter-group legend { float: none; width: auto; }
 .nb-filters > div:first-child { flex-basis: 16rem; }
 .nb-filters__actions { display: flex; gap: 0.5rem; flex: 0 0 auto !important; }
 .alert { border-radius: var(--nb-radius-sm); border: 1px solid var(--nb-edge); }
@@ -741,6 +743,13 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
   * { box-shadow: none !important; }
   .nb-card, .nb-stat, .nb-hero, .nb-list, .nb-table, .nb-board__col, .nb-legal, .nb-empty { border: 1px solid #999; break-inside: avoid; }
   a { color: #000; text-decoration: none; }
+  /* OfficeTools lists (O2): print as a plain table even when the screen showed cards; Starter gets no such class. */
+  .nb-print-clean { display: table; width: 100%; }
+  .nb-print-clean thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .nb-print-clean tr { display: table-row; padding: 0; border: 0; box-shadow: none; }
+  .nb-print-clean td, .nb-print-clean th { display: table-cell !important; text-align: left; }
+  .nb-print-clean td.text-end, .nb-print-clean th.text-end { text-align: right; }
+  .nb-print-clean td::before { content: none; }
 }
 @media (max-width: 767.98px) {
   .nb-list__row { flex-wrap: wrap; }

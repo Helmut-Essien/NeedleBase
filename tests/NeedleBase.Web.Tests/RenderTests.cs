@@ -167,6 +167,39 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
+    public async Task Orders_page_renders_the_o2_filter_controls()
+    {
+        var (status, html) = await GetAsync("/Orders", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("name=\"status\"", html);
+        Assert.Contains("value=\"Sewing\"", html);
+        Assert.Contains("name=\"dueFrom\"", html);
+        Assert.Contains("name=\"createdTo\"", html);
+        Assert.Contains("name=\"minTotal\"", html);
+        Assert.Contains("name=\"hasBalance\"", html);
+        Assert.Contains("name=\"overdue\"", html);
+        Assert.Contains("name=\"sort\"", html);
+        Assert.Contains("Apply filters", html);
+
+        // Tailors never see the money filter.
+        var (_, tailorHtml) = await GetAsync("/Orders", BusinessRole.Tailor);
+        Assert.DoesNotContain("name=\"hasBalance\"", tailorHtml);
+    }
+
+    [Fact]
+    public async Task Orders_query_string_binds_the_o2_filters()
+    {
+        // Through the real pipeline: repeated status values, the overdue flag and a due date
+        // in the URL must reach the Api query (a binding-name mismatch would drop them silently).
+        var (status, _) = await GetAsync("/Orders?status=New&status=Sewing&overdue=true&dueFrom=2026-12-01", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        var q = _factory.Api.OrderQueries.Last();
+        Assert.Equal("New,Sewing", q.Status);
+        Assert.True(q.Overdue);
+        Assert.Equal("2026-12-01", q.DueFrom);
+    }
+
+    [Fact]
     public async Task Signed_in_home_redirects_to_dashboard()
     {
         var (status, _) = await GetAsync("/", BusinessRole.Owner);

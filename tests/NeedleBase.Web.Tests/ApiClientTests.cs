@@ -54,6 +54,18 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Orders_query_sends_o1_filters()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));
+        await api.ListOrdersAsync(new OrderQuery(1, 20, null, "New,Sewing", "total", null,
+            "2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", 100.5m, 900m, HasBalance: true, Overdue: true));
+        var uri = handler.Requests.Single().RequestUri!.AbsoluteUri;
+        Assert.Contains("&status=New%2CSewing&sort=total", uri);
+        Assert.Contains("&dueFrom=2026-12-01&dueTo=2026-12-03&createdFrom=2026-11-01&createdTo=2026-11-30", uri);
+        Assert.Contains("&minTotal=100.5&maxTotal=900&hasBalance=true&overdue=true", uri);
+    }
+
+    [Fact]
     public async Task Blank_filters_are_not_sent()
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));
