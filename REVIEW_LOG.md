@@ -4524,3 +4524,33 @@ This run started the `needlebase-postgres-1` container for the Api tests and sto
 
 ### Status
 **COMPLETE WITH NOTES** — all mandatory gates PASS, no open P0/P1; note is the class-B perf measurement limit above. Slice committed `83f3448` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O2 (web filter UI + print stylesheet), only when the user asks.
+
+## Ralph Balanced — O2 slice (orders filter UI + print stylesheet) — 3 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `86c9d39`; working tree = O2 slice, 9 files: `Orders/Index.cshtml(.cs)`, `INeedleBaseApi.cs`/`NeedleBaseApi.cs` (`OrderQuery`), `site.css`, Web tests (`ApiClientTests`, `PageModelTests`, `RenderTests`), `web-plan.md`. Commit authorization: granted by the Ralph prompt. Performance classification: C (one extra small staff-names call per page load; orders + licence in parallel; no hot-path or volume change; no web page-load timing harness exists).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (log `/tmp/ralph-o2-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | CI shellcheck covers `scripts/*.sh`; 0 in slice |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` (log `/tmp/ralph-o2-tests.log`) → exit 0; 1,978 tests, 0 failed (116/573/390/466/433; Web 389→390 with the F1 regression test) |
+| Perf | N/A (class C) | See classification above |
+
+### Pass ledger
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS after F1 | F1 below: proven failing → fixed → `Orders_*` test filter 8/8 green |
+| 2 Edge cases | PASS | Reversed date/total ranges dropped on the page (`NormalizeFilters`), unknown statuses/sorts dropped, `open` mixed with real statuses removed; covered in `PageModelTests` |
+| 3 Security | PASS | Diff secrets scan empty; balance filter hidden for Tailors in the view and forced off in the page model (Api also ignores it); `CanPrint` comes from the server subscription DTO |
+| 4 Senior dev | PASS (class C) | `OrderQuery` extended with defaulted parameters — existing positional/named callers unchanged; no API/DTO change in this chunk |
+| 5 UI/UX | PASS | Labelled fieldsets (`Status`, `More`), plan copy ("Apply filters", "Clear filters", "Showing X–Y of Z orders", "No orders match these filters."); print layout only under the `CanPrint`-only `nb-print-clean` class (`Index.cshtml:130`, `site.css:747`); upsell is role-aware (`UpsellModel.For`: Tailor gets no link or ask-owner text) |
+
+### Findings
+- **Fixed F1 (P1, High):** `Orders/Index.cshtml.cs:37` — `OverdueOnly` bound by property name while the form (`Index.cshtml:73`) and pager values (`Index.cshtml.cs:94`) use `overdue`, so the Overdue-only tick silently did nothing. Proven before the fix by the new HTTP-level test `RenderTests.Orders_query_string_binds_the_o2_filters` (asserted `q.Overdue == true`, got False; multi-status and due-date binding passed in the same test), fixed with `Name = "overdue"` (the `Name = "p"` precedent on the same page), test green after. The session's page-model tests had set the property directly, which is why they missed it — the regression test goes through the real pipeline.
+- No other findings. Recorded observation (not a finding): amount inputs use the Owed page's invariant `decimal.TryParse` precedent, so `1,250` reads as 1250 — consistent across the web money filters.
+
+### Teardown
+This run started the `needlebase-postgres-1` container for the Api tests and stopped it afterwards. Logs in `/tmp/ralph-o2-*.log`; backups `~/.cache/needlebase-ci/backups/ralph-o2-20261203/`, `ralph-o2log-*/`. No `.cursor/ralph/` sentinels. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE** — all mandatory gates PASS, the one P1 found was fixed with a failing-first regression test, no open P0/P1. Slice + fix committed `bd7c50c` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O3 (bulk endpoints + web bulk bar), only when the user asks.
