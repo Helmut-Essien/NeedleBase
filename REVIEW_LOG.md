@@ -4493,3 +4493,34 @@ This run started the `needlebase-postgres-1` container for the Api tests (port 5
 
 ### Status
 **COMPLETE WITH NOTES** — all mandatory gates PASS, no open P0/P1; notes are the carried P3/P4 above and J8b carried (not re-run in Chrome this run; the mode-switch POST is covered end-to-end by `RenderTests.Posting_the_mode_switch_sticks_and_stays_submittable`). Fix committed (`4c375fc`, authorized by the Ralph prompt); this log committed separately. Not pushed.
+
+## Ralph Balanced — O1 slice (orders API filters) — 3 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `e80f497`; working tree = O1 slice, 7 modified + 1 untracked (later 8 committed): `OrdersController.cs`, `IOrderService.cs`, `OrderDtos.cs` (`OrderListQuery`, sorts), `OrderService.cs`, `OrderEndpointTests.cs` (factory field), new `OrderListFilterTests.cs` (14 tests), `needlebase-api/SKILL.md` + `web-plan.md` status updates. Commit authorization: granted by the Ralph prompt. Performance classification: B (potentially affecting — list endpoint; `hasBalance` adds one correlated subquery in the same SQL statement, results stay paginated; no timing/query-count harness covers this endpoint — the WC6 500 ms budget was for form posts — so measurement is limited to structure + live Postgres tests).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (log `/tmp/ralph-o1-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | CI defines build+test + shellcheck on `scripts/*.sh`; `git diff --name-only` contains 0 script files |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` (log `/tmp/ralph-o1-tests.log`) → exit 0; 1,972 tests, 0 failed (116/573/384/466/433; Api 419→433 = the 14 new cases; no sync flake this run) |
+| Perf | N/A (class B, no harness) | See classification above; Count + one paged query as before, no N+1 introduced |
+
+### Pass ledger
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS | Re-read of the committed diff: status split (`OrderService.cs`) handles `open` alone, comma lists, blanks; sort switch is null/blank-safe and falls back to newest; `CreatedTo.AddDays(1)` cannot overflow (FilterDates caps at 2100); EF null-due comparisons exclude undated orders |
+| 2 Edge cases | PASS | Single-sided ranges, zero totals, tie-breaks by Created+Id; 14 new tests cover due/created/total/overdue windows, hasBalance=false unfiltered, created-tomorrow empty |
+| 3 Security | PASS | Diff secrets scan empty; all filters are EF-parameterised (`statuses.Contains` → IN list); cross-shop isolation under filters proven by `OrderList_Filters_StayInTheCallersShop`; `hasBalance` exposes no paid amount and is ignored for Tailors (plan rule) |
+| 4 Senior dev | PASS (class B, limited) | Back-compat: old `ListAsync` overloads delegate to the query overload, response shape unchanged, no migration/DTO break; docs in `web-plan.md`/`needlebase-api` updated in the same slice |
+| 5 UI/UX | N/A | No Web/Mobile UI file in the diff (file list above) |
+
+### Findings
+- No P0/P1/P2. Nothing fixed in this review run — the slice was implemented in the preceding session and re-verified here.
+- **Recorded (P3, test coverage):** `hasBalance` with a voided payment and a Collected order with a balance are not separately asserted; the predicates (`!p.IsVoided`, `Status != Cancelled`) match `OwedService`'s balance rule and the paid-in-full/part-paid/cancelled cases are asserted.
+- **Recorded (P4):** the `status` query parameter has no length cap (pre-existing), so a comma list is bounded only by request-line limits; staff-authenticated only.
+
+### Teardown
+This run started the `needlebase-postgres-1` container for the Api tests and stopped it afterwards (port 5435 verified closed before exit). Logs in `/tmp/ralph-o1-*.log` (outside the repo); backup `~/.cache/needlebase-ci/backups/ralph-o1-20261203194252/`. No `.cursor/ralph/` sentinels created. `git status --porcelain` after commits: clean.
+
+### Status
+**COMPLETE WITH NOTES** — all mandatory gates PASS, no open P0/P1; note is the class-B perf measurement limit above. Slice committed `83f3448` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O2 (web filter UI + print stylesheet), only when the user asks.
