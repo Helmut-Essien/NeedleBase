@@ -4554,3 +4554,32 @@ This run started the `needlebase-postgres-1` container for the Api tests and sto
 
 ### Status
 **COMPLETE** — all mandatory gates PASS, the one P1 found was fixed with a failing-first regression test, no open P0/P1. Slice + fix committed `bd7c50c` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O3 (bulk endpoints + web bulk bar), only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed O2 commits — 3 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`; unpushed range `origin/PlanNameCatalogue..HEAD` = `bd7c50c` (O2 slice, 9 files) + `991298f` (review record) only — origin already holds everything through the O1 review (`86c9d39`). Working tree clean before and after. Commit authorization: granted by the Ralph prompt. Performance classification: C (carried reasoning: one small staff-names call per Orders load, rest parallel; no page-load timing harness).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (log `/tmp/ralph-o2re-build.log`) → exit 0, 0 warnings, 0 errors |
+| Lint | N/A | CI shellcheck covers `scripts/*.sh`; 0 in the range |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` (log `/tmp/ralph-o2re-tests.log`) → exit 0; 1,978 tests, 0 failed (116/573/390/466/433) |
+| Perf | N/A (class C) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs/control flow | PASS | Committed `Index.cshtml.cs:37` carries `[BindProperty(SupportsGet = true, Name = "overdue")]`; every other form/pager name re-matched against its bound property this run (`search/status/assigned/dueFrom/dueTo/createdFrom/createdTo/minTotal/maxTotal/hasBalance/sort/p`) — all bind; the HTTP-level regression test is in the committed range and green |
+| 2 Edge cases | PASS | Nothing new; slice-review dismissals stand (reversed ranges dropped, `open` mixed-with-statuses removed) |
+| 3 Security | PASS | Range contains exactly the 9 expected files + `REVIEW_LOG.md`; secrets scan hits only the log's own prose; Tailor balance/Print gating unchanged in the blobs |
+| 4 Senior dev | PASS | `web-plan.md` in the slice records O1–O2 built with O3 next; no API/DTO/migration change in the range |
+| 5 UI/UX | PASS | Committed view keeps labelled fieldsets and plan copy; `.nb-print-clean` remains `CanPrint`-only |
+
+### Findings
+- None new.
+
+### Teardown
+Postgres (started by this run for the Api tests) stopped again, port 5435 verified closed. Logs in `/tmp/ralph-o2re-*.log`; backup `~/.cache/needlebase-ci/backups/ralph-o2re-20261203200414/`. No `.cursor/ralph/` sentinels. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE** — build/test PASS, no findings. This re-verify record committed separately. Not pushed (branch ahead 3). Next chunk: O3 (bulk endpoints + web bulk bar), only when the user asks.
