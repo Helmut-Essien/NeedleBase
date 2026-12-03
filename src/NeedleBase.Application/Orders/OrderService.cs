@@ -39,17 +39,33 @@ public sealed class OrderService : IOrderService
         CancellationToken cancellationToken = default) =>
         ListAsync(page, pageSize, search, status, null, null, cancellationToken);
 
-    public async Task<PaginatedResponse<OrderListItemDto>> ListAsync(
+    public Task<PaginatedResponse<OrderListItemDto>> ListAsync(
         int page,
         int pageSize,
         string? search,
         string? status,
         string? sort,
         string? assignedTo,
+        CancellationToken cancellationToken = default) =>
+        ListAsync(new OrderListQuery
+        {
+            Page = page,
+            PageSize = pageSize,
+            Search = search,
+            Status = status,
+            Sort = sort,
+            AssignedTo = assignedTo
+        }, cancellationToken);
+
+    public async Task<PaginatedResponse<OrderListItemDto>> ListAsync(
+        OrderListQuery listQuery,
         CancellationToken cancellationToken = default)
     {
         EnsureBusiness();
-        (page, pageSize) = PaginatedResponse<OrderListItemDto>.Normalize(page, pageSize);
+        var (page, pageSize) = PaginatedResponse<OrderListItemDto>.Normalize(listQuery.Page, listQuery.PageSize);
+        var search = listQuery.Search;
+        var sort = listQuery.Sort;
+        var assignedTo = listQuery.AssignedTo;
         var today = BusinessTime.Today(_clock.UtcNow);
 
         var query =
@@ -57,14 +73,17 @@ public sealed class OrderService : IOrderService
             join c in _db.Customers.AsNoTracking() on o.CustomerId equals c.Id
             select new { Order = o, CustomerName = c.Name, CustomerPhone = c.Phone };
 
-        if (string.Equals(status?.Trim(), OrderListSort.OpenFilter, StringComparison.OrdinalIgnoreCase))
+        var statusTokens = (listQuery.Status ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (statusTokens.Length == 1
+            && string.Equals(statusTokens[0], OrderListSort.OpenFilter, StringComparison.OrdinalIgnoreCase))
         {
             query = query.Where(x => x.Order.Status != OrderStatus.Collected && x.Order.Status != OrderStatus.Cancelled);
         }
-        else if (!string.IsNullOrWhiteSpace(status))
+        else if (statusTokens.Length > 0)
         {
-            var statusFilter = status.Trim();
-            query = query.Where(x => x.Order.Status == statusFilter);
+            var statuses = statusTokens.ToList();
+            query = query.Where(x => statuses.Contains(x.Order.Status));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -88,10 +107,66 @@ public sealed class OrderService : IOrderService
                 : query.Where(x => x.Order.AssignedToUserId == assignee);
         }
 
+        if (listQuery.DueFrom is { } dueFrom)
+        {
+            query = query.Where(x => x.Order.DueDate >= dueFrom);
+        }
+
+        if (listQuery.DueTo is { } dueTo)
+        {
+            query = query.Where(x => x.Order.DueDate <= dueTo);
+        }
+
+        if (listQuery.CreatedFrom is { } createdFrom)
+        {
+            var createdFromUtc = BusinessTime.StartOfDayUtc(createdFrom);
+            query = query.Where(x => x.Order.CreatedAtUtc >= createdFromUtc);
+        }
+
+        if (listQuery.CreatedTo is { } createdTo)
+        {
+            var createdToUtcExclusive = BusinessTime.StartOfDayUtc(createdTo.AddDays(1));
+            query = query.Where(x => x.Order.CreatedAtUtc < createdToUtcExclusive);
+        }
+
+        if (listQuery.MinTotal is { } minTotal)
+        {
+            query = query.Where(x => x.Order.TotalAmount >= minTotal);
+        }
+
+        if (listQuery.MaxTotal is { } maxTotal)
+        {
+            query = query.Where(x => x.Order.TotalAmount <= maxTotal);
+        }
+
+        if (listQuery.Overdue)
+        {
+            query = query.Where(x => x.Order.DueDate != null && x.Order.DueDate < today
+                && x.Order.Status != OrderStatus.Collected && x.Order.Status != OrderStatus.Cancelled);
+        }
+
+        // Money filter: Tailors never see payments, so for them the flag is ignored, not refused (web-plan O1).
+        if (listQuery.HasBalance && PaymentRules.CanManage(_currentUser.Role))
+        {
+            query = query.Where(x => x.Order.Status != OrderStatus.Cancelled
+                && x.Order.TotalAmount > (_db.Payments
+                    .Where(p => p.OrderId == x.Order.Id && !p.IsVoided)
+                    .Sum(p => (decimal?)p.Amount) ?? 0m));
+        }
+
         var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var ordered = string.Equals(sort?.Trim(), OrderListSort.Due, StringComparison.OrdinalIgnoreCase)
-            ? query.OrderBy(x => x.Order.DueDate == null).ThenBy(x => x.Order.DueDate).ThenBy(x => x.Order.Id)
-            : query.OrderByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id);
+        var ordered = sort?.Trim() switch
+        {
+            var s when string.Equals(s, OrderListSort.Due, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderBy(x => x.Order.DueDate == null).ThenBy(x => x.Order.DueDate).ThenBy(x => x.Order.Id),
+            var s when string.Equals(s, OrderListSort.Oldest, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderBy(x => x.Order.CreatedAtUtc).ThenBy(x => x.Order.Id),
+            var s when string.Equals(s, OrderListSort.Customer, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderBy(x => x.CustomerName).ThenByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id),
+            var s when string.Equals(s, OrderListSort.Total, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderByDescending(x => x.Order.TotalAmount).ThenByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id),
+            _ => query.OrderByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id)
+        };
         var rows = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

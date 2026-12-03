@@ -26,6 +26,11 @@ public interface IOrderService
         string? assignedTo,
         CancellationToken cancellationToken = default);
 
+    /// <summary>The full O1 filter set (dates, totals, balance, overdue) for <c>GET api/orders</c>.</summary>
+    Task<PaginatedResponse<OrderListItemDto>> ListAsync(
+        OrderListQuery query,
+        CancellationToken cancellationToken = default);
+
     Task<OrderDetailDto?> GetByIdAsync(string id, CancellationToken cancellationToken = default);
 
     Task<OrderResult> CreateAsync(

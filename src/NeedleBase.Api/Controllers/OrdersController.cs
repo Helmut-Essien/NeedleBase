@@ -23,6 +23,7 @@ public sealed class OrdersController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(PaginatedResponse<OrderListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PaginatedResponse<OrderListItemDto>>> List(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = PaginationDefaults.DefaultPageSize,
@@ -30,10 +31,80 @@ public sealed class OrdersController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery, StringLength(16)] string? sort = null,
         [FromQuery, StringLength(64)] string? assignedTo = null,
+        [FromQuery, StringLength(10)] string? dueFrom = null,
+        [FromQuery, StringLength(10)] string? dueTo = null,
+        [FromQuery, StringLength(10)] string? createdFrom = null,
+        [FromQuery, StringLength(10)] string? createdTo = null,
+        [FromQuery] decimal? minTotal = null,
+        [FromQuery] decimal? maxTotal = null,
+        [FromQuery] bool? hasBalance = null,
+        [FromQuery] bool? overdue = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _orders.ListAsync(page, pageSize, search, status, sort, assignedTo, cancellationToken);
+        var dueFromDay = ParseFilterDate(nameof(dueFrom), dueFrom);
+        var dueToDay = ParseFilterDate(nameof(dueTo), dueTo);
+        var createdFromDay = ParseFilterDate(nameof(createdFrom), createdFrom);
+        var createdToDay = ParseFilterDate(nameof(createdTo), createdTo);
+        if (dueFromDay is { } df && dueToDay is { } dt && df > dt)
+        {
+            ModelState.AddModelError(nameof(dueFrom), "The due-from date must be on or before the due-to date.");
+        }
+
+        if (createdFromDay is { } cf && createdToDay is { } ct && cf > ct)
+        {
+            ModelState.AddModelError(nameof(createdFrom), "The created-from date must be on or before the created-to date.");
+        }
+
+        if (minTotal is < 0)
+        {
+            ModelState.AddModelError(nameof(minTotal), "The lowest total can't be less than zero.");
+        }
+
+        if (maxTotal is < 0)
+        {
+            ModelState.AddModelError(nameof(maxTotal), "The highest total can't be less than zero.");
+        }
+
+        if (minTotal is { } low && maxTotal is { } high && low > high)
+        {
+            ModelState.AddModelError(nameof(minTotal), "The lowest total must be on or below the highest total.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        var result = await _orders.ListAsync(new OrderListQuery
+        {
+            Page = page,
+            PageSize = pageSize,
+            Search = search,
+            Status = status,
+            Sort = sort,
+            AssignedTo = assignedTo,
+            DueFrom = dueFromDay,
+            DueTo = dueToDay,
+            CreatedFrom = createdFromDay,
+            CreatedTo = createdToDay,
+            MinTotal = minTotal,
+            MaxTotal = maxTotal,
+            HasBalance = hasBalance ?? false,
+            Overdue = overdue ?? false
+        }, cancellationToken);
         return Ok(result);
+    }
+
+    /// <summary>Blank → no filter; anything else must be a real <c>yyyy-MM-dd</c> day (FilterDates range rules).</summary>
+    private DateOnly? ParseFilterDate(string name, string? value)
+    {
+        var day = FilterDates.TryParse(value);
+        if (!string.IsNullOrWhiteSpace(value) && day is null)
+        {
+            ModelState.AddModelError(name, "Use a date like 2026-12-03.");
+        }
+
+        return day;
     }
 
     [HttpGet("{id}")]

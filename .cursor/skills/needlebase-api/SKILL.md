@@ -115,7 +115,7 @@ Second audit: `PAYMENT_EXCEEDS_BALANCE` → 409 with the specific detail; `Recor
 
 - `GET api/dashboard/summary` (RequireStaff): active/overdue/due-7d/fittings-7d, counts per status, `Money` only for Owner/Manager (null for Tailor). Accra calendar days.
 - `GET api/staff/names` (RequireStaff): active members of the caller's business — `userId`, `name`, `role`; never email/phone; max 500.
-- `GET api/orders`: `sort=due` (due asc, no date last, then id), `status=open` (excludes Collected/Cancelled), `assignedTo=me|<userId>` (max 64 chars); list items carry `assignedToUserId`.
+- `GET api/orders`: `sort=due` (due asc, no date last, then id), `status=open` (excludes Collected/Cancelled), `assignedTo=me|<userId>` (max 64 chars); list items carry `assignedToUserId`. O1 filters (web-plan, built 3 Dec 2026): `status` also takes a comma list, sorts add `old`/`customer`/`total`, plus `dueFrom`/`dueTo`, `createdFrom`/`createdTo` (Accra days), `minTotal`/`maxTotal`, `hasBalance` (Owner/Manager only, ignored for Tailors; cancelled never owe) and `overdue` — badly shaped/reversed dates and negative or reversed totals are 400 `VALIDATION_FAILED` (`OrderListQuery`, `OrderListFilterTests`).
 
 ## Audit (22 Oct 2026)
 
