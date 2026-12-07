@@ -1,6 +1,6 @@
 # Web portal extras — umbrella plan (simple on the phone, rich on the web)
 
-**Status: plan written 1 Dec 2026; all decisions taken by the user 1 Dec 2026 (four explicit choices — web can create and record W1, import on every paid plan W11, email reminder drafts to any customer with an email W12, regulars/not-seen-lately numbers W13 — and every other recommendation accepted, including the `OfficeTools`/`ShopDisplay` plan flags W5); D1–D3 built 1 Dec 2026; Who owes me OW1 (API + indexes) and OW2 (`/Money/Owed` page) built 1 Dec 2026; OW3 (reminders) built 2 Dec 2026; OW4 (customer statement) built 2 Dec 2026; OW5 (statement PDF + owed CSV) built 2 Dec 2026; OW6 (Top owing dashboard feed + J8) built 2 Dec 2026; OW7 (phone owed line) built 2 Dec 2026 — Who owes me OW1–OW7 complete; Create on the web WC1 (API client + form pattern), WC2 (new/edit customer + minimal customer page), WC3 (new order with deposit), WC4 (record payment + receipts) WC5 (void payment + cancel order), WC6 (sync and conflict hardening) and WC7 (docs + journey J8b) built 2 Dec 2026 — Create on the web WC1–WC7 complete; Orders group O1 (API filters) and O2 (web filter UI + print stylesheet) built 3 Dec 2026; O3 (bulk status and assign) built 7 Dec 2026; O4 (orders CSV) built 7 Dec 2026; morning view M1–M2 built 7 Dec 2026; reports R1–R6 built 7 Dec 2026; production P1–P5 built 7 Dec 2026 (shop display P6 not started); customers, staff and expenses extras not started.** Single source of truth for the web portal extras. Feature detail lives in the linked docs; other skills only point here. Do not start the next chunk until the user asks. Follow [standing-rules.md](../standing-rules.md). Legal wording in §9 is **PROPOSED, not applied**.
+**Screen design before a chunk (7 Dec 2026):** a remaining chunk that shows a screen, or that adds data a screen will show, gets its UI/UX written into the skills before any code. The section of that name, below, is the rule. **Status: plan written 1 Dec 2026; all decisions taken by the user 1 Dec 2026 (four explicit choices — web can create and record W1, import on every paid plan W11, email reminder drafts to any customer with an email W12, regulars/not-seen-lately numbers W13 — and every other recommendation accepted, including the `OfficeTools`/`ShopDisplay` plan flags W5); D1–D3 built 1 Dec 2026; Who owes me OW1 (API + indexes) and OW2 (`/Money/Owed` page) built 1 Dec 2026; OW3 (reminders) built 2 Dec 2026; OW4 (customer statement) built 2 Dec 2026; OW5 (statement PDF + owed CSV) built 2 Dec 2026; OW6 (Top owing dashboard feed + J8) built 2 Dec 2026; OW7 (phone owed line) built 2 Dec 2026 — Who owes me OW1–OW7 complete; Create on the web WC1 (API client + form pattern), WC2 (new/edit customer + minimal customer page), WC3 (new order with deposit), WC4 (record payment + receipts) WC5 (void payment + cancel order), WC6 (sync and conflict hardening) and WC7 (docs + journey J8b) built 2 Dec 2026 — Create on the web WC1–WC7 complete; Orders group O1 (API filters) and O2 (web filter UI + print stylesheet) built 3 Dec 2026; O3 (bulk status and assign) built 7 Dec 2026; O4 (orders CSV) built 7 Dec 2026; morning view M1–M2 built 7 Dec 2026; reports R1–R6 built 7 Dec 2026; production P1–P5 built 7 Dec 2026 (shop display P6 not started); customers, staff and expenses extras not started.** Single source of truth for the web portal extras. Feature detail lives in the linked docs; other skills only point here. Do not start the next chunk until the user asks. Follow [standing-rules.md](../standing-rules.md). Legal wording in §9 is **PROPOSED, not applied**.
 
 Why: the phone is the tool at the counter and on the cutting table; it must stay quick and work offline. The owner's office work — chasing money, planning the week, reviewing staff, preparing figures for an accountant — is easier on a big screen. Making the web the "office desk" gives Workshop (GH₵150/month) clear extra value over Starter without taking anything away from the phone.
 
@@ -200,7 +200,7 @@ Already built (expenses-plan chunk 8): `/Expenses` list with month/category/orde
 
 Phone keeps quick entry, list and void.
 
-Chunks: **E1** range + CSV + print (S, needs D1).
+Chunks: **E1** range + CSV + print (S, needs D1). Before any E1 code, write the range, the CSV and the print layout into the UI skills. The bullets above are the product sketch, not that screen design. See "Screen design before a chunk" in this file.
 
 ### 7.2 Admin: what is web-only already, and gaps
 
@@ -245,6 +245,36 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 - **Staff performance figures** (orders finished per person) are staff personal data. PROPOSED Privacy line under staff accounts: "The Owner and Managers can see how many orders each member of staff finished."
 - Lawyer review flag for all of the above; nothing applied until the user signs off.
 
+## Screen design before a chunk (7 Dec 2026)
+
+Customers were designed in the UI skills on 7 Dec 2026, and only then was C1 built. Do the same for every remaining chunk that shows a screen, or that adds data a screen will show. When the user asks for that chunk, write the UI/UX into the skills first. Start the code only after that write-up is in the docs. The same request can do both, in that order. Do not start a chunk the user has not asked for.
+
+A thorough write-up covers:
+
+- The route, and whether it is in the sidebar.
+- The title row on the shipped desktop shell: the title, the primary action, and the quiet actions.
+- The filter bar. Only search grows from 768px. Other filters sit under More filters.
+- Who sees it: Owner, Manager, Tailor, the plan (Starter, office tools, shop display, reports), and a read-only shop.
+- What the page shows from 768px and from 1024px, and what drops below that. One column under 1024px where a page splits.
+- Empty, filtered empty, error, loading, upsell, and read-only.
+- The exact copy, in the feature plan and in [content-and-states.md](../needlebase-uiux/content-and-states.md).
+- What stays off the page.
+- Print, when the page prints, using the plain document rules in design-system.md.
+- The phone: unchanged, or the exact phone screen when this chunk changes the phone.
+
+Write it in the feature plan and in needlebase-uiux: [web-screens.md](../needlebase-uiux/web-screens.md) and/or [mobile-screens.md](../needlebase-uiux/mobile-screens.md), content-and-states.md, and design-system.md, information-architecture.md or review-checklist.md when the screen changes a shared pattern. There are no tabs. The customer pages are the pattern.
+
+**Already written (7 Dec 2026).** The customer list, the customer page, Regulars and Import are in web-screens.md. C2–C6 follow that write-up. Do not redesign it. If a gap shows up while reading it, fill the skills before writing code. C4 is API-only and still follows the import screen that is already designed.
+
+**Still a product sketch, not a screen design.** Write the screen before the first chunk of the group. An API-only chunk waits with it, so the fields match the page.
+
+| Group | First chunk waits on | What exists today |
+|-------|----------------------|-------------------|
+| Shop display (P6) | The display page and the Settings screen that creates and revokes a display | Bullets in [web-production-plan.md](web-production-plan.md) §1, §3 and §4 |
+| Team overview (S1–S4) | The overview screen, before S1 | [web-staff-plan.md](web-staff-plan.md) §5 still says tabs. The screen design decides the layout |
+| Expenses extras (E1) | The range, CSV and print on the expenses list | The delta in §7.1 of this file |
+| Order photos | The phone order screen and the web order card, before photos chunk 1 | Product decisions in [photos-plan.md](photos-plan.md) §5.5, §6 and §9 |
+
 ## 10. Phasing, effort and dependencies
 
 | Order | Chunk group | Effort | Depends on |
@@ -254,10 +284,10 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 | 3 | **Create on the web** (WC1–WC7): new/edit customer, new order + deposit, record payment, void, cancel — **WC1–WC7 built 2 Dec 2026 (group complete)** | **L** | D3 (read-only/role checks exist); owes page for the "Record payment" row action; customer details page C2 is nice-to-have (WC2 ships a minimal one if C2 isn't built) |
 | 4 | **Orders filters, bulk, CSV; morning view** (O1–O4, M1–M2) — **built (O4 orders CSV and M1–M2 morning view, 7 Dec 2026)** | M | D1, D3; owes API for "Top owing" |
 | 5 | **Reports range, charts, accountant pack** (R1–R6) — **built 7 Dec 2026** | L | D1 |
-| 6 | **Production calendar, workload, job sheets** (P1–P5) — **built 7 Dec 2026**; shop display P6 later | M (+M) | D1; `ReadyAtUtc` from S1 nice-to-have |
-| 7 | **Customers: details, regulars, import** (C1–C6). Screens designed 7 Dec 2026; C1 built the same day | L | D1; owes API (lifetime/balance); WC2 customer form |
-| 8 | **Staff overview** (S1–S4) | M | completion timestamps S1 |
-| 9 | **Expenses extras** (E1) | S | D1, R1 |
+| 6 | **Production calendar, workload, job sheets** (P1–P5) — **built 7 Dec 2026**; shop display P6 later, and only after its screen design | M (+M) | D1; `ReadyAtUtc` from S1 nice-to-have; P6 screen design |
+| 7 | **Customers: details, regulars, import** (C1–C6). Screens designed 7 Dec 2026; C1 built the same day. C2–C6 follow that design | L | D1; owes API (lifetime/balance); WC2 customer form |
+| 8 | **Staff overview** (S1–S4). Screen design before S1 | M | The overview screen design, then completion timestamps S1 |
+| 9 | **Expenses extras** (E1). Screen design before the code | S | D1, R1, and the expenses screen design |
 | 10 | Docs, journeys J8–J12 (+ J8b), legal (after sign-off) | S | each group |
 
 Each group is independently shippable and gets its own journey before being called done.

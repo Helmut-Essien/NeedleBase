@@ -1,6 +1,6 @@
 # Staff on the web: who does what, orders finished and workload
 
-**Status: plan written 1 Dec 2026, not started.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can now also create orders and record payments, online-only (§5A, chunks WC1–WC7, built right after Owes); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 8th group. Orders created and payments recorded on the web are attributed to the signed-in user in the activity log, as on the phone; "finished" figures don't depend on which device made the order. Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+**Status: plan written 1 Dec 2026, not started.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can now also create orders and record payments, online-only (§5A, chunks WC1–WC7, built right after Owes); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 8th group. Orders created and payments recorded on the web are attributed to the signed-in user in the activity log, as on the phone; "finished" figures don't depend on which device made the order. Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first. Before S1, write the team overview into the UI skills. §5 still says tabs, and that is a sketch. Customer pages have no tabs; the screen design decides the layout so S1's fields match the page. See [web-plan.md](web-plan.md) "Screen design before a chunk".
 
 Why: the web Staff page (Owner) already does invite, role change, deactivate/reactivate and reassign orders — and the phone has the same in More → Staff. What's missing is the *overview*: who has what right now, who finished what, and whether work is spread fairly. That is review work, so it belongs on the big screen.
 
@@ -67,7 +67,7 @@ Why: the web Staff page (Owner) already does invite, role change, deactivate/rea
 
 ## 8. Chunks
 
-1. **S1 Completion timestamps + backfill** (M). *Accept:* domain/API/sync tests; backfill verified on the dev DB copy.
+1. **S1 Completion timestamps + backfill** (M). *Accept:* domain/API/sync tests; backfill verified on the dev DB copy. Starts only after the team overview screen is written into the UI skills, so these fields match that page.
 2. **S2 Overview "Right now" + permissions table** (S).
 3. **S3 "Finished" + CSV** (M, needs D1).
 4. **S4 Balance + reassign link, docs, J12** (S).

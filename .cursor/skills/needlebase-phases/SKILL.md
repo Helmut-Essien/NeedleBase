@@ -40,10 +40,11 @@ Status and acceptance live in [phases.md](phases.md). The backlog of skill-vs-co
 
 1. Read [phases.md](phases.md) for the active slice’s acceptance checklist.
 2. Inspect existing code (engineering review) — do not reinvent parallel paths.
-3. Implement Domain → Application → Infrastructure/Api → Mobile.Data/sync (if needed) → Mobile → Web (if in scope) → tests.
-4. Run relevant tests/checks; state what remains unverified.
-5. Mark the slice **Done** in [phases.md](phases.md) only when acceptance passes.
-6. Stop and ask the user before starting the next slice.
+3. If the slice shows a screen, or adds data a screen will show, and that screen is not already written in the UI skills, write it first. The rule and the groups still waiting are in [needlebase-plans](../needlebase-plans/web-plan.md) under "Screen design before a chunk". Start the code only after that write-up is in the docs.
+4. Implement Domain → Application → Infrastructure/Api → Mobile.Data/sync (if needed) → Mobile → Web (if in scope) → tests.
+5. Run relevant tests/checks; state what remains unverified.
+6. Mark the slice **Done** in [phases.md](phases.md) only when acceptance passes.
+7. Stop and ask the user before starting the next slice.
 
 ## Out of scope
 

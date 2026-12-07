@@ -1,6 +1,6 @@
 # Customers on the web: history, lifetime spend, regulars, lapsed customers and spreadsheet import
 
-**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms + minimal details page built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1 built 7 Dec 2026 (list fields, summary, indexes). C2–C6 are not started.** Part of [web-plan.md](web-plan.md). Do not start C2 or a later chunk until the user asks.
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms + minimal details page built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1 built 7 Dec 2026 (list fields, summary, indexes). C2–C6 are not started. They follow that screen design. Do not redesign it. If a gap shows up, fill the skills before writing code.** Part of [web-plan.md](web-plan.md). Do not start C2 or a later chunk until the user asks.
 
 Why: the web Customers page is a searchable list only — there is **no customer details page on the web**. Owners want to see a customer's whole history, who their regulars are, who hasn't been back, and — when a shop switches to NeedleBase — to bring in the customers they already keep in a notebook or spreadsheet without typing each one on a phone.
 
@@ -35,7 +35,7 @@ Why: the web Customers page is a searchable list only — there is **no customer
 ## 3. Web UI
 
 - **Details page:** two columns from 1024px (left: contact and figures; right: orders, then payments). One column below. No tabs. Title row: New order and Edit customer. Text links under the title: Statement, Record payment, History, Call, WhatsApp. Empty: "No orders yet." The rest of the screen is in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026).
-- **Insights:** tabs "Regulars", "Not seen lately" with the days select; table Name · Phone · Orders (12 months) · Spent (12 months) · Last visit · WhatsApp. Empty: "No regulars yet — customers with 3 or more orders in a year show here." / "Everyone has been back in the last {N} days."
+- **Insights:** two links, Regulars and Not seen lately, not tabs (the 7 Dec screen design). The second view has one field for 90, 180 or 365 days, default 90. Table Name · Phone · Orders · Spent · Last visit · WhatsApp. Empty: "No regulars yet — customers with 3 or more orders in a year show here." / "Everyone has been back in the last {N} days." The full layout is in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026).
 - **Import wizard** (4 steps with a step indicator, each a server-rendered page; no JS needed):
   1. "Upload" — file input, link "Download the template", help "Use a spreadsheet with one customer per row: name and phone are needed; email and notes are optional."
   2. "Match columns" — for each NeedleBase field a select of the file's columns (suggested by header names: Name/Customer/Client, Phone/Mobile/Tel/Number, Email, Notes/Comment).
@@ -75,6 +75,8 @@ None required. Imported customers appear on phones after the next sync; the Cust
 4. **C4 Import backend** (L): table + migration, parser, validation, commit, undo, audit, template. *Accept:* Api tests incl. idempotency and undo.
 5. **C5 Import wizard UI** (M). *Accept:* J11 on Chrome with a real spreadsheet (LibreOffice and Excel exports).
 6. **C6 Docs, legal flag, J11** (S).
+
+C2, C3 and C5 already have their screen design. C4 feeds the import screen, which is designed. Implement against web-screens.md. Do not open a second design pass unless a gap shows up, and then fill the skills before the code.
 
 *Likely files:* `Application/Customers/CustomerImport*.cs`, `CustomerService.cs`, `Api/Controllers/CustomersController.cs` (+ `CustomerImportsController.cs`), `Infrastructure/Persistence/Migrations/*_CustomerImports.cs`, `Web/Pages/Customers/Details|Insights|Import*.cshtml`.
 

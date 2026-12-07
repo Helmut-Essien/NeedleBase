@@ -22,6 +22,8 @@ Use for any NeedleBase interface work: screens, components, navigation, empty/lo
 
 ## Design order (always)
 
+For a remaining plan chunk that shows a screen, or that adds data a screen will show, this write-up is finished and in the skills before any code. The list of groups still waiting, and the ones already designed, is in [web-plan.md](../needlebase-plans/web-plan.md) under "Screen design before a chunk". Customer list, customer page, Regulars and Import are already written (7 Dec 2026).
+
 1. Confirm IA + navigation for the platform — [information-architecture.md](information-architecture.md)
 2. Apply tokens and components — [design-system.md](design-system.md)
 3. Design/implement the screen using [mobile-screens.md](mobile-screens.md) or [web-screens.md](web-screens.md)
