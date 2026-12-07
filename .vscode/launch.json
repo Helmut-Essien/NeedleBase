@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-api",
-      "program": "${workspaceFolder}/src/NeedleBase.Api/bin/Debug/net9.0/NeedleBase.Api.dll",
+      "program": "${workspaceFolder}/src/NeedleBase.Api/bin/Debug/net10.0/NeedleBase.Api.dll",
       "cwd": "${workspaceFolder}/src/NeedleBase.Api",
       "stopAtEntry": false,
       "console": "integratedTerminal",
@@ -23,7 +23,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-web",
-      "program": "${workspaceFolder}/src/NeedleBase.Web/bin/Debug/net9.0/NeedleBase.Web.dll",
+      "program": "${workspaceFolder}/src/NeedleBase.Web/bin/Debug/net10.0/NeedleBase.Web.dll",
       "cwd": "${workspaceFolder}/src/NeedleBase.Web",
       "stopAtEntry": false,
       "console": "integratedTerminal",
@@ -48,7 +48,7 @@
       "postDebugTask": "mobile: stop",
       "project": "/home/helmut/Documents/My Projects/NeedleBase/src/NeedleBase.Mobile/NeedleBase.Mobile.csproj",
       "configuration": "Debug",
-      "targetFramework": "net9.0-android",
+      "targetFramework": "net10.0-android",
       "connectionType": "usb"
     },
     {
@@ -59,7 +59,7 @@
       "postDebugTask": "mobile: stop",
       "project": "/home/helmut/Documents/My Projects/NeedleBase/src/NeedleBase.Mobile/NeedleBase.Mobile.csproj",
       "configuration": "Debug",
-      "targetFramework": "net9.0-android",
+      "targetFramework": "net10.0-android",
       "device": "emulator-5554",
       "connectionType": "usb"
     }

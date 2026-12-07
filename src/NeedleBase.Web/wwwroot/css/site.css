@@ -550,6 +550,26 @@ a.nb-hero:active { box-shadow: var(--nb-inset); }
 .nb-dot--ready { background: #2E9E36; } .nb-seg--ready { fill: #2E9E36; }
 .nb-dot--collected { background: #5F6A71; } .nb-seg--collected { fill: #5F6A71; }
 .nb-dot--cancelled { background: #B91C1C; } .nb-seg--cancelled { fill: #B91C1C; }
+/* Who owes me age buckets (text labels sit beside the bar; colours are secondary). */
+.nb-dot--owed-not-due { background: #5F6A71; } .nb-seg--owed-not-due { fill: #5F6A71; }
+.nb-dot--owed-1-30 { background: #2E9E36; } .nb-seg--owed-1-30 { fill: #2E9E36; }
+.nb-dot--owed-31-60 { background: #B45309; } .nb-seg--owed-31-60 { fill: #B45309; }
+.nb-dot--owed-61-90 { background: #0369A1; } .nb-seg--owed-61-90 { fill: #0369A1; }
+.nb-dot--owed-over-90 { background: #B91C1C; } .nb-seg--owed-over-90 { fill: #B91C1C; }
+.nb-owed-row { border-bottom: 1px solid var(--nb-border); }
+.nb-owed-row__summary { list-style: none; cursor: pointer; padding: 0.75rem 1rem; }
+.nb-owed-row__summary::-webkit-details-marker { display: none; }
+.nb-owed-row__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr) 4rem minmax(6rem, 1fr) minmax(6rem, 1fr) minmax(7rem, 1fr); gap: 0.75rem; align-items: center; width: 100%; }
+.nb-owed-row__orders-list { padding: 0 1rem 1rem; }
+.nb-reminder-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.nb-reminder-text { margin-top: 0.5rem; }
+.nb-reminder-text summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+.nb-reminder-text textarea { margin-top: 0.25rem; }
+@media (max-width: 767.98px) {
+  .nb-owed-row__grid { grid-template-columns: 1fr 1fr; }
+  .nb-owed-row__customer { grid-column: 1 / -1; }
+  .nb-owed-row__age { grid-column: 1 / -1; }
+}
 @media (max-width: 991.98px) { .nb-dash-cols { grid-template-columns: 1fr; } }
 @media (max-width: 767.98px) {
   .nb-stats { grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -591,6 +611,12 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 .nb-chip--collected { background: #E3E8E5; color: #3F4A51; }
 .nb-chip--cancelled, .nb-chip--overdue, .nb-chip--auth { background: #FBE1E1; color: #991B1B; }
 .nb-chip--overdue::before { display: none; }
+.nb-chip--expense { background: #FBEBD5; color: #8A3B07; text-decoration: none; }
+.nb-chip--voided { background: #E3E8E5; color: #3F4A51; }
+.nb-segmented--wrap { flex-wrap: wrap; }
+.nb-stat__value--small { font-size: 1rem; line-height: 1.5rem; }
+.nb-prewrap { white-space: pre-wrap; }
+.nb-loss { color: #991B1B; }
 
 /* ---- Buttons & forms (Material state layers on soft surfaces) ---- */
 .btn { position: relative; border-radius: 12px; font-weight: 500; min-height: 40px; padding: 0.5rem 1.25rem; letter-spacing: 0.01em; transition: box-shadow .15s, background-color .15s; }
@@ -610,7 +636,9 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 .form-control::placeholder { color: var(--nb-text-tertiary); }
 .form-label { font-weight: 500; font-size: 0.8125rem; color: var(--nb-text-secondary); margin-bottom: 0.375rem; }
 .nb-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-bottom: 2rem; padding: 1.25rem 1.5rem; border-radius: var(--nb-radius); border: 1px solid var(--nb-edge); box-shadow: var(--nb-raise); }
-.nb-filters > div { flex: 1 1 11rem; min-width: 0; }
+.nb-filters > div, .nb-filters > fieldset { flex: 1 1 11rem; min-width: 0; }
+.nb-filter-group { border: 0; margin: 0; padding: 0; }
+.nb-filter-group legend { float: none; width: auto; }
 .nb-filters > div:first-child { flex-basis: 16rem; }
 .nb-filters__actions { display: flex; gap: 0.5rem; flex: 0 0 auto !important; }
 .alert { border-radius: var(--nb-radius-sm); border: 1px solid var(--nb-edge); }
@@ -715,6 +743,13 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
   * { box-shadow: none !important; }
   .nb-card, .nb-stat, .nb-hero, .nb-list, .nb-table, .nb-board__col, .nb-legal, .nb-empty { border: 1px solid #999; break-inside: avoid; }
   a { color: #000; text-decoration: none; }
+  /* OfficeTools lists (O2): print as a plain table even when the screen showed cards; Starter gets no such class. */
+  .nb-print-clean { display: table; width: 100%; }
+  .nb-print-clean thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .nb-print-clean tr { display: table-row; padding: 0; border: 0; box-shadow: none; }
+  .nb-print-clean td, .nb-print-clean th { display: table-cell !important; text-align: left; }
+  .nb-print-clean td.text-end, .nb-print-clean th.text-end { text-align: right; }
+  .nb-print-clean td::before { content: none; }
 }
 @media (max-width: 767.98px) {
   .nb-list__row { flex-wrap: wrap; }
@@ -836,3 +871,24 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 }
 .nb-danger-box p { margin: 0 0 .6rem; }
 .nb-danger-box p:last-child { margin-bottom: 0; }
+
+/* Reports (plan step 7b): plain list rows + month bars drawn as SVG geometry (strict CSP, no inline styles). */
+.nb-report-list li { display: flex; align-items: center; gap: 0.75rem; min-height: 40px; padding: 0 0.5rem; color: var(--nb-text-secondary); }
+.nb-report-list li.is-nonzero { color: var(--nb-charcoal); }
+.nb-report-list .nb-dot { margin-right: 0.5rem; }
+.nb-report-bar { display: block; width: 100%; height: 6px; margin-top: 4px; }
+.nb-report-bar rect { fill: var(--nb-brand-primary); }
+.nb-report-bar--spent rect { fill: var(--nb-warning); }
+
+/* New order form (web-plan WC3): form + summary side by side on wide screens, sticky summary. */
+.nb-order-grid { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 1024px) {
+  .nb-order-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  .nb-order-summary { position: sticky; top: 1rem; }
+}
+.nb-line-row { border: 1px solid var(--nb-border); border-radius: var(--nb-radius-sm); padding: 1rem; margin: 0 0 1rem; }
+.nb-line-row > legend { float: none; width: auto; padding: 0 0.25rem; margin: 0; font-weight: 600; }
+.nb-summary-lines { margin: 0.5rem 0 0; padding-left: 1.1rem; }
+@media (max-width: 1023.98px) {
+  .nb-savebar { position: sticky; bottom: 0; background: var(--nb-base); padding: 0.75rem 0; }
+}

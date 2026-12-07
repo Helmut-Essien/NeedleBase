@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Payments;
+using NeedleBase.Application.Receipts;
 using NeedleBase.Domain.Entities;
+using NeedleBase.Domain.Enums;
 using NeedleBase.Domain.Exceptions;
 
 namespace NeedleBase.Application.Payments;
@@ -13,12 +15,14 @@ public sealed class PaymentService : IPaymentService
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
+    private readonly IPlanAccess _plan;
 
-    public PaymentService(IApplicationDbContext db, ICurrentUser currentUser, IClock clock)
+    public PaymentService(IApplicationDbContext db, ICurrentUser currentUser, IClock clock, IPlanAccess plan)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
+        _plan = plan;
     }
 
     public async Task<RecordResult<OrderPaymentsDto>> GetForOrderAsync(string orderId, CancellationToken cancellationToken = default)
@@ -233,6 +237,64 @@ public sealed class PaymentService : IPaymentService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(entity);
+    }
+
+    /// <summary>
+    /// The WC4 receipt endpoint: same model the phone share and the receipt email use (<c>ReceiptPdf</c>, A5).
+    /// Money role first (tailors never see payments), then the payment, then the plan gate.
+    /// </summary>
+    public async Task<RecordResult<PaymentReceiptFileDto>> ReceiptPdfAsync(string paymentId, CancellationToken cancellationToken = default)
+    {
+        var businessId = EnsureBusiness();
+        if (!PaymentRules.CanManage(_currentUser.Role))
+        {
+            return RecordResult.Fail(RecordError.PaymentForbidden);
+        }
+
+        var payment = await _db.Payments.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken).ConfigureAwait(false);
+        if (payment is null)
+        {
+            return RecordResult.Fail(RecordError.PaymentNotFound); // another shop's id reads as not found (tenant filter)
+        }
+
+        var entitlements = await _plan.GetEntitlementsAsync(businessId, cancellationToken).ConfigureAwait(false);
+        if (entitlements?.PdfReceipts != true)
+        {
+            return RecordResult.Fail(RecordError.PdfReceiptsNotAllowed);
+        }
+
+        var order = await _db.Orders.AsNoTracking().Include(o => o.Lines)
+            .FirstOrDefaultAsync(o => o.Id == payment.OrderId, cancellationToken).ConfigureAwait(false);
+        var customer = await _db.Customers.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == payment.CustomerId, cancellationToken).ConfigureAwait(false);
+        var business = await _db.Businesses.AsNoTracking()
+            .FirstOrDefaultAsync(b => b.Id == businessId, cancellationToken).ConfigureAwait(false);
+        if (order is null || customer is null || business is null)
+        {
+            return RecordResult.Fail(RecordError.PaymentNotFound);
+        }
+
+        var paid = PaymentRules.Paid((await _db.Payments.AsNoTracking()
+            .Where(p => p.OrderId == order.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).Select(p => (p.Amount, p.IsVoided)));
+        var cancelled = order.Status == OrderStatus.Cancelled;
+        var model = new PaymentReceiptShareModel(
+            business.Name,
+            PaymentReceiptShare.PhoneForReceipt(business.Phone, isFree: false, entitlements.ShopPhoneOnReceipts),
+            customer.Name,
+            order.DisplayRef,
+            Money.Date(payment.RecordedAtUtc),
+            Money.Format(payment.Amount),
+            PaymentMethod.DisplayName(payment.Method),
+            payment.IsVoided,
+            Money.Format(order.TotalAmount),
+            Money.Format(paid),
+            PaymentReceiptShare.BalanceLine(order.TotalAmount, paid, cancelled),
+            IsPending: false,
+            order.Lines.OrderBy(l => l.Id).Select(l => PaymentReceiptLine.From(l.GarmentTemplate, l.Quantity, l.UnitPrice)).ToList(),
+            cancelled);
+        return new PaymentReceiptFileDto(PaymentReceiptShare.ToPdf(model), $"receipt-{order.DisplayRef}.pdf");
     }
 
     public static PaymentDto ToDto(Payment p) => new(

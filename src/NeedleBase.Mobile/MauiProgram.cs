@@ -33,11 +33,15 @@ public static class MauiProgram
             // Emulator without reverse: use http://10.0.2.2:5036/ instead.
 #if DEBUG
             options.BaseUrl = "http://localhost:5036/";
+            // Landing page (NeedleBase.Web); Android needs `adb reverse tcp:5272 tcp:5272`.
+            options.SiteBaseUrl = "http://localhost:5272/";
 #else
             // Release: from the build-time MSBuild property NeedleBaseReleaseApiBaseUrl
             // (placeholder .invalid host unless set; see NeedleBase.Mobile.csproj).
             options.BaseUrl = ApiEndpoint.ReleaseBaseUrl()
                 ?? "https://" + ApiEndpoint.PlaceholderHost + "/";
+            options.SiteBaseUrl = ApiEndpoint.ReleaseSiteBaseUrl()
+                ?? "https://" + ApiEndpoint.SitePlaceholderHost + "/";
 #endif
         });
 
@@ -65,7 +69,16 @@ public static class MauiProgram
         {
             var sync = new SyncService(sp.GetRequiredService<SyncEngine>(), sp.GetRequiredService<IAuthService>(), sp.GetRequiredService<IConnectivity>());
             var consent = sp.GetRequiredService<NeedleBase.Mobile.Data.Services.WhatsAppConsentSync>();
-            sync.AfterRun = (businessId, ct) => consent.PushAsync(businessId, sp.GetRequiredService<StaffApi>(), ct);
+            sync.AfterRun = async (businessId, ct) =>
+            {
+                await consent.PushAsync(businessId, sp.GetRequiredService<StaffApi>(), ct).ConfigureAwait(false);
+                // Tailor on this phone (e.g. demoted): drop synced expense copies; queued ones stay (real money).
+                var user = await sp.GetRequiredService<IAuthService>().GetCachedUserAsync().ConfigureAwait(false);
+                if (user is not null && !NeedleBase.Application.Expenses.ExpenseRules.CanManage(user.Role))
+                {
+                    await sp.GetRequiredService<IExpenseLocalService>().PurgeHiddenAsync(businessId, ct).ConfigureAwait(false);
+                }
+            };
             sync.ExtraPending = businessId => consent.PendingCountAsync(businessId);
             consent.Changed += (_, _) => sync.Trigger();
             return sync;
@@ -77,11 +90,17 @@ public static class MauiProgram
         builder.Services.AddSingleton<IAuthService, AuthService>();
         builder.Services.AddSingleton<INavigationService, NavigationService>();
         builder.Services.AddSingleton<ILocalDatabaseService, LocalDatabaseService>();
+        builder.Services.AddSingleton<IFreeModeLocalService, FreeModeLocalService>();
+        builder.Services.AddSingleton<IFreeUpgradeLocalService, FreeUpgradeLocalService>();
+        builder.Services.AddSingleton<IFreeCopyService, FreeCopyService>();
         builder.Services.AddSingleton<ICustomerLocalService, CustomerLocalService>();
         builder.Services.AddSingleton<IMeasurementLocalService, MeasurementLocalService>();
         builder.Services.AddSingleton<IOrderLocalService, OrderLocalService>();
         builder.Services.AddSingleton<IPaymentLocalService, PaymentLocalService>();
+        builder.Services.AddSingleton<IExpenseLocalService, ExpenseLocalService>();
+        builder.Services.AddSingleton<IReportLocalService, ReportLocalService>();
         builder.Services.AddSingleton<SubscriptionStatusStore>();
+        builder.Services.AddSingleton<ShopExportApi>();
         // In-app updates (sideload builds; docs/android-release.md "Updates"). Play builds compile the installer out.
         builder.Services.AddHttpClient(NeedleBase.Mobile.Services.Updates.AppUpdateService.HttpClientName, client =>
         {
@@ -106,6 +125,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<AccessRevokedService>();
 
         builder.Services.AddTransient<LoginViewModel>();
+        builder.Services.AddTransient<FreeSetupViewModel>();
+        builder.Services.AddTransient<FreeUpgradeViewModel>();
         builder.Services.AddTransient<RegisterViewModel>();
         builder.Services.AddSingleton<HomeViewModel>();
         builder.Services.AddSingleton<CustomersViewModel>();
@@ -116,13 +137,31 @@ public static class MauiProgram
         builder.Services.AddTransient<CreateOrderViewModel>();
         builder.Services.AddTransient<OrderDetailViewModel>(sp => new OrderDetailViewModel(
             sp.GetRequiredService<NeedleBase.Mobile.Data.Services.IOrderLocalService>(), sp.GetRequiredService<IAuthService>(),
-            sp.GetService<NeedleBase.Mobile.Data.Services.IPaymentLocalService>(), sp.GetService<IWhatsAppOpenedApi>()));
+            sp.GetService<NeedleBase.Mobile.Data.Services.IPaymentLocalService>(), sp.GetService<IWhatsAppOpenedApi>(),
+            sp.GetService<IStaffDirectory>(), sp.GetService<IExpenseLocalService>()));
         builder.Services.AddSingleton<PaymentsViewModel>();
+        builder.Services.AddTransient<ExpensesViewModel>(sp => new ExpensesViewModel(
+            sp.GetRequiredService<IAuthService>(), sp.GetRequiredService<IExpenseLocalService>())
+        {
+            SyncForRefresh = () => sp.GetRequiredService<SyncService>().SyncForRefreshAsync()
+        });
+        builder.Services.AddTransient<RecordExpenseViewModel>(sp => new RecordExpenseViewModel(
+            sp.GetRequiredService<IExpenseLocalService>(), sp.GetRequiredService<IAuthService>(),
+            sp.GetService<NeedleBase.Mobile.Data.Services.IOrderLocalService>())
+        {
+            SyncNow = () => sp.GetRequiredService<SyncService>().SyncForRefreshAsync()
+        });
+        builder.Services.AddTransient<ExpenseDetailViewModel>(sp => new ExpenseDetailViewModel(
+            sp.GetRequiredService<IExpenseLocalService>(), sp.GetRequiredService<IAuthService>(), sp.GetService<IStaffDirectory>()));
         builder.Services.AddTransient<RecordPaymentViewModel>();
-        builder.Services.AddTransient<EditOrderViewModel>();
+        builder.Services.AddTransient<EditOrderViewModel>(sp => new EditOrderViewModel(
+            sp.GetRequiredService<NeedleBase.Mobile.Data.Services.IOrderLocalService>(), sp.GetRequiredService<IAuthService>(),
+            sp.GetService<IStaffDirectory>()));
         builder.Services.AddTransient<PaymentReceiptViewModel>();
 
         builder.Services.AddTransient<LoginPage>();
+        builder.Services.AddTransient<FreeSetupPage>();
+        builder.Services.AddTransient<FreeUpgradePage>();
         builder.Services.AddTransient<RegisterPage>();
         builder.Services.AddTransient<TermsPage>();
         builder.Services.AddTransient<PrivacyPage>();
@@ -138,16 +177,24 @@ public static class MauiProgram
         builder.Services.AddTransient<RecordPaymentPage>();
         builder.Services.AddTransient<EditOrderPage>();
         builder.Services.AddTransient<PaymentReceiptPage>();
+        builder.Services.AddTransient<ExpensesPage>();
+        builder.Services.AddTransient<RecordExpensePage>();
+        builder.Services.AddTransient<ExpenseDetailPage>();
         builder.Services.AddSingleton<MorePage>();
         builder.Services.AddSingleton<StaffApi>();
         builder.Services.AddSingleton<IStaffApi>(sp => sp.GetRequiredService<StaffApi>());
+        builder.Services.AddSingleton<IStaffNamesApi>(sp => sp.GetRequiredService<StaffApi>());
+        builder.Services.AddSingleton<IStaffDirectory, StaffDirectory>();
         builder.Services.AddSingleton<IWhatsAppOpenedApi>(sp => sp.GetRequiredService<StaffApi>());
         builder.Services.AddSingleton<IWhatsAppAdminApi>(sp => sp.GetRequiredService<StaffApi>());
         builder.Services.AddSingleton<NeedleBase.Mobile.Data.Services.IWhatsAppConsentApi>(sp => sp.GetRequiredService<StaffApi>());
+        builder.Services.AddSingleton<NeedleBase.Mobile.Data.Services.ICustomerEmailConsentApi>(sp => sp.GetRequiredService<StaffApi>());
         builder.Services.AddTransient<WhatsAppSettingsViewModel>();
         builder.Services.AddTransient<WhatsAppSettingsPage>();
         builder.Services.AddTransient<StaffViewModel>();
         builder.Services.AddTransient<StaffPage>();
+        builder.Services.AddTransient<ReportsViewModel>();
+        builder.Services.AddTransient<ReportsPage>();
         builder.Services.AddTransient<ChangePasswordViewModel>();
         builder.Services.AddTransient<ChangePasswordPage>();
         builder.Services.AddTransient<DeleteAccountViewModel>();

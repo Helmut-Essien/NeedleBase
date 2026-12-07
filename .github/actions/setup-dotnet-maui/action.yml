@@ -1,14 +1,17 @@
-name: Set up .NET 9 (+ maui-android)
-description: Installs the .NET 9 SDK into a cached folder, restores the NuGet cache and (optionally) the maui-android workload.
+name: Set up .NET 10 (+ maui-android)
+description: Installs the .NET 10 SDK into a cached folder, restores the NuGet cache and (optionally) the maui-android workload and the Android SDK the app targets.
 inputs:
   maui:
     description: Install the maui-android workload (needed by anything that builds src/NeedleBase.Mobile).
     default: "true"
+  android-sdk:
+    description: Install the Android SDK components the Mobile project targets (API 36) into ANDROID_HOME. Requires maui true, and setup-java already on the job so JDK 17 is left as-is.
+    default: "false"
 runs:
   using: composite
   steps:
     # The SDK and its workloads live in one folder so a single cache entry restores both (the workload
-    # install is the slowest step of a cold run). The key includes the exact 9.0 patch and the workload
+    # install is the slowest step of a cold run). The key includes the exact 10.0 patch and the workload
     # flag so a newer SDK is never restored with workload manifests from an older patch.
     - name: Point the SDK at a cacheable folder
       shell: bash
@@ -17,21 +20,21 @@ runs:
         echo "DOTNET_INSTALL_DIR=$RUNNER_TOOL_CACHE/needlebase-dotnet" >> "$GITHUB_ENV"
         echo "DOTNET_CLI_TELEMETRY_OPTOUT=1" >> "$GITHUB_ENV"
         echo "DOTNET_NOLOGO=1" >> "$GITHUB_ENV"
-        # Resolve the current 9.0 patch so the cache key and setup-dotnet stay in lockstep.
+        # Resolve the current 10.0 patch so the cache key and setup-dotnet stay in lockstep.
         sdk_ver=""
         for url in \
-          "https://builds.dotnet.microsoft.com/dotnet/Sdk/9.0/latest.version" \
-          "https://dotnetcli.blob.core.windows.net/dotnet/Sdk/9.0/latest.version"
+          "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0/latest.version" \
+          "https://dotnetcli.blob.core.windows.net/dotnet/Sdk/10.0/latest.version"
         do
           if sdk_ver=$(curl -fsSL --retry 3 --retry-delay 2 --max-time 20 "$url" | tr -d '[:space:]') \
-            && [[ "$sdk_ver" =~ ^9\.0\.[0-9]+$ ]]; then
+            && [[ "$sdk_ver" =~ ^10\.0\.[0-9]+$ ]]; then
             break
           fi
           sdk_ver=""
         done
         if [[ -z "$sdk_ver" ]]; then
-          echo "::warning::Could not resolve the latest 9.0 SDK version; falling back to 9.0.x."
-          sdk_ver="9.0.x"
+          echo "::warning::Could not resolve the latest 10.0 SDK version; falling back to 10.0.x."
+          sdk_ver="10.0.x"
         fi
         echo "DOTNET_SDK_VERSION=$sdk_ver" >> "$GITHUB_ENV"
         echo "Resolved .NET SDK $sdk_ver"
@@ -52,7 +55,7 @@ runs:
         set -euo pipefail
         echo "dotnet SDK $(dotnet --version)"
         # Always install/repair against this SDK. `dotnet workload list` can still
-        # report maui-android from an older 9.0 patch left in the cached install
+        # report maui-android from an older 10.0 patch left in the cached install
         # directory after setup-dotnet adds a newer patch, which leaves
         # MSBuildWorkloadSdkResolver unable to resolve Android AOT packs (NETSDK1147).
         dotnet workload install maui-android
@@ -67,3 +70,34 @@ runs:
         path: ~/.nuget/packages
         key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
         restore-keys: nuget-${{ runner.os }}-
+    # net10.0-android compiles against API 36. A runner image that only has an older platform fails
+    # the build with XA5207 (android.jar missing). Install that platform into the same SDK the later
+    # build and apksigner use. Do not install a second JDK: setup-java already provided Microsoft JDK 17.
+    - name: Install Android SDK dependencies
+      if: inputs.android-sdk == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! dotnet workload list | grep -q '^maui-android'; then
+          echo "::error::android-sdk requires the maui-android workload (set maui: true)."
+          exit 1
+        fi
+        sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+        if [[ -z "$sdk" ]]; then
+          sdk="${RUNNER_TEMP:-/tmp}/needlebase-android-sdk"
+          mkdir -p "$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+        fi
+        java_args=()
+        if [[ -n "${JAVA_HOME:-}" ]]; then
+          java_args+=(-p:JavaSdkDirectory="$JAVA_HOME")
+        fi
+        dotnet build src/NeedleBase.Mobile/NeedleBase.Mobile.csproj \
+          -t:InstallAndroidDependencies \
+          -f net10.0-android \
+          -p:AndroidSdkDirectory="$sdk" \
+          -p:AcceptAndroidSDKLicenses=true \
+          -p:AndroidInstallJavaDependencies=false \
+          -p:AndroidDependencyInstallationTimeout=20 \
+          "${java_args[@]}"

@@ -14,11 +14,20 @@ public static class ApiEndpoint
     public const string PlaceholderHost = "api.needlebase-placeholder.invalid";
 
     /// <summary>Release URL baked in at build time (always ends with '/'), or null if missing/invalid.</summary>
-    public static string? ReleaseBaseUrl(Assembly? assembly = null)
+    public static string? ReleaseBaseUrl(Assembly? assembly = null) => Read(MetadataKey, assembly);
+
+    /// <summary>Build-time MSBuild property <c>NeedleBaseReleaseSiteBaseUrl</c>: the public website (landing page).</summary>
+    public const string SiteMetadataKey = "NeedleBaseReleaseSiteBaseUrl";
+
+    public const string SitePlaceholderHost = "needlebase-placeholder.invalid";
+
+    public static string? ReleaseSiteBaseUrl(Assembly? assembly = null) => Read(SiteMetadataKey, assembly);
+
+    private static string? Read(string key, Assembly? assembly)
     {
         var value = (assembly ?? typeof(ApiEndpoint).Assembly)
             .GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == MetadataKey)?.Value;
+            .FirstOrDefault(a => a.Key == key)?.Value;
         return Normalize(value);
     }
 

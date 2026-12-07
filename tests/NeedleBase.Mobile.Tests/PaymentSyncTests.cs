@@ -15,7 +15,7 @@ namespace NeedleBase.Mobile.Tests;
 
 /// <summary>Slice 5 on the phone: local rules, queue, push/pull, deferral, conflicts, prune, receipt copy.</summary>
 [Collection(LocalDataVersionCollection.Name)] // counts ChangedBySync / list re-queries
-public class PaymentSyncTests
+public partial class PaymentSyncTests
 {
     private const string Biz = "biz-pay";
 
@@ -100,7 +100,7 @@ public class PaymentSyncTests
         Assert.True((await payments.VoidAsync(Biz, paymentId, "again")).IsSuccess);
         var money = (await payments.GetForOrderAsync(Biz, orderId))!;
         Assert.Equal(500m, money.Summary.Balance);
-        Assert.Equal("Voided", Assert.Single(money.Payments).StatusBadge);
+        Assert.Equal("Voided on this device", Assert.Single(money.Payments).StatusBadge); // the void is still queued
 
         await Engine(device, server).RunAsync(Biz);
         Assert.True(server.Payments[paymentId].IsVoided);
@@ -321,12 +321,37 @@ public class PaymentSyncTests
         var receipt = (await payments.GetReceiptAsync(Biz, id))!;
         var text = receipt.ToShareText("Ama Stitches");
         Assert.StartsWith("Ama Stitches\nPayment receipt", text);
+        var withPhone = receipt.ToShareText("Ama Stitches", " +233200000000 ");
+        Assert.StartsWith("Ama Stitches\n+233 20 000 0000\nPayment receipt", withPhone);
         Assert.Contains("Amount: GH₵ 300.00", text);
         Assert.Contains("Method: Mobile Money", text);
         Assert.Contains("Order total: GH₵ 800.00", text);
         Assert.Contains("Balance: GH₵ 500.00", text);
-        Assert.Contains("Recorded on this device; not yet synced.", text);
+        Assert.Equal(LocalMoneyBadge.Recorded, receipt.Payment.StatusBadge); // staff badge on the phone's receipt screen
+        Assert.DoesNotContain("on this device", text, StringComparison.OrdinalIgnoreCase); // never in what the customer gets
+        Assert.DoesNotContain("synced", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Garments:\n1× Dress — GH₵ 800.00\n", text); // the order's garment lines, read from this phone
         Assert.DoesNotContain("confirmed", text, StringComparison.OrdinalIgnoreCase); // never looks provider-confirmed
+
+        var pdf = receipt.ToSharePdf("Ama Stitches");
+        Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(pdf));
+        var pdfText = NeedleBase.TestSupport.PdfText.Extract(pdf);
+        Assert.Contains("AMOUNT PAID\nGH₵ 300.00\n", pdfText);
+        Assert.Contains("Dress\n1\nGH₵ 800.00\nGH₵ 800.00\n", pdfText);
+        Assert.Contains("Balance\nGH₵ 500.00\n", pdfText);
+        Assert.DoesNotContain("GHS", pdfText);
+        Assert.DoesNotContain("on this device", pdfText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("synced", pdfText, StringComparison.OrdinalIgnoreCase);
+
+        // Voided before it synced: the screen says so; the shared copies show only VOIDED.
+        Assert.True((await payments.VoidAsync(Biz, id, "typed wrong amount")).Value!.IsVoided);
+        var voided = (await payments.GetReceiptAsync(Biz, id))!;
+        Assert.Equal(LocalMoneyBadge.VoidedPending, voided.Payment.StatusBadge);
+        var voidedText = voided.ToShareText("Ama Stitches");
+        var voidedPdf = NeedleBase.TestSupport.PdfText.Extract(voided.ToSharePdf("Ama Stitches"));
+        Assert.Contains("VOIDED", voidedPdf);
+        Assert.DoesNotContain("on this device", voidedText + voidedPdf, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("synced", voidedText + voidedPdf, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
@@ -421,7 +446,7 @@ public class PaymentSyncTests
 
     [Theory]
     [InlineData(SyncEntityType.Payment, SyncErrorCodes.ParentDeleted, "Restore order", "its order was deleted")]
-    [InlineData(SyncEntityType.Order, SyncErrorCodes.DeleteRefused, "Restore order", "has payments recorded")]
+    [InlineData(SyncEntityType.Order, SyncErrorCodes.DeleteRefused, "Restore order", "has payments or expenses recorded")]
     [InlineData(SyncEntityType.Customer, SyncErrorCodes.DeleteRefused, "Restore customer", "has orders")]
     [InlineData(SyncEntityType.Payment, SyncErrorCodes.PaymentMismatch, "Keep both", "Use theirs")]
     public void SyncDetails_PaymentConflicts_HaveTheirOwnWords(string entity, string code, string primary, string expected)
@@ -480,7 +505,7 @@ public class PaymentSyncTests
     }
 
     [Fact]
-    public void Migrator_LatestVersion_IsWhatsAppConsent() => Assert.Equal(10, LocalSchemaMigrator.LatestVersion);
+    public void Migrator_LatestVersion_IncludesExpenses() => Assert.Equal(13, LocalSchemaMigrator.LatestVersion);
 
     // ------------------------------------------------------------------ helpers
 
@@ -544,6 +569,7 @@ public class PaymentSyncTests
     private sealed class RoleAuth(string role) : NeedleBase.Mobile.Services.IAuthService
     {
         public string Role { get; set; } = role;
+        public string? BusinessPhone { get; set; }
 
         public Task<NeedleBase.Application.Contracts.Auth.AuthUserDto?> RegisterBusinessAsync(NeedleBase.Application.Contracts.Auth.RegisterBusinessRequest request, CancellationToken cancellationToken = default) => Task.FromResult<NeedleBase.Application.Contracts.Auth.AuthUserDto?>(null);
         public Task<NeedleBase.Application.Contracts.Auth.AuthUserDto?> LoginAsync(NeedleBase.Application.Contracts.Auth.LoginRequest request, CancellationToken cancellationToken = default) => Task.FromResult<NeedleBase.Application.Contracts.Auth.AuthUserDto?>(null);
@@ -556,7 +582,7 @@ public class PaymentSyncTests
         public Task StoreSessionAsync(NeedleBase.Application.Contracts.Auth.AuthUserDto user) => Task.CompletedTask;
         public Task<string?> GetBusinessIdAsync() => Task.FromResult<string?>(Biz);
         public Task<NeedleBase.Application.Contracts.Auth.AuthUserDto?> GetCachedUserAsync() =>
-            Task.FromResult<NeedleBase.Application.Contracts.Auth.AuthUserDto?>(new("u1", "owner@ama-stitches.test", "Ama", "Owusu", Biz, "Ama Stitches", Role));
+            Task.FromResult<NeedleBase.Application.Contracts.Auth.AuthUserDto?>(new("u1", "owner@ama-stitches.test", "Ama", "Owusu", Biz, "Ama Stitches", Role, BusinessPhone));
     }
 
     private sealed class Pages(params SyncPullResponse[] pages) : ISyncApi

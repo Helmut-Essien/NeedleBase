@@ -36,7 +36,32 @@
                 <Label Text="{Binding LicenseBanner}" FontSize="14" TextColor="{StaticResource Charcoal}" LineBreakMode="WordWrap" />
             </Border>
 
-            <!-- 2. SyncChip (Slice 4): honest sync state; tap for details -->
+            <!-- Free (phone only): no sync — honest local-only banner + lifetime meters -->
+            <Border x:Name="FreeBanner" IsVisible="False" BackgroundColor="White" Stroke="{StaticResource Gray300}"
+                    StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14"
+                    SemanticProperties.Description="Free on this phone. Records stay on this device only.">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Free on this phone" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource Charcoal}" />
+                    <Label x:Name="FreeUsageMeters" Text="0/10 customers · 0/20 orders" FontSize="14" FontAttributes="Bold"
+                           TextColor="{StaticResource Charcoal}" AutomationId="HomeFreeUsage" />
+                    <Label Text="Records stay on this device only. NeedleBase does not sync or back them up — use Save a copy in More."
+                           FontSize="13" TextColor="{StaticResource Gray600}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Free near its limits: gentle nudge to go online (records come along) -->
+            <Border IsVisible="{Binding HasFreeLimitNudge}" BackgroundColor="#EEF7F1" Stroke="{StaticResource Primary}"
+                    StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14" AutomationId="HomeFreeNudge">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding FreeLimitNudge}" FontSize="14" TextColor="{StaticResource Charcoal}" LineBreakMode="WordWrap" />
+                    <Button Text="Go online" Command="{Binding GoOnlineCommand}" HorizontalOptions="Start"
+                            BackgroundColor="{StaticResource Primary}" TextColor="White" FontAttributes="Bold"
+                            CornerRadius="10" MinimumHeightRequest="44" Padding="16,0" AutomationId="HomeFreeNudgeGoOnline"
+                            SemanticProperties.Description="Go online with a licence key and keep your records" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 2. SyncChip (Slice 4): honest sync state; tap for details (hidden in Free) -->
             <Border x:Name="SyncChip" x:DataType="vm:SyncStatusViewModel" BackgroundColor="White" Stroke="{StaticResource Gray300}"
                     StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14"
                     SemanticProperties.Description="{Binding ChipText, StringFormat='Sync status: {0}. Opens sync details'}">
@@ -85,7 +110,7 @@
             <!-- 4. Quick actions -->
             <Label Text="Quick actions" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource Charcoal}"
                    SemanticProperties.HeadingLevel="Level2" Margin="0,4,0,0" />
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+            <Grid x:Name="QuickActionsGrid" ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
                 <Button Grid.Column="0" Text="Add customer" ContentLayout="Top,6" HeightRequest="92" CornerRadius="12"
                         BackgroundColor="White" BorderColor="{StaticResource Gray300}" BorderWidth="1"
                         TextColor="{StaticResource Charcoal}" FontSize="12" Padding="4,10"
@@ -98,13 +123,13 @@
                         Command="{Binding NewOrderCommand}"
                         ImageSource="{mi:Material Icon=ReceiptLong, IconColor=#247A2B}"
                         SemanticProperties.Description="Start a new order in the Orders tab" />
-                <Button Grid.Column="2" Text="Payment" ContentLayout="Top,6" HeightRequest="92" CornerRadius="12"
+                <Button Grid.Column="2" Text="Payment" IsVisible="{Binding CanManagePayments}" ContentLayout="Top,6" HeightRequest="92" CornerRadius="12"
                         BackgroundColor="White" BorderColor="{StaticResource Gray300}" BorderWidth="1"
                         TextColor="{StaticResource Charcoal}" FontSize="12" Padding="4,10"
                         Command="{Binding RecordPaymentCommand}"
                         ImageSource="{mi:Material Icon=Payments, IconColor=#247A2B}"
                         SemanticProperties.Description="Record a payment in the Payments tab" />
-                <Button Grid.Column="3" Text="Measure" ContentLayout="Top,6" HeightRequest="92" CornerRadius="12"
+                <Button x:Name="MeasureButton" Grid.Column="3" Text="Measure" ContentLayout="Top,6" HeightRequest="92" CornerRadius="12"
                         BackgroundColor="White" BorderColor="{StaticResource Gray300}" BorderWidth="1"
                         TextColor="{StaticResource Charcoal}" FontSize="12" Padding="4,10"
                         Command="{Binding MeasureCommand}"
@@ -190,9 +215,10 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Sign out stays reachable at the bottom of Home -->
-            <Button Style="{StaticResource SecondaryButton}"
-                        Text="Sign out"
+            <!-- Sign out / leave Free stays reachable at the bottom of Home -->
+            <Button x:Name="SignOutButton"
+                    Style="{StaticResource SecondaryButton}"
+                    Text="Sign out"
                     CornerRadius="10"
                     HeightRequest="48"
                     FontSize="15"

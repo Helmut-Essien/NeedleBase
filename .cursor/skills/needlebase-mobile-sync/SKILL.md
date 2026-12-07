@@ -29,7 +29,7 @@ UX copy/states: [needlebase-uiux offline-sync](../needlebase-uiux/offline-sync.m
 4. **Token honesty** — `TokenRefreshResult.IsTransientFailure` must not clear tokens or wipe queue. Background sync fails quietly on transient auth errors.
 5. **No duplicate entities** — Push results must be idempotent (client op ids / ULID primary keys). Re-sync after reopen must not create duplicates (Journey 2).
 6. **Payments** — Never silently overwrite conflicting payment records. Surface conflict UI; prefer explicit choice or “keep both + flag”.
-7. **BusinessId** — Queue items and pull filters always include active business.
+7. **BusinessId** — Queue items and pull filters always include active business. Free phone-only mode sets `LocalFreeModeGate` so push/pull and queue writes are skipped; upgrading from Free remaps every local `BusinessId` to the online shop id, clears the gate, then the first sync uploads `ServerKnown=false` rows (adoption).
 8. **DeletedItem** — Server records deletes for pull; mobile removes local rows by type+id+business.
 9. **User messaging** — Pending = “Waiting to sync”; success toast after local save = “Saved on this device”.
 10. **Speed** — Single orchestrator + semaphores (no concurrent SQLite thrash); batch push/pull (e.g. 200); one `SaveChanges` per batch when safe; skip no-op patches; index queue for pending counts; short scopes via `CreateScope()`; propagate cancellation. Full rules: [code-quality-performance](../needlebase-architecture/code-quality-performance.md).
@@ -43,7 +43,7 @@ UX copy/states: [needlebase-uiux offline-sync](../needlebase-uiux/offline-sync.m
 | `SyncQueueItem` | Id, BusinessId, EntityType, EntityId, Operation, Payload/Patch, CreatedAt, RetryCount |
 | `DeviceInfo` | DeviceId, BusinessId, LastSync (UTC) |
 
-Domain entities mirrored locally: Customer, MeasurementProfile, Order, OrderLine, Payment, (reference data as needed).
+Domain entities mirrored locally: Customer, MeasurementProfile, Order, OrderLine, Payment, Expense (local schema v13, chunk 6 — plan-hold until `CanReports`), (reference data as needed). Phone + web expense UI built (chunks 7–8); UI/UX docs (chunk 9) remain; [expenses-plan.md](../needlebase-plans/expenses-plan.md) §5–8.
 
 ## Sync flow
 
@@ -73,8 +73,9 @@ Process DeletedItems → update LastSync
 2. Customers  
 3. Measurement profiles  
 4. Orders + lines  
-5. Payments  
-6. DeletedItems  
+5. DeletedItems  
+6. Payments  
+7. Expenses (Owners/Managers on plans with reports; server phase 5)  
 
 ## Adoption, epochs, rate limits (second audit, built)
 
@@ -113,6 +114,10 @@ Use step 6 of the single checklist in [needlebase-domain](../needlebase-domain/S
 - `src/NeedleBase.Application/Contracts/.../Sync*.cs`
 - `src/NeedleBase.Api` sync endpoints / Infrastructure sync services
 
+## Web-created rows on pull (WC6, 2 Dec 2026) [tests]
+
+The website writes through the plain REST endpoints (no web sync). `tests/NeedleBase.Api.Tests/WebCreatedPullTests.cs` proves REST-created customers, orders and payments arrive intact on a sync pull, that a REST void and cancel show up on the next pull from the saved cursor, and that a REST customer delete arrives as a tombstone. The class sits in the `SyncEpoch` collection and waits out epoch re-stamps like the endpoint tests.
+
 ## Third audit (21 Oct 2026) [code]
 - **Triggers**: start/login, connectivity back, local save (2 s debounce), manual Sync now, **app foreground** (`Window.Activated` → `SyncService.OnForeground`, throttled to once per 30 s, skipped during backoff/blocked/session-expired) and a **10 min foreground timer** (stopped on `Window.Stopped`). **Pull-to-refresh** on Customers/Orders runs `SyncForRefreshAsync` (Sync now, waits ≤15 s) before reloading.
 - **Access revoked**: refresh returning `ACCOUNT_DEACTIVATED` / `NO_MEMBERSHIP` stores `access_revoked` (secure storage; survives a kill). `AccessRevokedService` (startup, or `SyncService.AccessRevoked` after a 401) stops sync and waits, tells the user how many unsynced changes are lost, wipes the DB + session (`WipeRevokedAccessAsync`), then shows Login. Only a definite server answer sets the flag, so offline never wipes. Plain expiry (other 401 codes) keeps data as before.
@@ -131,3 +136,6 @@ Second audit: sync push maps an unknown payment method to Other and appends "[la
 ## Device id (audit, 22 Oct 2026)
 
 Push and pull send `DeviceInfo.DeviceId` as `deviceId` so the server's activity log can label which phone made a change (push creates `DeviceInfo` if the first sync starts with a push). Audit rows are server-only and never pulled.
+
+## Expenses (server + Mobile.Data + phone + web UI built — step 7b-2)
+**Server (chunk 5, 27 Nov 2026):** `SyncEntityType.Expense` in `All`; pull phase 5 after payments (cursor key `z`, still v2 — `x` is the cap), skipped and reset for Tailors and plans without reports; upsert-only push through `IExpenseService` lenient, void merges, `SYNC_EXPENSE_MISMATCH`, unknown order → link dropped and server copy returned; applies on read-only shops. **Phone data (chunk 6):** schema v13, plan-hold queue, `ExpenseLocalService`, Tailor purge, local report spent. **Phone UI (chunk 7):** More→Expenses pages, Sync details “Waiting for the Workshop plan”, `SYNC_EXPENSE_MISMATCH` Keep both / Use theirs. **Web UI (chunk 8):** `/Expenses` pages, order card, `/Reports` Spent/Profit/`ProfitNote`. UI/UX docs (chunk 9) remain. Full rules: [expenses-plan.md](../needlebase-plans/expenses-plan.md) §5–8.

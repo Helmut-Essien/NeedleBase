@@ -9,7 +9,10 @@ public static class SyncEntityType
     public const string OrderLine = "orderLine";
     public const string Payment = "payment";
 
-    public static readonly IReadOnlyList<string> All = [Customer, Measurement, Order, OrderLine, Payment];
+    /// <summary>Expense (plans step 7b-2). Upsert only (never deleted, void instead); pulled in cursor phase 5.</summary>
+    public const string Expense = "expense";
+
+    public static readonly IReadOnlyList<string> All = [Customer, Measurement, Order, OrderLine, Payment, Expense];
 
     public static bool IsValid(string? value) => value is not null && All.Contains(value);
 }

@@ -5,16 +5,22 @@ using CommunityToolkit.Mvvm.Input;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Payments;
 using NeedleBase.Mobile.Data.Services;
+using NeedleBase.Mobile.Data.Sync;
+using NeedleBase.Mobile.Helpers;
 using NeedleBase.Mobile.Services;
 
 namespace NeedleBase.Mobile.ViewModels;
 
-/// <summary>Receipt preview: business header, customer, order totals and this payment. Share as text; void (Owner/Manager).</summary>
+/// <summary>
+/// Receipt preview: business header, customer, order totals and this payment.
+/// Share as text (all plans) or PDF when <c>CanPdfReceipts</c> (Workshop+).
+/// </summary>
 public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
 {
     private readonly IPaymentLocalService _payments;
     private readonly IAuthService _auth;
     private bool _loadedOnce;
+    private LiveListRefresh? _live;
 
     public PaymentReceiptViewModel(IPaymentLocalService payments, IAuthService auth)
     {
@@ -31,6 +37,11 @@ public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
     private LocalPaymentReceipt? receipt;
 
     [ObservableProperty] private string businessName = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBusinessPhone))]
+    private string? businessPhone;
+
     [ObservableProperty] private string totalText = string.Empty;
     [ObservableProperty] private string paidText = string.Empty;
     [ObservableProperty] private string balanceText = string.Empty;
@@ -41,12 +52,18 @@ public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
     private bool canManage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShareButtonText))]
+    private bool canSharePdf;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     private string? errorMessage;
 
     public bool HasReceipt => Receipt is not null;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasBusinessPhone => !string.IsNullOrWhiteSpace(BusinessPhone);
     public bool CanVoid => CanManage && Receipt is { Payment.IsVoided: false };
+    public string ShareButtonText => CanSharePdf ? "Share PDF receipt" : "Share receipt";
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -61,6 +78,28 @@ public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
             MainThread.BeginInvokeOnMainThread(async () => await LoadAsync());
         }
     }
+
+    /// <summary>Tests: set the payment without the Shell navigation load.</summary>
+    public void ApplyQueryAttributesForTest(string paymentId)
+    {
+        PaymentId = paymentId;
+        _loadedOnce = true;
+    }
+
+    /// <summary>
+    /// Receipt on screen: reload after a sync pass changed local rows (its payment synced or was voided elsewhere).
+    /// Detach in <see cref="Disappear"/> so a closed receipt never keeps listening. Code-gaps G15f.
+    /// </summary>
+    public void Appear()
+    {
+        _live ??= new LiveListRefresh(() => string.IsNullOrWhiteSpace(PaymentId) ? Task.CompletedTask : LoadAsync());
+        _live.Attach();
+    }
+
+    public void Disappear() => _live?.Detach();
+
+    /// <summary>Tests: true while the receipt listens for sync changes.</summary>
+    public bool IsListeningForSync => _live?.IsAttached == true;
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -85,6 +124,11 @@ public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
             }
 
             BusinessName = user?.BusinessName ?? string.Empty;
+            // Shop phone follows the plan's "shop phone on receipts" setting (never on Free).
+            BusinessPhone = NeedleBase.Application.Receipts.PaymentReceiptShare.PhoneForReceipt(
+                user?.BusinessPhone, await _auth.IsFreeModeAsync(), LocalSubscriptionGate.Current?.ShopPhoneOnReceipts);
+            // Fail closed: only Workshop+ (or unlimited) after a subscription pull. Free / Starter / unknown → text.
+            CanSharePdf = LocalSubscriptionGate.Current?.CanPdfReceipts == true;
             var receipt = await _payments.GetReceiptAsync(businessId, PaymentId);
             if (receipt is null)
             {
@@ -113,11 +157,33 @@ public partial class PaymentReceiptViewModel : BaseViewModel, IQueryAttributable
             return;
         }
 
-        await Share.Default.RequestAsync(new ShareTextRequest
+        try
         {
-            Title = "Payment receipt",
-            Text = Receipt.ToShareText(BusinessName)
-        });
+            if (CanSharePdf)
+            {
+                var bytes = Receipt.ToSharePdf(BusinessName, BusinessPhone);
+                var safeRef = string.Join("_", (Receipt.OrderDisplayRef ?? "order")
+                    .Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+                var path = Path.Combine(FileSystem.CacheDirectory, $"NeedleBase-receipt-{safeRef}.pdf");
+                await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(true);
+                await Share.Default.RequestAsync(new ShareFileRequest
+                {
+                    Title = "Payment receipt",
+                    File = new ShareFile(path)
+                }).ConfigureAwait(true);
+                return;
+            }
+
+            await Share.Default.RequestAsync(new ShareTextRequest
+            {
+                Title = "Payment receipt",
+                Text = Receipt.ToShareText(BusinessName, BusinessPhone)
+            }).ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            ErrorMessage = "Couldn't share this receipt. Try again.";
+        }
     }
 
     [RelayCommand]

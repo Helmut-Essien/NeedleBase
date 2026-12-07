@@ -86,6 +86,7 @@ public static class ApiProblems
             OrderError.TotalMismatch => (StatusCodes.Status400BadRequest, OrderErrorMessages.TotalMismatch, "Total doesn't match"),
             OrderError.Stale => (StatusCodes.Status409Conflict, NeedleBase.Application.Common.StaleUpdate.Code, "Changed by someone else"),
             OrderError.HasPayments => (StatusCodes.Status409Conflict, OrderErrorMessages.HasPayments, "Order has payments"),
+            OrderError.HasExpenses => (StatusCodes.Status409Conflict, OrderErrorMessages.HasExpenses, "Order has expenses"),
             OrderError.BelowPaid => (StatusCodes.Status409Conflict, OrderErrorMessages.TotalBelowPaid, "Total below amount paid"),
             OrderError.Forbidden => (StatusCodes.Status403Forbidden, OrderErrorMessages.EditForbidden, "Not allowed to edit orders"),
             OrderError.NotAssigned => (StatusCodes.Status403Forbidden, OrderErrorMessages.NotAssigned, "Assigned to someone else"),
@@ -122,10 +123,42 @@ public static class ApiProblems
                 or NeedleBase.Application.Common.RecordError.PaymentExceedsBalance
                 or NeedleBase.Application.Common.RecordError.Stale => StatusCodes.Status409Conflict,
             NeedleBase.Application.Common.RecordError.PaymentForbidden => StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Common.RecordError.PdfReceiptsNotAllowed => StatusCodes.Status403Forbidden,
             _ => StatusCodes.Status400BadRequest
         };
         var code = RecordErrorMessages.Code(error);
         return Create(ctx, status, code, "Couldn't save the payment",
+            string.IsNullOrWhiteSpace(detail) ? RecordErrorMessages.For(error) : detail);
+    }
+
+    /// <summary>Expenses (plans step 7b-2): status + stable code + shared friendly copy.</summary>
+    public static ObjectResult ForExpense(HttpContext ctx, NeedleBase.Application.Common.RecordError error, string? detail = null)
+    {
+        var (status, title) = error switch
+        {
+            NeedleBase.Application.Common.RecordError.ExpenseNotFound => (StatusCodes.Status404NotFound, "Expense not found"),
+            NeedleBase.Application.Common.RecordError.ExpenseConflict => (StatusCodes.Status409Conflict, "Expense already saved"),
+            NeedleBase.Application.Common.RecordError.Stale => (StatusCodes.Status409Conflict, "Changed by someone else"),
+            NeedleBase.Application.Common.RecordError.ExpenseForbidden => (StatusCodes.Status403Forbidden, "No access to expenses"),
+            NeedleBase.Application.Common.RecordError.ExpensesNotAllowed => (StatusCodes.Status403Forbidden, "Expenses aren't on this plan"),
+            NeedleBase.Application.Common.RecordError.SubscriptionReadOnly => (StatusCodes.Status403Forbidden, "Changes are paused"),
+            _ => (StatusCodes.Status400BadRequest, "Couldn't save the expense")
+        };
+        return Create(ctx, status, RecordErrorMessages.Code(error), title,
+            string.IsNullOrWhiteSpace(detail) ? RecordErrorMessages.For(error) : detail);
+    }
+
+    /// <summary>Who owes me (web-owes OW1): status + stable code + shared friendly copy.</summary>
+    public static ObjectResult ForMoney(HttpContext ctx, NeedleBase.Application.Common.RecordError error, string? detail = null)
+    {
+        var (status, title) = error switch
+        {
+            NeedleBase.Application.Common.RecordError.MoneyForbidden => (StatusCodes.Status403Forbidden, "No access to money owed"),
+            NeedleBase.Application.Common.RecordError.OfficeToolsNotAllowed => (StatusCodes.Status403Forbidden, "Office tools not on this plan"),
+            NeedleBase.Application.Common.RecordError.CustomerNotFound => (StatusCodes.Status404NotFound, "Customer not found"),
+            _ => (StatusCodes.Status400BadRequest, "Couldn't load money owed")
+        };
+        return Create(ctx, status, RecordErrorMessages.Code(error), title,
             string.IsNullOrWhiteSpace(detail) ? RecordErrorMessages.For(error) : detail);
     }
 
@@ -138,6 +171,7 @@ public static class ApiProblems
             StaffErrorMessages.InviteNotFound or StaffErrorMessages.StaffNotFound => (StatusCodes.Status404NotFound, "Not found"),
             StaffErrorMessages.InviteExpired or StaffErrorMessages.InviteRevoked => (StatusCodes.Status410Gone, "Invite no longer valid"),
             StaffErrorMessages.InviteUsed or StaffErrorMessages.InviteEmailInUse or StaffErrorMessages.InviteLimit
+                or StaffErrorMessages.StaffLimit
                 => (StatusCodes.Status409Conflict, "Can't do that"),
             StaffErrorMessages.StaffSelf or StaffErrorMessages.StaffOwner => (StatusCodes.Status403Forbidden, "Not allowed"),
             StaffErrorMessages.ResetUnavailable => (StatusCodes.Status503ServiceUnavailable, "Email not set up"),
@@ -197,4 +231,18 @@ public static class ApiProblems
     public static ObjectResult BusinessNotFound(HttpContext ctx) =>
         Create(ctx, StatusCodes.Status404NotFound, "BUSINESS_MISSING", "Business not found",
             "We couldn't find your business. Please sign in again.");
+
+    /// <summary>403 when the shop's plan lacks Workshop office extras (web-plan D3).</summary>
+    public static ObjectResult OfficeToolsNotAllowed(HttpContext ctx, string? role = null) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedCode,
+            "Office tools not on this plan",
+            NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedMessageFor(role));
+
+    /// <summary>403 when the shop's plan lacks the Production shop display (web-plan D3).</summary>
+    public static ObjectResult ShopDisplayNotAllowed(HttpContext ctx, string? role = null) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Licensing.OfficeToolsRules.ShopDisplayNotAllowedCode,
+            "Shop display not on this plan",
+            NeedleBase.Application.Licensing.OfficeToolsRules.ShopDisplayNotAllowedMessageFor(role));
 }

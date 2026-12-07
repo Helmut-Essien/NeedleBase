@@ -13,7 +13,7 @@ export ASPNETCORE_URLS="${ASPNETCORE_URLS:-http://127.0.0.1:5036}"
 
 LOG="$ROOT/.vscode/api-dev.log"
 PIDFILE="$ROOT/.vscode/api-dev.pid"
-API_DLL="$ROOT/src/NeedleBase.Api/bin/Debug/net9.0/NeedleBase.Api.dll"
+API_DLL="$ROOT/src/NeedleBase.Api/bin/Debug/net10.0/NeedleBase.Api.dll"
 API_CWD="$ROOT/src/NeedleBase.Api"
 
 echo "Starting Postgres (docker compose)..."

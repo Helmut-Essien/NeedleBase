@@ -26,6 +26,11 @@ public interface IOrderService
         string? assignedTo,
         CancellationToken cancellationToken = default);
 
+    /// <summary>The full O1 filter set (dates, totals, balance, overdue) for <c>GET api/orders</c>.</summary>
+    Task<PaginatedResponse<OrderListItemDto>> ListAsync(
+        OrderListQuery query,
+        CancellationToken cancellationToken = default);
+
     Task<OrderDetailDto?> GetByIdAsync(string id, CancellationToken cancellationToken = default);
 
     Task<OrderResult> CreateAsync(
@@ -35,6 +40,12 @@ public interface IOrderService
     Task<OrderResult> UpdateAsync(
         string id,
         UpdateOrderRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Owner/Manager: change only the assignee (same rules, audit and email as <see cref="UpdateAsync"/>).</summary>
+    Task<OrderResult> UpdateAssigneeAsync(
+        string id,
+        UpdateOrderAssigneeRequest request,
         CancellationToken cancellationToken = default);
 
     Task<OrderResult> UpdateStatusAsync(

@@ -97,6 +97,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<DeletedItem> DeletedItems => Set<DeletedItem>();
     public DbSet<SyncState> SyncStates => Set<SyncState>();
     public DbSet<WhatsAppSettings> WhatsAppSettings => Set<WhatsAppSettings>();
@@ -104,6 +105,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     /// <summary>Automatic WhatsApp outbox + delivery log (written by <see cref="WhatsApp.WhatsAppOutbox"/> on status changes).</summary>
     public DbSet<WhatsAppMessage> WhatsAppMessages => Set<WhatsAppMessage>();
+
+    /// <summary>Customer transactional email opt-in (separate from WhatsApp).</summary>
+    public DbSet<CustomerEmailConsent> CustomerEmailConsents => Set<CustomerEmailConsent>();
+
+    /// <summary>Dedupe log for customer status/receipt emails.</summary>
+    public DbSet<CustomerEmailSent> CustomerEmailSents => Set<CustomerEmailSent>();
+
+    /// <summary>Filled by <see cref="Email.CustomerEmailOutbox"/> during SavingChanges; flushed after commit.</summary>
+    public List<Application.Abstractions.EmailMessage>? PendingCustomerEmails { get; set; }
 
     /// <summary>Append-only audit trail (tenant-filtered; never synced; written by <see cref="CaptureAudit"/>).</summary>
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -247,6 +257,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
                 await Database.ExecuteSqlRawAsync($"UPDATE \"MeasurementProfiles\" SET \"SyncTxId\" = {stamp}", ct).ConfigureAwait(false);
                 await Database.ExecuteSqlRawAsync($"UPDATE \"Orders\" SET \"SyncTxId\" = {stamp}", ct).ConfigureAwait(false);
                 await Database.ExecuteSqlRawAsync($"UPDATE \"Payments\" SET \"SyncTxId\" = {stamp}", ct).ConfigureAwait(false);
+                await Database.ExecuteSqlRawAsync($"UPDATE \"Expenses\" SET \"SyncTxId\" = {stamp}", ct).ConfigureAwait(false);
                 await Database.ExecuteSqlRawAsync($"UPDATE \"DeletedItems\" SET \"SyncTxId\" = {stamp}", ct).ConfigureAwait(false);
                 await Database.ExecuteSqlRawAsync(
                     "UPDATE \"SyncState\" SET \"Epoch\" = \"Epoch\" + 1, \"HighWaterTx\" = pg_snapshot_xmin(pg_current_snapshot())::text::bigint WHERE \"Id\" = 1",
@@ -270,6 +281,22 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
         await Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({"payment:" + paymentId}, 0))", cancellationToken).ConfigureAwait(false);
         await LockOrderAsync(orderId, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task LockForExpenseAsync(string expenseId, string? orderId, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Expense locks need a transaction.");
+        }
+
+        // Same order as payments (id first, then the order row), so the two never deadlock.
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"expense:" + expenseId}, 0))", cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(orderId))
+        {
+            await LockOrderAsync(orderId, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task LockOrderAsync(string orderId, CancellationToken cancellationToken = default)
@@ -336,6 +363,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
                 Order => SyncEntityType.Order,
                 OrderLine => SyncEntityType.OrderLine,
                 Payment => SyncEntityType.Payment,
+                Expense => SyncEntityType.Expense,
                 _ => null
             };
             if (type is null)
@@ -423,6 +451,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.MeasurementUnit).HasMaxLength(20).IsRequired();
             e.HasIndex(x => x.Name);
             e.HasIndex(x => x.ClosedAtUtc);
+            e.HasIndex(x => x.MonthlySummarySentFor);
+            e.HasIndex(x => x.WeeklySummarySentFor);
             // Platform license (key encrypted with Data Protection; never plain text).
             e.Property(x => x.LicenseKeyProtected).HasMaxLength(2000);
             e.Property(x => x.LicenseKeyHint).HasMaxLength(8);
@@ -479,6 +509,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
             e.Property(x => x.Name).HasMaxLength(Domain.Common.FieldLimits.CustomerName).IsRequired();
             e.Property(x => x.Phone).HasMaxLength(Domain.Common.FieldLimits.Phone).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(Domain.Common.FieldLimits.Email);
             e.Property(x => x.Notes).HasMaxLength(Domain.Common.FieldLimits.Notes);
             e.Property(x => x.PhotoRef).HasMaxLength(Domain.Common.FieldLimits.PhotoRef);
             e.HasIndex(x => x.BusinessId);
@@ -538,8 +569,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasIndex(x => new { x.BusinessId, x.DueDate });
             e.HasIndex(x => new { x.BusinessId, x.DisplayRef }).IsUnique();
             e.HasIndex(x => new { x.BusinessId, x.CustomerId });
+            e.HasIndex(x => new { x.BusinessId, x.Status, x.CustomerId }); // who-owes-me grouping (OW1)
             e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.BusinessId, x.AssignedToUserId }); // staff open-work counts + reassignment
+            e.HasIndex(x => new { x.DueDate, x.DueEmailSentForDate }); // paid due-email worker
             e.HasOne<Business>()
                 .WithMany()
                 .HasForeignKey(x => x.BusinessId)
@@ -590,6 +623,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.Method).HasMaxLength(Domain.Common.FieldLimits.PaymentMethod).IsRequired();
             e.Property(x => x.Note).HasMaxLength(Domain.Common.FieldLimits.Notes);
             e.Property(x => x.VoidReason).HasMaxLength(Domain.Common.FieldLimits.Notes);
+            // Unfiltered (BusinessId, OrderId) stays for voided-inclusive order payment lists.
+            // Filtered covering index for who-owes-me is created in migration OwedIndexes (EF can't keep both
+            // indexes on the same columns in the model).
             e.HasIndex(x => new { x.BusinessId, x.OrderId });
             e.HasIndex(x => new { x.BusinessId, x.RecordedAtUtc });
             e.HasOne<Business>()
@@ -609,8 +645,38 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
         });
 
+        builder.Entity<Expense>(e =>
+        {
+            e.ToTable("Expenses");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Category).HasMaxLength(Domain.Common.FieldLimits.ExpenseCategory).IsRequired();
+            e.Property(x => x.SpentOn).HasColumnType("date");
+            e.Property(x => x.Note).HasMaxLength(Domain.Common.FieldLimits.Notes);
+            e.Property(x => x.OrderId).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.RecordedByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId);
+            e.Property(x => x.VoidedByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId);
+            e.Property(x => x.VoidReason).HasMaxLength(Domain.Common.FieldLimits.Notes);
+            e.HasIndex(x => new { x.BusinessId, x.SpentOn });
+            e.HasIndex(x => new { x.BusinessId, x.OrderId }).HasFilter("\"OrderId\" IS NOT NULL");
+            e.HasOne<Business>()
+                .WithMany()
+                .HasForeignKey(x => x.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+            // Like payments: money records never vanish with their order. The order delete is refused while expenses
+            // are linked (NO ACTION, checked at statement end so a business delete still cascades).
+            e.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.OrderId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
         // Sync change stamp (shadow; server clock, µs precision). Existing rows get now() on migration.
-        foreach (var synced in new[] { typeof(Customer), typeof(MeasurementProfile), typeof(Order), typeof(Payment) })
+        foreach (var synced in new[] { typeof(Customer), typeof(MeasurementProfile), typeof(Order), typeof(Payment), typeof(Expense) })
         {
             builder.Entity(synced).Property<DateTimeOffset>(SyncTime.ModifiedColumn).HasDefaultValueSql("now()");
             builder.Entity(synced).HasIndex("BusinessId", SyncTime.ModifiedColumn, "Id");
@@ -705,6 +771,37 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasIndex(x => x.BusinessId);
             e.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
+        builder.Entity<CustomerEmailConsent>(e =>
+        {
+            e.ToTable("CustomerEmailConsents");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.CustomerId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.Source).HasMaxLength(CustomerEmailConsent.SourceMax).IsRequired();
+            e.Property(x => x.ChangedByUserId).HasMaxLength(450);
+            e.HasIndex(x => x.CustomerId).IsUnique();
+            e.HasIndex(x => x.BusinessId);
+            e.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
+        builder.Entity<CustomerEmailSent>(e =>
+        {
+            e.ToTable("CustomerEmailSents");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(16).IsRequired();
+            e.Property(x => x.RefId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.StatusKey).HasMaxLength(Domain.Common.FieldLimits.OrderStatus).IsRequired();
+            e.HasIndex(x => new { x.Kind, x.RefId, x.StatusKey }).IsUnique();
+            e.HasIndex(x => x.BusinessId);
+            e.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
         });
 

@@ -11,6 +11,7 @@ using NeedleBase.Mobile.Data.Services;
 using NeedleBase.Mobile.Data.Sync;
 using NeedleBase.Mobile.Services;
 using NeedleBase.Mobile.ViewModels;
+using NeedleBase.Mobile.Views;
 
 namespace NeedleBase.Mobile.Tests;
 
@@ -28,17 +29,27 @@ public sealed class LicenseGateMobileTests : IDisposable
 
     private static readonly SubscriptionStatusDto ReadOnly = new()
     {
-        State = SubscriptionStates.ReadOnly, IsReadOnly = true, Message = "Your NeedleBase license has expired. New changes are paused."
+        State = SubscriptionStates.ReadOnly, IsReadOnly = true,
+        Message = "Your NeedleBase licence has expired. New changes are paused. Renew to carry on.",
+        StaffMessage = "Your NeedleBase licence has expired. New changes are paused. Ask the shop owner to renew it."
     };
 
     private static readonly SubscriptionStatusDto OwnerTask = new()
     {
-        State = SubscriptionStates.NotAttached, OwnerOnly = true, Message = "Add your NeedleBase license key."
+        State = SubscriptionStates.NotAttached, OwnerOnly = true, Message = "Add your NeedleBase licence key."
     };
 
-    public LicenseGateMobileTests() => LocalSubscriptionGate.Clear();
+    public LicenseGateMobileTests()
+    {
+        LocalSubscriptionGate.Clear();
+        LocalSubscriptionGate.SetRole(null);
+    }
 
-    public void Dispose() => LocalSubscriptionGate.Clear();
+    public void Dispose()
+    {
+        LocalSubscriptionGate.Clear();
+        LocalSubscriptionGate.SetRole(null);
+    }
 
     private static async Task<ServiceProvider> DeviceAsync()
     {
@@ -65,7 +76,17 @@ public sealed class LicenseGateMobileTests : IDisposable
         LocalSubscriptionGate.Set(Biz, ReadOnly);
         var refused = await customers.SaveAsync(Biz, Customer("Kofi Boateng"));
         Assert.Equal(RecordError.SubscriptionReadOnly, refused.Error);
-        Assert.Equal(LicenseErrors.ReadOnlyMessage, refused.Message);
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, refused.Message); // nobody signed in: the plain staff line
+
+        LocalSubscriptionGate.SetRole(BusinessRole.Owner);
+        var owner = await customers.SaveAsync(Biz, Customer("Kofi Boateng"));
+        Assert.Equal(LicenseErrors.ReadOnlyOwnerMessage, owner.Message);
+        Assert.DoesNotContain("Ask the shop owner", owner.Message);
+
+        LocalSubscriptionGate.SetRole(BusinessRole.Manager);
+        var manager = await customers.SaveAsync(Biz, Customer("Kofi Boateng"));
+        Assert.Equal(LicenseErrors.ReadOnlyMessage, manager.Message);
+        LocalSubscriptionGate.SetRole(null);
 
         var update = await customers.UpdateAsync(Biz, before!.Id, new UpdateCustomerRequest("Efua M", "+233245550123", null, null));
         Assert.Equal(RecordError.SubscriptionReadOnly, update.Error);
@@ -178,9 +199,57 @@ public sealed class LicenseGateMobileTests : IDisposable
     public void Banner_owner_tasks_show_only_to_the_owner_problems_to_everyone(string role, bool ownerSees)
     {
         Assert.Equal(ownerSees, HomeViewModel.LicenseBannerText(OwnerTask, role) is not null);
-        Assert.Equal(ReadOnly.Message, HomeViewModel.LicenseBannerText(ReadOnly, role));
+        Assert.Equal(role == BusinessRole.Owner ? ReadOnly.Message : ReadOnly.StaffMessage, HomeViewModel.LicenseBannerText(ReadOnly, role));
+        // A status saved before StaffMessage existed: staff get the plain read-only line, never "Renew…".
+        var old = ReadOnly with { StaffMessage = null };
+        Assert.Equal(role == BusinessRole.Owner ? old.Message : LicenseErrors.ReadOnlyMessage, HomeViewModel.LicenseBannerText(old, role));
         Assert.Null(HomeViewModel.LicenseBannerText(SubscriptionStatusDto.Unlocked, role));
         Assert.Null(HomeViewModel.LicenseBannerText(null, role));
+    }
+
+    [Fact]
+    public void Pre_enrichment_restored_status_still_offers_export_and_waits_for_usage()
+    {
+        // Old SecureStorage JSON had no planCode/canExport; bool defaults to false.
+        var stale = new SubscriptionStatusDto
+        {
+            State = SubscriptionStates.Active,
+            IsReadOnly = false,
+            Plan = "Standard",
+            CanExport = false,
+            PlanCode = null
+        };
+        Assert.True(MorePage.ShouldOfferExport(stale));
+        Assert.True(MorePage.ShouldOfferExport(null));
+        Assert.Equal("Plan and usage appear after the next sync.", MorePage.PlanUsageLine(stale));
+
+        var denied = new SubscriptionStatusDto
+        {
+            State = SubscriptionStates.Active,
+            PlanCode = PlanCodes.Starter,
+            PlanDisplayName = "Starter",
+            MaxStaffExcludingOwner = 2,
+            CanExport = false
+        };
+        Assert.False(MorePage.ShouldOfferExport(denied));
+
+        var starter = denied with { CanExport = true, StaffUsedExcludingOwner = 1, PendingInviteCount = 1 };
+        Assert.True(MorePage.ShouldOfferExport(starter));
+        Assert.Equal("Starter: 1/2 staff (Owner not counted). 1 invite waiting.", MorePage.PlanUsageLine(starter));
+    }
+
+    [Fact]
+    public async Task Store_restores_pre_enrichment_json_without_planCode()
+    {
+        var storage = new MemoryStorage();
+        storage.Values[SubscriptionStatusStore.StorageKey] =
+            """{"businessId":"biz-license","status":{"state":"Active","isReadOnly":false,"plan":"Standard","keyHint":"…ABCD"}}""";
+        var store = new SubscriptionStatusStore(storage);
+        await store.RestoreAsync(Biz);
+        Assert.NotNull(LocalSubscriptionGate.Current);
+        Assert.Null(LocalSubscriptionGate.Current!.PlanCode);
+        Assert.False(LocalSubscriptionGate.Current.CanExport); // default
+        Assert.True(MorePage.ShouldOfferExport(LocalSubscriptionGate.Current));
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

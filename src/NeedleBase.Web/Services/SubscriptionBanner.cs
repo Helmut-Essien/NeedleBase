@@ -33,7 +33,7 @@ public sealed class SubscriptionBannerViewComponent : ViewComponent
         }
 
         var status = await GetAsync(_api, _cache, principal, HttpContext.RequestAborted);
-        if (status?.Message is null || (status.OwnerOnly && !principal.IsOwner()))
+        if (NeedleBase.Application.Licensing.LicenseErrors.BannerFor(status, principal.Role()) is null)
         {
             return Content(string.Empty);
         }

@@ -46,14 +46,14 @@ public sealed class AccessRevokedService
             var page = host ?? Shell.Current;
             if (page is not null)
             {
-                await page.DisplayAlert(Title(code), Message(code, unsynced), "OK");
+                await page.DisplayAlertAsync(Title(code), Message(code, unsynced), "OK");
             }
 
             if (!await _auth.WipeRevokedAccessAsync())
             {
                 if (page is not null)
                 {
-                    await page.DisplayAlert(
+                    await page.DisplayAlertAsync(
                         "Couldn't clear this device",
                         "NeedleBase will try again next time it opens.",
                         "OK");

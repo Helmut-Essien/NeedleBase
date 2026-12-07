@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using NeedleBase.Application.Common;
 using NeedleBase.Domain.Common;
 using NeedleBase.Domain.Enums;
 
@@ -229,11 +230,71 @@ public static class OrderListSort
     /// <summary>Newest first (default).</summary>
     public const string Newest = "new";
 
+    /// <summary>Oldest first.</summary>
+    public const string Oldest = "old";
+
     /// <summary>Earliest due date first, undated last (production board).</summary>
     public const string Due = "due";
 
+    /// <summary>Customer name A–Z, then newest first.</summary>
+    public const string Customer = "customer";
+
+    /// <summary>Highest total first.</summary>
+    public const string Total = "total";
+
     /// <summary>Status filter value meaning "not Collected or Cancelled".</summary>
     public const string OpenFilter = "open";
+}
+
+/// <summary>
+/// Filters for <c>GET api/orders</c> (web-plan O1). Dates are Accra calendar days; the controller
+/// rejects badly shaped or reversed ranges before this is built, so every value here is usable.
+/// </summary>
+public sealed class OrderListQuery
+{
+    public int Page { get; set; } = 1;
+
+    public int PageSize { get; set; } = PaginationDefaults.DefaultPageSize;
+
+    /// <summary>Customer name/phone words or an order ref (existing search rules).</summary>
+    public string? Search { get; set; }
+
+    /// <summary>One status, a comma list (<c>Sewing,Cutting</c>), or <c>open</c> on its own.</summary>
+    public string? Status { get; set; }
+
+    /// <summary>An <see cref="OrderListSort"/> key; anything else falls back to newest first.</summary>
+    public string? Sort { get; set; }
+
+    /// <summary><c>me</c> = the caller, otherwise a staff user id.</summary>
+    public string? AssignedTo { get; set; }
+
+    public DateOnly? DueFrom { get; set; }
+
+    public DateOnly? DueTo { get; set; }
+
+    public DateOnly? CreatedFrom { get; set; }
+
+    public DateOnly? CreatedTo { get; set; }
+
+    public decimal? MinTotal { get; set; }
+
+    public decimal? MaxTotal { get; set; }
+
+    /// <summary>Only orders still owing money (cancelled never owe). Owner/Manager only; ignored for Tailors.</summary>
+    public bool HasBalance { get; set; }
+
+    /// <summary>Only orders past their due date and not Collected/Cancelled.</summary>
+    public bool Overdue { get; set; }
+}
+
+/// <summary>Owner/Manager: assign an order to an active team member, or unassign it (null/blank). Code-gaps G14.</summary>
+public sealed class UpdateOrderAssigneeRequest
+{
+    /// <summary>Optional optimistic concurrency: the DateModifiedUtc the client last saw. Stale → 409 STALE_UPDATE.</summary>
+    public DateTimeOffset? BaseModifiedUtc { get; set; }
+
+    [MaxLength(FieldLimits.AssignedToUserId)]
+    public string? AssignedToUserId { get; set; }
 }
 
 public sealed class UpdateOrderStatusRequest

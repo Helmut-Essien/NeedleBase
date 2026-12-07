@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Dashboard;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Contracts.Owed;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Web.Services;
 
@@ -20,6 +21,7 @@ public class IndexModel : AppPageModel
     public DashboardSummaryDto? Summary { get; private set; }
     public IReadOnlyList<OrderListItemDto> DueNext { get; private set; } = [];
     public IReadOnlyList<PaymentListItemDto> RecentPayments { get; private set; } = [];
+    public IReadOnlyList<TopOwingCustomerDto> TopOwing { get; private set; } = [];
     public bool ShowMoney { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
@@ -30,7 +32,10 @@ public class IndexModel : AppPageModel
         var paymentsTask = ShowMoney
             ? Nullable(_api.ListPaymentsAsync(1, 5, cancellationToken))
             : Task.FromResult<ApiResult<PaginatedResponse<PaymentListItemDto>>?>(null);
-        await Task.WhenAll(summaryTask, dueTask, paymentsTask);
+        var topOwingTask = ShowMoney
+            ? Nullable(_api.GetTopOwingAsync(5, cancellationToken))
+            : Task.FromResult<ApiResult<IReadOnlyList<TopOwingCustomerDto>>?>(null);
+        await Task.WhenAll(summaryTask, dueTask, paymentsTask, topOwingTask);
 
         var summary = await summaryTask;
         if (!summary.IsSuccess)
@@ -50,6 +55,13 @@ public class IndexModel : AppPageModel
         if (payments is { IsSuccess: true })
         {
             RecentPayments = payments.Value!.Data;
+        }
+
+        // Best effort like Due next: a failed feed hides the card, never the whole dashboard.
+        var topOwing = await topOwingTask;
+        if (topOwing is { IsSuccess: true })
+        {
+            TopOwing = topOwing.Value!;
         }
 
         Loaded = true;

@@ -13,10 +13,12 @@ namespace NeedleBase.Mobile.Data.Services;
 public sealed class OrderLocalService : IOrderLocalService
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IFreeModeLocalService? _freeMode;
 
-    public OrderLocalService(IServiceScopeFactory scopeFactory)
+    public OrderLocalService(IServiceScopeFactory scopeFactory, IFreeModeLocalService? freeMode = null)
     {
         _scopeFactory = scopeFactory;
+        _freeMode = freeMode;
     }
 
     public async Task<IReadOnlyList<OrderListItemDto>> SearchAsync(
@@ -217,6 +219,41 @@ public sealed class OrderLocalService : IOrderLocalService
         return new OrderCountsDto(active, ready, byStatus);
     }
 
+    public async Task<CustomerOwedDto> GetOwedForCustomerAsync(
+        string businessId,
+        string customerId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(businessId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerId);
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+
+        var orders = await db.Orders.AsNoTracking()
+            .Where(o => o.BusinessId == businessId && o.CustomerId == customerId && o.Status != OrderStatus.Cancelled)
+            .Select(o => new { o.Id, o.TotalAmount })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (orders.Count == 0)
+        {
+            return new CustomerOwedDto(0m, 0);
+        }
+
+        var orderIds = orders.Select(o => o.Id).ToList();
+        var paidByOrder = await db.Payments.AsNoTracking()
+            .Where(p => p.BusinessId == businessId && orderIds.Contains(p.OrderId) && !p.IsVoided)
+            .GroupBy(p => p.OrderId)
+            .Select(g => new { OrderId = g.Key, Paid = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.OrderId, x => x.Paid, cancellationToken).ConfigureAwait(false);
+
+        // Same rule as the web owed list: only positive balances count; overpayments never net off.
+        var balances = orders
+            .Select(o => o.TotalAmount - (paidByOrder.TryGetValue(o.Id, out var paid) ? paid : 0m))
+            .Where(b => b > 0)
+            .ToList();
+        return new CustomerOwedDto(balances.Sum(), balances.Count);
+    }
+
     public async Task<RecordResult<OrderDetailDto>> SaveAsync(
         string businessId,
         CreateOrderRequest request,
@@ -252,6 +289,19 @@ public sealed class OrderLocalService : IOrderLocalService
             return Fail(OrderError.Invalid, "no lines");
         }
 
+        var reservedFreeSlot = false;
+        if (_freeMode is not null)
+        {
+            var freeLimit = await _freeMode.TryReserveOrderSlotAsync(businessId, cancellationToken)
+                .ConfigureAwait(false);
+            if (freeLimit.HasValue)
+            {
+                return freeLimit.Value;
+            }
+
+            reservedFreeSlot = NeedleBase.Mobile.Data.Sync.LocalFreeModeGate.IsFreeBusiness(businessId);
+        }
+
         try
         {
             var profileIds = OrderLineFactory.ProfileIds(request.Lines);
@@ -268,6 +318,11 @@ public sealed class OrderLocalService : IOrderLocalService
             var (lines, lineError) = OrderLineFactory.Build(businessId, id, request.Lines, profilesById);
             if (lines is null)
             {
+                if (reservedFreeSlot && _freeMode is not null)
+                {
+                    await _freeMode.ReleaseOrderSlotAsync(businessId, cancellationToken).ConfigureAwait(false);
+                }
+
                 return Fail(lineError, null);
             }
 
@@ -283,6 +338,11 @@ public sealed class OrderLocalService : IOrderLocalService
                 now);
             if (OrderLineFactory.TotalMismatch(request.TotalAmount, entity.TotalAmount))
             {
+                if (reservedFreeSlot && _freeMode is not null)
+                {
+                    await _freeMode.ReleaseOrderSlotAsync(businessId, cancellationToken).ConfigureAwait(false);
+                }
+
                 return Fail(OrderError.TotalMismatch, null);
             }
 
@@ -298,21 +358,34 @@ public sealed class OrderLocalService : IOrderLocalService
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return await GetByIdAsync(businessId, entity.Id, cancellationToken).ConfigureAwait(false);
         }
-        catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
+        catch (Exception ex)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
-        }
-        catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
-        {
-            return RecordResult.Fail(RecordError.StorageFull, LocalStorageErrors.StorageFullMessage);
-        }
-        catch (ArgumentException ex)
-        {
-            return Fail(OrderLineFactory.FromException(ex), ex.Message);
-        }
-        catch (DbUpdateException ex)
-        {
-            return Fail(OrderError.Invalid, ex.InnerException?.Message ?? ex.Message);
+            if (reservedFreeSlot && _freeMode is not null)
+            {
+                await _freeMode.ReleaseOrderSlotAsync(businessId, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (ex is NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
+            {
+                return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
+            }
+
+            if (LocalStorageErrors.IsStorageFull(ex))
+            {
+                return RecordResult.Fail(RecordError.StorageFull, LocalStorageErrors.StorageFullMessage);
+            }
+
+            if (ex is ArgumentException arg)
+            {
+                return Fail(OrderLineFactory.FromException(arg), arg.Message);
+            }
+
+            if (ex is DbUpdateException dbEx)
+            {
+                return Fail(OrderError.Invalid, dbEx.InnerException?.Message ?? dbEx.Message);
+            }
+
+            throw;
         }
     }
 
@@ -344,7 +417,7 @@ public sealed class OrderLocalService : IOrderLocalService
         }
         catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {
@@ -427,7 +500,7 @@ public sealed class OrderLocalService : IOrderLocalService
         }
         catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {

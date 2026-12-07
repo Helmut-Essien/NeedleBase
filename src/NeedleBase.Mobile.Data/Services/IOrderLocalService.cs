@@ -38,6 +38,17 @@ public interface IOrderLocalService
         string status,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// What this customer still owes on this device (OW7): non-cancelled orders only, each balance =
+    /// total − non-voided payments, positive balances summed (an overpaid order never nets against another).
+    /// </summary>
+    // Default: nothing owed (keeps test doubles compiling); OrderLocalService implements it for real.
+    Task<CustomerOwedDto> GetOwedForCustomerAsync(
+        string businessId,
+        string customerId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new CustomerOwedDto(0m, 0));
+
     /// <summary>Owner/Manager edit of due date, notes and lines (see <c>OrderEditor</c>); queued for sync.</summary>
     Task<RecordResult<OrderDetailDto>> UpdateAsync(
         string businessId,
@@ -52,3 +63,6 @@ public sealed record OrderCountsDto(
     int ActiveCount,
     int ReadyToCollectCount,
     IReadOnlyDictionary<string, int> ByStatus);
+
+/// <summary>Money still owed by one customer on this device (OW7 phone line on Customer detail).</summary>
+public sealed record CustomerOwedDto(decimal TotalOwed, int OrderCount);

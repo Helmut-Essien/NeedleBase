@@ -4,8 +4,11 @@ using System.Text.Json;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Customers;
 using NeedleBase.Application.Contracts.Dashboard;
+using NeedleBase.Application.Contracts.Reports;
 using NeedleBase.Application.Contracts.Errors;
+using NeedleBase.Application.Contracts.Expenses;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Contracts.Owed;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Contracts.Staff;
 using NeedleBase.Application.Contracts.WhatsApp;
@@ -39,14 +42,48 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         Append(url, "status", query.Status);
         Append(url, "sort", query.Sort);
         Append(url, "assignedTo", query.AssignedTo);
+        Append(url, "dueFrom", query.DueFrom);
+        Append(url, "dueTo", query.DueTo);
+        Append(url, "createdFrom", query.CreatedFrom);
+        Append(url, "createdTo", query.CreatedTo);
+        if (query.MinTotal is { } minTotal)
+        {
+            Append(url, "minTotal", minTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.MaxTotal is { } maxTotal)
+        {
+            Append(url, "maxTotal", maxTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.HasBalance)
+        {
+            Append(url, "hasBalance", "true");
+        }
+
+        if (query.Overdue)
+        {
+            Append(url, "overdue", "true");
+        }
+
         return SendAsync<PaginatedResponse<OrderListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
     public Task<ApiResult<OrderDetailDto>> GetOrderAsync(string id, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(id)}", null, cancellationToken);
 
+    public Task<ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>> ListCustomerMeasurementsAsync(string customerId, CancellationToken cancellationToken = default) =>
+        SendAsync<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>(HttpMethod.Get,
+            $"api/customers/{Uri.EscapeDataString(customerId)}/measurements?page=1&pageSize={PaginationDefaults.MaxPageSize}", null, cancellationToken);
+
+    public Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<OrderDetailDto>(HttpMethod.Post, "api/orders", request, cancellationToken);
+
     public Task<ApiResult<OrderDetailDto>> UpdateOrderAsync(string id, UpdateOrderRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Put, $"api/orders/{Uri.EscapeDataString(id)}", request, cancellationToken);
+
+    public Task<ApiResult<OrderDetailDto>> UpdateOrderAssigneeAsync(string id, UpdateOrderAssigneeRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<OrderDetailDto>(HttpMethod.Patch, $"api/orders/{Uri.EscapeDataString(id)}/assignee", request, cancellationToken);
 
     public Task<ApiResult<OrderDetailDto>> UpdateOrderStatusAsync(string id, UpdateOrderStatusRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Patch, $"api/orders/{Uri.EscapeDataString(id)}/status", request, cancellationToken);
@@ -62,9 +99,88 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         return SendAsync<PaginatedResponse<CustomerListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
+    public Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDetailDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(id)}", null, cancellationToken);
+
+    public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/customers/phone-matches?phone=").Append(Uri.EscapeDataString(phone.Trim()));
+        Append(url, "excludeId", excludeId);
+        return SendAsync<IReadOnlyList<CustomerListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerEmailConsentDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(customerId)}/email-consent", null, cancellationToken);
+
+    public Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDetailDto>(HttpMethod.Post, "api/customers", request, cancellationToken);
+
+    public Task<ApiResult<CustomerDetailDto>> UpdateCustomerAsync(string id, UpdateCustomerRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDetailDto>(HttpMethod.Put, $"api/customers/{Uri.EscapeDataString(id)}", request, cancellationToken);
+
+    public Task<ApiResult<CustomerEmailConsentDto>> SetEmailConsentAsync(string customerId, bool optedIn, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerEmailConsentDto>(HttpMethod.Put, $"api/customers/{Uri.EscapeDataString(customerId)}/email-consent",
+            new SetCustomerEmailConsentRequest { OptedIn = optedIn }, cancellationToken);
+
+    public Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<PaymentDto>(HttpMethod.Post, $"api/orders/{Uri.EscapeDataString(orderId)}/payments", request, cancellationToken);
+
+    public Task<ApiResult<PaymentDto>> VoidPaymentAsync(string paymentId, VoidPaymentRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<PaymentDto>(HttpMethod.Post, $"api/payments/{Uri.EscapeDataString(paymentId)}/void", request, cancellationToken);
+
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int page, int pageSize, CancellationToken cancellationToken = default) =>
         SendAsync<PaginatedResponse<PaymentListItemDto>>(HttpMethod.Get,
             $"api/payments?page={Math.Max(1, page)}&pageSize={Math.Clamp(pageSize, 1, PaginationDefaults.MaxPageSize)}", null, cancellationToken);
+
+    public Task<ApiResult<OwedListResponse>> GetOwedAsync(OwedQuery query, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/money/owed?page=").Append(Math.Max(1, query.Page))
+            .Append("&pageSize=").Append(Math.Clamp(query.PageSize, 1, PaginationDefaults.MaxPageSize));
+        if (query.CollectedOnly)
+        {
+            url.Append("&collectedOnly=true");
+        }
+
+        Append(url, "age", query.Age);
+        Append(url, "customer", query.Customer);
+        Append(url, "status", query.Status is null or "any" ? null : query.Status);
+        Append(url, "sort", query.Sort is null or "oldest" ? null : query.Sort);
+        if (query.MinAmount is { } min)
+        {
+            url.Append("&minAmount=").Append(min.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.MaxAmount is { } max)
+        {
+            url.Append("&maxAmount=").Append(max.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return SendAsync<OwedListResponse>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken cancellationToken = default) =>
+        SendAsync<bool>(HttpMethod.Post, "api/money/reminders", new RecordReminderRequest { CustomerId = customerId, Channel = channel }, cancellationToken);
+
+    public Task<ApiResult<CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/customers/").Append(Uri.EscapeDataString(customerId)).Append("/statement");
+        var separator = '?';
+        if (from is { } f)
+        {
+            url.Append(separator).Append("from=").Append(f.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+            separator = '&';
+        }
+
+        if (to is { } t)
+        {
+            url.Append(separator).Append("to=").Append(t.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return SendAsync<CustomerStatementDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<IReadOnlyList<TopOwingCustomerDto>>> GetTopOwingAsync(int take = 5, CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<TopOwingCustomerDto>>(HttpMethod.Get, $"api/money/owed/top?take={Math.Clamp(take, 1, 20)}", null, cancellationToken);
 
     public Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<StaffNameDto>>(HttpMethod.Get, "api/staff/names", null, cancellationToken);
@@ -140,8 +256,114 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<SubscriptionStatusDto>> AttachLicenseAsync(string licenseKey, CancellationToken cancellationToken = default) =>
         SendAsync<SubscriptionStatusDto>(HttpMethod.Post, "api/subscription/license", new AttachLicenseRequest { LicenseKey = licenseKey }, cancellationToken);
 
+    public async Task<ApiResult<(byte[] Bytes, string FileName)>> DownloadExportAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var client = _factory.CreateClient(ClientName);
+            using var response = await client.GetAsync("api/export", cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var problem = await ApiProblem.ReadAsync(response, cancellationToken).ConfigureAwait(false);
+                return IsUnreachable(problem)
+                    ? ApiResult<(byte[] Bytes, string FileName)>.Offline()
+                    : ApiResult<(byte[] Bytes, string FileName)>.Fail(problem);
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var raw = response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName;
+            var name = SafeExportFileName(raw) ?? "needlebase-export.json";
+
+            return ApiResult<(byte[] Bytes, string FileName)>.Ok((bytes, name));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Export download failed");
+            return ApiResult<(byte[] Bytes, string FileName)>.Offline();
+        }
+    }
+
+    public async Task<ApiResult<DownloadedDocument>> DownloadDocumentAsync(string apiPath, string fallbackFileName, CancellationToken cancellationToken = default)
+    {
+        if (!DownloadedDocument.IsSafeApiPath(apiPath))
+        {
+            throw new ArgumentException("Use a relative api/... path.", nameof(apiPath));
+        }
+
+        try
+        {
+            var client = _factory.CreateClient(ClientName);
+            using var response = await client.GetAsync(apiPath, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var problem = await ApiProblem.ReadAsync(response, cancellationToken).ConfigureAwait(false);
+                return IsUnreachable(problem)
+                    ? ApiResult<DownloadedDocument>.Offline()
+                    : ApiResult<DownloadedDocument>.Fail(problem);
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var raw = response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName;
+            var name = SafeExportFileName(raw) ?? SafeExportFileName(fallbackFileName) ?? "needlebase-download";
+            var type = response.Content.Headers.ContentType?.ToString();
+            var truncated = response.Headers.TryGetValues(NeedleBase.Application.Documents.DocumentFiles.TruncatedHeader, out var values)
+                && values.Any(v => string.Equals(v, "true", StringComparison.OrdinalIgnoreCase));
+            return ApiResult<DownloadedDocument>.Ok(new DownloadedDocument(bytes, name, DownloadedDocument.SafeContentType(type), truncated));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Document download failed");
+            return ApiResult<DownloadedDocument>.Offline();
+        }
+    }
+
+    public Task<ApiResult<MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/reports/monthly");
+        if (!string.IsNullOrWhiteSpace(month))
+        {
+            url.Append("?month=").Append(Uri.EscapeDataString(month.Trim()));
+        }
+
+        return SendAsync<MonthlyReportDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<ExpenseListResponse>> GetExpensesAsync(ExpenseListQuery query, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/expenses?page=").Append(Math.Max(1, query.Page))
+            .Append("&pageSize=").Append(Math.Clamp(query.PageSize, 1, PaginationDefaults.MaxPageSize))
+            .Append("&includeVoided=").Append(query.IncludeVoided ? "true" : "false");
+        Append(url, "month", query.Month);
+        Append(url, "category", query.Category);
+        Append(url, "orderId", query.OrderId);
+        return SendAsync<ExpenseListResponse>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<ExpenseDto>> GetExpenseAsync(string id, CancellationToken cancellationToken = default) =>
+        SendAsync<ExpenseDto>(HttpMethod.Get, $"api/expenses/{Uri.EscapeDataString(id)}", null, cancellationToken);
+
+    public Task<ApiResult<ExpenseDto>> RecordExpenseAsync(RecordExpenseRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<ExpenseDto>(HttpMethod.Post, "api/expenses", request, cancellationToken);
+
+    public Task<ApiResult<ExpenseDto>> VoidExpenseAsync(string id, VoidExpenseRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<ExpenseDto>(HttpMethod.Post, $"api/expenses/{Uri.EscapeDataString(id)}/void", request, cancellationToken);
+
     internal static bool IsUnreachable(ApiProblem problem) =>
         problem.Status is 502 or 503 or 504 && problem.Code is null && problem.Detail is null;
+
+    /// <summary>Basename only — never turn Content-Disposition into a path.</summary>
+    internal static string? SafeExportFileName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var leaf = Path.GetFileName(name.Trim().Trim('"').Replace('\\', '/'));
+        return string.IsNullOrWhiteSpace(leaf) || leaf is "." or ".." ? null : leaf;
+    }
 
     private static void Append(StringBuilder url, string name, string? value)
     {

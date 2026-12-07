@@ -24,6 +24,9 @@ public sealed record PaymentDto(
     public string MethodDisplay => PaymentMethod.DisplayName(Method);
 }
 
+/// <summary>A rendered A5 receipt (web-plan WC4): bytes plus the download file name.</summary>
+public sealed record PaymentReceiptFileDto(byte[] Bytes, string FileName);
+
 /// <summary>An order's money: total, what's been paid (voided payments excluded) and what's left.</summary>
 public sealed record OrderPaymentsDto(
     string OrderId,

@@ -50,7 +50,10 @@ public sealed class LicensingRulesTests
     public void Expiry_within_warning_window_warns_but_complimentary_does_not()
     {
         var soon = Shop(new LicenseCheck(true, "valid", ExpiresAtUtc: Now.AddDays(5)));
-        Assert.Contains("8 Nov 2026", SubscriptionRules.Compute(soon, Now, 7).Message);
+        var warning = SubscriptionRules.Compute(soon, Now, 7);
+        Assert.Contains("08 Nov 2026", warning.Message); // dd MMM yyyy
+        Assert.EndsWith("Renew to keep adding work.", warning.Message);
+        Assert.EndsWith("Ask the shop owner to renew it.", warning.StaffMessage);
 
         var comp = Shop(new LicenseCheck(true, "valid", IsComplimentary: true, ExpiresAtUtc: Now.AddDays(5)));
         Assert.Null(SubscriptionRules.Compute(comp, Now, 7).Message);
@@ -72,6 +75,43 @@ public sealed class LicensingRulesTests
         Assert.Equal(SubscriptionStates.ReadOnly, locked.State);
         Assert.True(locked.IsReadOnly);
         Assert.Contains("has expired", locked.Message);
+        Assert.EndsWith("Renew to carry on.", locked.Message);
+        Assert.EndsWith("Ask the shop owner to renew it.", locked.StaffMessage);
+        Assert.Contains("Ask the shop owner to renew it before", problem.StaffMessage);
+    }
+
+    [Fact]
+    public void Banner_is_role_aware_owner_renews_staff_ask_the_owner()
+    {
+        var b = Shop(new LicenseCheck(true, "valid"), Now.AddDays(-1));
+        b.RecordLicenseCheck(new LicenseCheck(false, "expired"), Now.AddDays(-30));
+        var locked = SubscriptionRules.Compute(b, Now, 7);
+
+        Assert.Equal(locked.Message, LicenseErrors.BannerFor(locked, NeedleBase.Domain.Enums.BusinessRole.Owner));
+        foreach (var staff in new[] { NeedleBase.Domain.Enums.BusinessRole.Manager, NeedleBase.Domain.Enums.BusinessRole.Tailor, null })
+        {
+            var text = LicenseErrors.BannerFor(locked, staff);
+            Assert.Equal(locked.StaffMessage, text);
+            Assert.DoesNotContain("Renew to", text);
+        }
+
+        // Owner-only tasks (attach a key) stay hidden from staff; no banner is no banner.
+        var notAttached = SubscriptionRules.Compute(Shop(), Now, 7);
+        Assert.NotNull(LicenseErrors.BannerFor(notAttached, NeedleBase.Domain.Enums.BusinessRole.Owner));
+        Assert.Null(LicenseErrors.BannerFor(notAttached, NeedleBase.Domain.Enums.BusinessRole.Manager));
+        Assert.Null(LicenseErrors.BannerFor(null, NeedleBase.Domain.Enums.BusinessRole.Owner));
+    }
+
+    [Fact]
+    public void Plan_refusals_tell_staff_to_ask_the_owner_not_to_upgrade()
+    {
+        const string owner = NeedleBase.Domain.Enums.BusinessRole.Owner;
+        const string manager = NeedleBase.Domain.Enums.BusinessRole.Manager;
+        Assert.Equal(NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessage, NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(owner));
+        Assert.DoesNotContain("Upgrade", NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(manager));
+        Assert.EndsWith(NeedleBase.Application.Reports.ReportRules.AskOwnerToUpgrade, NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(manager));
+        Assert.Equal(NeedleBase.Application.Reports.ReportRules.NotAllowedMessage, NeedleBase.Application.Reports.ReportRules.NotAllowedMessageFor(owner));
+        Assert.EndsWith(NeedleBase.Application.Reports.ReportRules.AskOwnerToUpgrade, NeedleBase.Application.Reports.ReportRules.NotAllowedMessageFor(manager));
     }
 
     [Fact]

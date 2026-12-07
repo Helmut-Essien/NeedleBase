@@ -1,0 +1,288 @@
+@page "/Money/Owed"
+@model NeedleBase.Web.Pages.Owed.IndexModel
+@using NeedleBase.Application.Owed
+@using NeedleBase.Application.WhatsApp
+@using NeedleBase.Web.Pages
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = "Who owes me";
+}
+<h1 class="nb-page-title">Who owes me</h1>
+<p class="nb-meta">Customers with money still to pay, oldest first.</p>
+<partial name="_PageState" model="Model" />
+
+@if (Model.Result is { } r)
+{
+    @* Antiforgery token only: site.js reads it to log that a reminder draft was opened (OW3). *@
+    <form method="post" id="nb-reminder-log" class="d-none" aria-hidden="true"></form>
+    <div class="nb-section nb-no-print">
+        @if (Model.CanOfficeTools)
+        {
+            <p class="d-flex flex-wrap gap-2 mb-0">
+                <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
+                <a class="btn btn-sm nb-btn-outline" href="@Model.CsvUrl()">Download CSV</a>
+                <span class="nb-meta align-self-center">Open a customer for their statement.</span>
+            </p>
+        }
+        else
+        {
+            <partial name="_ShowUpsell" model="UpsellModel.OfficeTools(User.Role())" />
+        }
+    </div>
+
+    <section class="nb-money-grid nb-section" aria-label="Summary">
+        <div class="nb-stat nb-money-card"><span class="nb-stat__label">Owed to you</span><span class="nb-stat__value nb-money">@r.TotalOwedDisplay</span></div>
+        <div class="nb-stat nb-money-card"><span class="nb-stat__label">Customers · orders</span><span class="nb-stat__value nb-stat__value--small">@r.CustomerCount · @r.OrderCount</span></div>
+    </section>
+
+    var ageTotal = r.ByAge.Sum(b => b.CustomerCount);
+    if (ageTotal > 0)
+    {
+        var x = 0;
+        <section class="nb-card nb-section" aria-labelledby="age-heading">
+            <h2 id="age-heading" class="nb-section-title">By age</h2>
+            <div class="nb-statusbar" aria-hidden="true">
+                <svg viewBox="0 0 @ageTotal 1" preserveAspectRatio="none" focusable="false">
+                    @foreach (var b in r.ByAge.Where(b => b.CustomerCount > 0))
+                    {
+                        <rect class="nb-seg--owed-@b.Bucket" x="@x" y="0" width="@b.CustomerCount" height="1" />
+                        x += b.CustomerCount;
+                    }
+                </svg>
+            </div>
+            <ul class="nb-status-list">
+                @foreach (var b in r.ByAge)
+                {
+                    <li class="@(b.CustomerCount > 0 ? "is-nonzero" : "")">
+                        <a href="@Model.FilterUrl(age: b.Bucket)" aria-current="@(Model.Age == b.Bucket ? "page" : null)">
+                            <span class="nb-dot nb-dot--owed-@b.Bucket" aria-hidden="true"></span>
+                            @b.Label
+                            <span class="nb-num">@b.CustomerCount · @b.TotalOwedDisplay</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <form method="get" class="nb-filters nb-section" aria-label="Filter who owes you">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="age">Age</label>
+                <select class="form-select form-select-sm" id="age" name="age">
+                    <option value="">Any age</option>
+                    @foreach (var key in OwedAge.All)
+                    {
+                        if (Model.Age == key)
+                        {
+                            <option value="@key" selected>@OwedAge.Display(key)</option>
+                        }
+                        else
+                        {
+                            <option value="@key">@OwedAge.Display(key)</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="minAmount">At least GH₵</label>
+                <input class="form-control form-control-sm" type="number" inputmode="decimal" min="0" step="0.01" id="minAmount" name="minAmount" value="@(Model.MinAmountValue?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="customer">Customer</label>
+                <input class="form-control form-control-sm" type="search" id="customer" name="customer" value="@Model.Customer" maxlength="100" autocomplete="off" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="status">Order status</label>
+                <select class="form-select form-select-sm" id="status" name="status">
+                    <option value="">Any</option>
+                    @if (Model.Status == OwedRules.StatusActive) { <option value="active" selected>Active</option> } else { <option value="active">Active</option> }
+                    @if (Model.Status == OwedRules.StatusReady) { <option value="ready" selected>Ready</option> } else { <option value="ready">Ready</option> }
+                    @if (Model.Status == OwedRules.StatusCollected) { <option value="collected" selected>Collected</option> } else { <option value="collected">Collected</option> }
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="sort">Sort</label>
+                <select class="form-select form-select-sm" id="sort" name="sort">
+                    @if (Model.Sort is null) { <option value="" selected>Oldest first</option> } else { <option value="">Oldest first</option> }
+                    @if (Model.Sort == OwedRules.SortBiggest) { <option value="biggest" selected>Biggest first</option> } else { <option value="biggest">Biggest first</option> }
+                    @if (Model.Sort == OwedRules.SortName) { <option value="name" selected>Name</option> } else { <option value="name">Name</option> }
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="collectedOnly" name="collectedOnly" value="true" @(Model.CollectedOnly ? "checked" : null) />
+                    <label class="form-check-label" for="collectedOnly">Collected, not paid only</label>
+                </div>
+            </div>
+            <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+                <button class="btn btn-sm nb-btn-primary" type="submit">Show</button>
+                @if (Model.Filtered)
+                {
+                    <a class="btn btn-sm nb-btn-outline" href="@Model.ClearFiltersUrl">Clear filters</a>
+                }
+            </div>
+        </div>
+    </form>
+
+    @if (r.Items.Data.Count == 0 && r.Items.TotalCount > 0)
+    {
+        <p class="nb-empty">This page is past the end of the list. <a href="@Model.FilterUrl()">Go to the first page</a>.</p>
+    }
+    else if (r.Items.Data.Count == 0)
+    {
+        <p class="nb-empty">@Model.EmptyText@if (Model.Filtered) { <text> </text><a href="@Model.ClearFiltersUrl">Clear filters</a> }</p>
+    }
+    else
+    {
+        <table class="table nb-table nb-table--cards" role="table">
+            <caption class="visually-hidden">Customers who still owe money, @((Model.Sort ?? "oldest")) sort</caption>
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th role="columnheader" scope="col">Customer</th>
+                    <th role="columnheader" scope="col" class="text-end">Owes</th>
+                    <th role="columnheader" scope="col" class="text-end">Orders</th>
+                    <th role="columnheader" scope="col">Oldest</th>
+                    <th role="columnheader" scope="col" class="d-none d-md-table-cell">Last payment</th>
+                    <th role="columnheader" scope="col" class="d-none d-md-table-cell">Reminded</th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @foreach (var c in r.Items.Data)
+                {
+                    <tr role="row">
+                        <td role="cell" data-label="Customer" colspan="6" class="p-0 border-0">
+                            <details class="nb-owed-row">
+                                <summary class="nb-owed-row__summary">
+                                    <span class="nb-owed-row__grid">
+                                        <span class="nb-owed-row__customer">
+                                            <a asp-page="/Customers/Index" asp-route-search="@c.Phone">@c.Name</a>
+                                            <span class="nb-meta d-block">@c.PhoneDisplay</span>
+                                            @if (c.HasCollectedUnpaid)
+                                            {
+                                                <span class="nb-chip nb-chip--overdue"><span aria-hidden="true">!</span> Collected, not paid</span>
+                                            }
+                                        </span>
+                                        <span class="nb-owed-row__owes text-end nb-money">@c.TotalOwedDisplay</span>
+                                        <span class="nb-owed-row__orders text-end">@c.OrderCount</span>
+                                        <span class="nb-owed-row__age">@c.AgeBucketDisplay@if (c.OldestAgeDays > 0) { <span class="nb-meta"> (@c.OldestAgeDays d)</span> }</span>
+                                        <span class="nb-owed-row__paid d-none d-md-inline">@(c.LastPaymentDisplay ?? "—")</span>
+                                        <span class="nb-owed-row__reminded d-none d-md-inline">@c.LastReminderDisplay</span>
+                                    </span>
+                                </summary>
+                                <div class="nb-owed-row__orders-list">
+                                    <table class="table table-sm mb-0">
+                                        <caption class="visually-hidden">Owing orders for @c.Name</caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Order</th>
+                                                <th scope="col">Status</th>
+                                                <th scope="col">Due</th>
+                                                <th scope="col" class="text-end">Total</th>
+                                                <th scope="col" class="text-end">Paid</th>
+                                                <th scope="col" class="text-end">Balance</th>
+                                                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var o in c.Orders)
+                                            {
+                                                <tr>
+                                                    <td><a asp-page="/Orders/Details" asp-route-id="@o.OrderId">#@o.DisplayRef</a></td>
+                                                    <td><partial name="_StatusChip" model="(o.Status, false)" /></td>
+                                                    <td>@(o.DueDateDisplay ?? "—")</td>
+                                                    <td class="text-end nb-money">@o.TotalDisplay</td>
+                                                    <td class="text-end nb-money">@o.PaidDisplay</td>
+                                                    <td class="text-end nb-money">@o.BalanceDisplay</td>
+                                                    <td>
+                                                        @if (Model.CanRecordPayments)
+                                                        {
+                                                            <a asp-page="/Payments/Record" asp-route-OrderId="@o.OrderId">Record payment</a>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                            @if (c.OrderCount > c.Orders.Count)
+                                            {
+                                                <tr>
+                                                    <td colspan="7" class="nb-meta">And @(c.OrderCount - c.Orders.Count) more on the customer page.</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                    @{
+                                        var waUrl = WhatsAppLinks.Url(c.Phone, c.ReminderText);
+                                    }
+                                    <div class="nb-reminder-actions nb-no-print">
+                                        @if (c.WhatsAppOptedOut)
+                                        {
+                                            <span class="nb-meta">This customer asked not to get WhatsApp messages.</span>
+                                            <a class="btn btn-sm nb-btn-outline" href="tel:@c.Phone">Call @c.PhoneDisplay</a>
+                                        }
+                                        else if (waUrl is not null)
+                                        {
+                                            <a class="btn btn-sm nb-btn-primary" href="@waUrl" target="_blank" rel="noopener noreferrer"
+                                               data-nb-reminder data-customer="@c.CustomerId" data-channel="whatsapp"
+                                               aria-label="Send WhatsApp reminder to @c.Name">WhatsApp reminder</a>
+                                        }
+                                        else
+                                        {
+                                            <a class="btn btn-sm nb-btn-outline" href="tel:@c.Phone">Call @c.PhoneDisplay</a>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(c.Email))
+                                        {
+                                            <a class="btn btn-sm nb-btn-outline" href="@OwedReminder.EmailUrl(c.Email, c.EmailSubject, c.EmailBody)"
+                                               data-nb-reminder data-customer="@c.CustomerId" data-channel="email"
+                                               aria-label="Email reminder to @c.Name">Email reminder</a>
+                                            <button type="button" class="btn btn-sm nb-btn-outline"
+                                                    data-nb-copy="reminder-text-@c.CustomerId"
+                                                    data-nb-reminder data-customer="@c.CustomerId" data-channel="email">Copy text</button>
+                                            <span class="nb-meta">@(c.EmailOptedIn ? "Agreed to NeedleBase emails" : "Not agreed to NeedleBase emails — this reminder comes from your own email")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="nb-meta">No email saved</span>
+                                        }
+                                    </div>
+                                    @if (Model.CanOfficeTools)
+                                    {
+                                        <p class="nb-meta nb-no-print mt-2 mb-0">
+                                            <a asp-page="/Customers/Statement" asp-route-id="@c.CustomerId">Statement for @c.Name</a>
+                                        </p>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(c.Email))
+                                    {
+                                        <details class="nb-reminder-text nb-no-print">
+                                            <summary>Reminder text</summary>
+                                            <label class="visually-hidden" for="reminder-text-@c.CustomerId">Reminder text for @c.Name</label>
+                                            <textarea id="reminder-text-@c.CustomerId" class="form-control form-control-sm" rows="5" readonly>@OwedReminder.CopyText(c.EmailSubject, c.EmailBody)</textarea>
+                                        </details>
+                                    }
+                                </div>
+                            </details>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <partial name="_Pager" model="Model.Pager" />
+    }
+
+    @if (r.OverpaidCount > 0)
+    {
+        <details class="nb-section">
+            <summary>Paid more than the order total (@r.OverpaidCount)</summary>
+            <ul class="nb-list mt-2">
+                @foreach (var o in r.Overpaid)
+                {
+                    <li>
+                        <a class="nb-list__row" asp-page="/Orders/Details" asp-route-id="@o.OrderId">
+                            <span class="nb-list__body">@o.CustomerName · #@o.DisplayRef<br /><span class="nb-meta">@o.StatusDisplay</span></span>
+                            <span class="nb-money">@o.OverpaidDisplay over</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </details>
+    }
+}

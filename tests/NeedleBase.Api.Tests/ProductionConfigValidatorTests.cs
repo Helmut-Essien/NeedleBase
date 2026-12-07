@@ -132,7 +132,7 @@ public class ProductionConfigValidatorTests
         ForwardedHeadersConfig.Apply(options, new ConfigurationBuilder().AddInMemoryCollection(values).Build());
         Assert.Equal(1, options.ForwardLimit);
         Assert.Contains(options.KnownProxies, p => p.ToString() == "10.0.0.1");
-        Assert.Equal(2 + 1, options.KnownNetworks.Count); // + framework loopback 127.0.0.0/8
+        Assert.Equal(2 + 1, options.KnownIPNetworks.Count); // + framework loopback 127.0.0.0/8
     }
 
     [Fact]

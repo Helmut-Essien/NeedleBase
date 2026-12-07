@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Application.Contracts.Errors;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Contracts.Payments;
+using NeedleBase.Application.Contracts.Staff;
 using NeedleBase.Application.Contracts.WhatsApp;
 using NeedleBase.Application.WhatsApp;
 using NeedleBase.Domain.Enums;
@@ -38,13 +39,52 @@ public class DetailsModel : AppPageModel
 
     public OrderDetailDto? Order { get; private set; }
     public OrderPaymentsDto? Payments { get; private set; }
+
+    /// <summary>Owner/Manager on a plan with expenses: this order's latest expenses + total (null hides the card).</summary>
+    public NeedleBase.Application.Contracts.Expenses.ExpenseListResponse? Expenses { get; private set; }
+
+    public const int ExpensePreviewCount = 5;
+
+    /// <summary>"Add expense" is hidden on a read-only shop (the Api refuses it anyway).</summary>
+    public bool CanAddExpense { get; private set; }
+
+    /// <summary>
+    /// "Record payment" (web-plan WC4): Owner/Manager with money still left on an open order, hidden on a
+    /// read-only shop (the Record page gives the same gate with its explanation).
+    /// </summary>
+    public bool CanRecordPayment { get; private set; }
+
+    /// <summary>"Void payment" links on the payments list (WC5): money role and not a read-only shop.</summary>
+    public bool CanVoidPayments { get; private set; }
+
+    /// <summary>Cancel gets its own confirm (WC5), under the same rules as any status change.</summary>
+    public bool CanCancelOrder => Order is not null && CanChangeStatus;
+
+    /// <summary>"I understand this stays in the records" (same confirm tick as voiding an expense).</summary>
+    [BindProperty] public bool ConfirmCancel { get; set; }
+
+    public string? CancelError { get; private set; }
+
+    public const string CancelConfirmMessage = "Tick the box to confirm.";
     public string? AssigneeName { get; private set; }
     public string? StatusMessage { get; private set; }
     public string? StatusError { get; private set; }
 
     [TempData] public string? Flash { get; set; }
 
-    public IEnumerable<string> StatusChoices => OrderStatus.All.Where(s => s != Order?.Status);
+    /// <summary>Owner/Manager: the team member to assign ("" = not assigned). Code-gaps G14.</summary>
+    [BindProperty, MaxLength(450)] public string? NewAssignee { get; set; }
+
+    public string? AssignError { get; private set; }
+
+    /// <summary>Active team members for the assign picker (empty when the staff list didn't load).</summary>
+    public IReadOnlyList<StaffNameDto> Staff { get; private set; } = Array.Empty<StaffNameDto>();
+
+    /// <summary>The current assignee is no longer an active member: keep them as an option so the picker isn't wrong.</summary>
+    public bool AssigneeIsFormer => Order?.AssignedToUserId is { Length: > 0 } id && Staff.All(s => s.UserId != id);
+
+    /// <summary>Cancelled is not a picker choice (WC5): cancelling gets its own confirm below.</summary>
+    public IEnumerable<string> StatusChoices => OrderStatus.All.Where(s => s != Order?.Status && s != OrderStatus.Cancelled);
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
@@ -85,6 +125,100 @@ public class DetailsModel : AppPageModel
         }
 
         StatusError = StatusErrorFor(result);
+        return reload ?? Page();
+    }
+
+    /// <summary>
+    /// Cancel the order (WC5): its own confirm (tick), then the usual status change to Cancelled.
+    /// A repeat submit sees the order already Cancelled and says so instead of erroring.
+    /// </summary>
+    public async Task<IActionResult> OnPostCancelAsync(CancellationToken cancellationToken)
+    {
+        ModelState.Clear(); // NewStatus is [Required] for the status form; only the tick matters here
+        if (!ConfirmCancel)
+        {
+            var denied = await LoadAsync(cancellationToken);
+            CancelError = CancelConfirmMessage;
+            return denied ?? Page();
+        }
+
+        DateTimeOffset? baseModified = DateTimeOffset.TryParse(BaseModified, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
+            ? parsed
+            : null;
+        var result = await _api.UpdateOrderStatusAsync(Id, new UpdateOrderStatusRequest { Status = OrderStatus.Cancelled, BaseModifiedUtc = baseModified }, cancellationToken);
+        if (result.IsSuccess)
+        {
+            await LoadAsync(cancellationToken); // for the ref in the flash
+            Flash = Order is null ? "Order cancelled." : $"Order #{Order.DisplayRef} cancelled.";
+            return RedirectToPage(new { id = Id }); // PRG
+        }
+
+        if (result.Status == System.Net.HttpStatusCode.Unauthorized)
+        {
+            return Fail(result)!;
+        }
+
+        ModelState.Clear();
+        var reload2 = await LoadAsync(cancellationToken);
+        if (Order?.Status == OrderStatus.Cancelled)
+        {
+            StatusMessage = "This order is cancelled."; // double submit: already cancelled
+            return reload2 ?? Page();
+        }
+
+        CancelError = StatusErrorFor(result);
+        return reload2 ?? Page();
+    }
+
+    /// <summary>Owner/Manager: assign or unassign (the Api checks role, team membership and the read-only guard).</summary>
+    public async Task<IActionResult> OnPostAssignAsync(CancellationToken cancellationToken)
+    {
+        // NewStatus is [Required] for the status form; only this form's field matters here.
+        if (!User.CanEditOrders() || NewAssignee is { Length: > 450 })
+        {
+            ModelState.Clear();
+            var denied = await LoadAsync(cancellationToken);
+            AssignError = User.CanEditOrders() ? "Pick someone from the list." : "Only the owner or a manager can assign orders.";
+            return denied ?? Page();
+        }
+
+        DateTimeOffset? baseModified = DateTimeOffset.TryParse(BaseModified, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
+            ? parsed
+            : null;
+        var assignee = string.IsNullOrWhiteSpace(NewAssignee) ? null : NewAssignee.Trim();
+        var result = await _api.UpdateOrderAssigneeAsync(Id, new UpdateOrderAssigneeRequest { AssignedToUserId = assignee, BaseModifiedUtc = baseModified }, cancellationToken);
+        if (result.IsSuccess)
+        {
+            if (assignee is null)
+            {
+                Flash = "This order is not assigned to anyone now.";
+            }
+            else
+            {
+                var names = await _api.GetStaffNamesAsync(cancellationToken);
+                var name = names.IsSuccess ? names.Value!.FirstOrDefault(s => s.UserId == assignee)?.Name : null;
+                Flash = name is null ? "Order assigned." : $"Order assigned to {name}.";
+            }
+
+            return RedirectToPage(new { id = Id }); // PRG
+        }
+
+        if (result.Status == System.Net.HttpStatusCode.Unauthorized)
+        {
+            return Fail(result)!;
+        }
+
+        ModelState.Clear();
+        var reload = await LoadAsync(cancellationToken);
+        if (result.Code == StaleUpdate.Code && Order?.AssignedToUserId == assignee)
+        {
+            StatusMessage = "Assignment saved."; // double submit: already assigned as asked
+            return reload ?? Page();
+        }
+
+        AssignError = result.Code == StaleUpdate.Code
+            ? "Someone changed this order while you were looking at it. The latest version is shown below. Pick the person again if you still need to."
+            : StatusErrorFor(result);
         return reload ?? Page();
     }
 
@@ -220,7 +354,13 @@ public class DetailsModel : AppPageModel
             ? _api.ListActivityAsync(new AuditQuery { OrderId = Id, PageSize = HistorySize }, cancellationToken)
             : null;
         var waLogTask = User.CanSeeActivity() ? _api.ListWhatsAppMessagesAsync(Id, 1, cancellationToken) : null;
-        await Task.WhenAll(new Task?[] { orderTask, staffTask, paymentsTask, historyTask, waLogTask }.OfType<Task>());
+        var expensesTask = User.CanSeeExpenses()
+            ? _api.GetExpensesAsync(new NeedleBase.Application.Contracts.Expenses.ExpenseListQuery
+            {
+                OrderId = Id, IncludeVoided = true, PageSize = ExpensePreviewCount
+            }, cancellationToken)
+            : null;
+        await Task.WhenAll(new Task?[] { orderTask, staffTask, paymentsTask, historyTask, waLogTask, expensesTask }.OfType<Task>());
 
         var order = await orderTask;
         if (!order.IsSuccess)
@@ -242,6 +382,20 @@ public class DetailsModel : AppPageModel
             Payments = payments.Value; // 403 (role changed) simply hides the section
         }
 
+        if (expensesTask is not null && (await expensesTask) is { IsSuccess: true } expenses)
+        {
+            Expenses = expenses.Value; // Starter (EXPENSES_NOT_ALLOWED) or a role change simply hides the card
+        }
+
+        if (Payments is not null || Expenses is not null)
+        {
+            var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+            CanAddExpense = Expenses is not null && status?.IsReadOnly != true;
+            CanVoidPayments = Payments is not null && status?.IsReadOnly != true;
+            CanRecordPayment = Payments is not null && Order.Status != OrderStatus.Cancelled &&
+                Payments.Balance > 0m && status?.IsReadOnly != true;
+        }
+
         if (historyTask is not null && (await historyTask) is { IsSuccess: true } history)
         {
             History = history.Value; // failure just hides the panel; the order itself loaded
@@ -258,6 +412,12 @@ public class DetailsModel : AppPageModel
         }
 
         var staff = await staffTask;
+        if (staff.IsSuccess)
+        {
+            Staff = staff.Value!;
+        }
+
+        NewAssignee = Order.AssignedToUserId ?? string.Empty;
         if (Order.AssignedToUserId is { Length: > 0 } assignee)
         {
             AssigneeName = staff.IsSuccess

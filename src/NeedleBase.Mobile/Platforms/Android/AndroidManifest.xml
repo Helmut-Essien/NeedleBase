@@ -8,6 +8,17 @@
 			<action android:name="android.intent.action.VIEW" />
 			<data android:scheme="whatsapp" />
 		</intent>
+		<!-- "See plans" opens the landing page in the phone's browser (Android 11+ package visibility). -->
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<category android:name="android.intent.category.BROWSABLE" />
+			<data android:scheme="https" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<category android:name="android.intent.category.BROWSABLE" />
+			<data android:scheme="http" />
+		</intent>
 	</queries>
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />

@@ -24,7 +24,9 @@ public sealed record AuditEntry(
     string? ActorUserId = null,
     string? ActorRole = null,
     string? EntityType = null,
-    string? EntityId = null);
+    string? EntityId = null,
+    string? CustomerId = null,
+    string? OrderId = null);
 
 /// <summary>
 /// Writes security/activity events in their own short transaction (never inside, and never flushing, the caller's

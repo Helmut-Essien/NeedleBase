@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Application.Audit;
 using NeedleBase.Application.Common;
@@ -45,10 +44,8 @@ public class IndexModel : AppPageModel
 
     public PagerModel? Pager => Result is null ? null : new PagerModel("/Activity", Result.Page, Result.TotalPages, Result.TotalCount, Query());
 
-    public IReadOnlyDictionary<string, string?> Query() => new Dictionary<string, string?>
-    {
-        ["who"] = Who, ["kind"] = Kind, ["from"] = From, ["to"] = To, ["q"] = Search, ["order"] = OrderId, ["customer"] = CustomerId
-    };
+    public IReadOnlyDictionary<string, string?> Query() => FilterQuery.Of(
+        ("who", Who), ("kind", Kind), ("from", From), ("to", To), ("q", Search), ("order", OrderId), ("customer", CustomerId));
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
@@ -59,15 +56,15 @@ public class IndexModel : AppPageModel
             return Page();
         }
 
-        Who = Orders.IndexModel.Normalize(Who, 64);
-        OrderId = Orders.IndexModel.Normalize(OrderId, 64);
-        CustomerId = Orders.IndexModel.Normalize(CustomerId, 64);
-        Search = Orders.IndexModel.Normalize(Search, 100);
+        Who = QueryText.Normalize(Who, 64);
+        OrderId = QueryText.Normalize(OrderId, 64);
+        CustomerId = QueryText.Normalize(CustomerId, 64);
+        Search = QueryText.Normalize(Search, 100);
         Kind = Groups.Any(g => g.Value == Kind) ? Kind : null;
-        var from = ParseDate(From);
-        var to = ParseDate(To);
-        From = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        To = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var from = FilterDates.TryParse(From);
+        var to = FilterDates.TryParse(To);
+        From = from is { } f0 ? FilterDates.Format(f0) : null;
+        To = to is { } t0 ? FilterDates.Format(t0) : null;
         if (from is { } f && to is { } t && f > t)
         {
             DateError = "The start date must be on or before the end date.";
@@ -97,8 +94,6 @@ public class IndexModel : AppPageModel
         return Page();
     }
 
-    internal static DateOnly? ParseDate(string? value) =>
-        DateOnly.TryParseExact(value?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d.Year is >= 2020 and <= 2100
-            ? d
-            : null;
+    /// <summary>Kept for existing tests; prefer <see cref="FilterDates.TryParse"/>.</summary>
+    internal static DateOnly? ParseDate(string? value) => FilterDates.TryParse(value);
 }

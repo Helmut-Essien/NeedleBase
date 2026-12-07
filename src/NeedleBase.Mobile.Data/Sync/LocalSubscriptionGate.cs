@@ -13,6 +13,7 @@ public static class LocalSubscriptionGate
     private static readonly object Gate = new();
     private static string? _businessId;
     private static SubscriptionStatusDto? _status;
+    private static string? _role;
 
     public static event EventHandler? Changed;
 
@@ -30,6 +31,28 @@ public static class LocalSubscriptionGate
     {
         get { lock (Gate) { return _status?.IsReadOnly == true; } }
     }
+
+    /// <summary>Role of whoever is signed in on this phone (set by sign-in and the cached user; null when signed out).</summary>
+    public static string? SignedInRole
+    {
+        get { lock (Gate) { return _role; } }
+    }
+
+    /// <summary>Remembers the signed-in role so local refusals speak to the right person.</summary>
+    public static void SetRole(string? role)
+    {
+        lock (Gate)
+        {
+            _role = string.IsNullOrWhiteSpace(role) ? null : role;
+        }
+    }
+
+    /// <summary>
+    /// Plain refusal for a local save while read-only: the Owner is told to renew, everyone else to ask the shop
+    /// owner (same copy as the website and the Api).
+    /// </summary>
+    public static string ReadOnlyMessage =>
+        NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessageFor(SignedInRole);
 
     /// <summary>Stores the latest status for a shop. Returns true when anything visible changed.</summary>
     public static bool Set(string businessId, SubscriptionStatusDto? status)
@@ -72,7 +95,7 @@ public static class LocalSubscriptionGate
 public sealed class SubscriptionReadOnlyException : InvalidOperationException
 {
     public SubscriptionReadOnlyException()
-        : base(NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage)
+        : base(LocalSubscriptionGate.ReadOnlyMessage)
     {
     }
 }

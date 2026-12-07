@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Email;
 using NeedleBase.Application.Payments;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
@@ -13,12 +14,21 @@ public sealed class OrderService : IOrderService
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
+    private readonly IPlanEmailNotifier _planEmails;
+    private readonly PlanEmailAssignmentBuffer _assignmentEmails;
 
-    public OrderService(IApplicationDbContext db, ICurrentUser currentUser, IClock clock)
+    public OrderService(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        IClock clock,
+        IPlanEmailNotifier planEmails,
+        PlanEmailAssignmentBuffer assignmentEmails)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
+        _planEmails = planEmails;
+        _assignmentEmails = assignmentEmails;
     }
 
     public Task<PaginatedResponse<OrderListItemDto>> ListAsync(
@@ -29,17 +39,33 @@ public sealed class OrderService : IOrderService
         CancellationToken cancellationToken = default) =>
         ListAsync(page, pageSize, search, status, null, null, cancellationToken);
 
-    public async Task<PaginatedResponse<OrderListItemDto>> ListAsync(
+    public Task<PaginatedResponse<OrderListItemDto>> ListAsync(
         int page,
         int pageSize,
         string? search,
         string? status,
         string? sort,
         string? assignedTo,
+        CancellationToken cancellationToken = default) =>
+        ListAsync(new OrderListQuery
+        {
+            Page = page,
+            PageSize = pageSize,
+            Search = search,
+            Status = status,
+            Sort = sort,
+            AssignedTo = assignedTo
+        }, cancellationToken);
+
+    public async Task<PaginatedResponse<OrderListItemDto>> ListAsync(
+        OrderListQuery listQuery,
         CancellationToken cancellationToken = default)
     {
         EnsureBusiness();
-        (page, pageSize) = PaginatedResponse<OrderListItemDto>.Normalize(page, pageSize);
+        var (page, pageSize) = PaginatedResponse<OrderListItemDto>.Normalize(listQuery.Page, listQuery.PageSize);
+        var search = listQuery.Search;
+        var sort = listQuery.Sort;
+        var assignedTo = listQuery.AssignedTo;
         var today = BusinessTime.Today(_clock.UtcNow);
 
         var query =
@@ -47,14 +73,17 @@ public sealed class OrderService : IOrderService
             join c in _db.Customers.AsNoTracking() on o.CustomerId equals c.Id
             select new { Order = o, CustomerName = c.Name, CustomerPhone = c.Phone };
 
-        if (string.Equals(status?.Trim(), OrderListSort.OpenFilter, StringComparison.OrdinalIgnoreCase))
+        var statusTokens = (listQuery.Status ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (statusTokens.Length == 1
+            && string.Equals(statusTokens[0], OrderListSort.OpenFilter, StringComparison.OrdinalIgnoreCase))
         {
             query = query.Where(x => x.Order.Status != OrderStatus.Collected && x.Order.Status != OrderStatus.Cancelled);
         }
-        else if (!string.IsNullOrWhiteSpace(status))
+        else if (statusTokens.Length > 0)
         {
-            var statusFilter = status.Trim();
-            query = query.Where(x => x.Order.Status == statusFilter);
+            var statuses = statusTokens.ToList();
+            query = query.Where(x => statuses.Contains(x.Order.Status));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -78,10 +107,66 @@ public sealed class OrderService : IOrderService
                 : query.Where(x => x.Order.AssignedToUserId == assignee);
         }
 
+        if (listQuery.DueFrom is { } dueFrom)
+        {
+            query = query.Where(x => x.Order.DueDate >= dueFrom);
+        }
+
+        if (listQuery.DueTo is { } dueTo)
+        {
+            query = query.Where(x => x.Order.DueDate <= dueTo);
+        }
+
+        if (listQuery.CreatedFrom is { } createdFrom)
+        {
+            var createdFromUtc = BusinessTime.StartOfDayUtc(createdFrom);
+            query = query.Where(x => x.Order.CreatedAtUtc >= createdFromUtc);
+        }
+
+        if (listQuery.CreatedTo is { } createdTo)
+        {
+            var createdToUtcExclusive = BusinessTime.StartOfDayUtc(createdTo.AddDays(1));
+            query = query.Where(x => x.Order.CreatedAtUtc < createdToUtcExclusive);
+        }
+
+        if (listQuery.MinTotal is { } minTotal)
+        {
+            query = query.Where(x => x.Order.TotalAmount >= minTotal);
+        }
+
+        if (listQuery.MaxTotal is { } maxTotal)
+        {
+            query = query.Where(x => x.Order.TotalAmount <= maxTotal);
+        }
+
+        if (listQuery.Overdue)
+        {
+            query = query.Where(x => x.Order.DueDate != null && x.Order.DueDate < today
+                && x.Order.Status != OrderStatus.Collected && x.Order.Status != OrderStatus.Cancelled);
+        }
+
+        // Money filter: Tailors never see payments, so for them the flag is ignored, not refused (web-plan O1).
+        if (listQuery.HasBalance && PaymentRules.CanManage(_currentUser.Role))
+        {
+            query = query.Where(x => x.Order.Status != OrderStatus.Cancelled
+                && x.Order.TotalAmount > (_db.Payments
+                    .Where(p => p.OrderId == x.Order.Id && !p.IsVoided)
+                    .Sum(p => (decimal?)p.Amount) ?? 0m));
+        }
+
         var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var ordered = string.Equals(sort?.Trim(), OrderListSort.Due, StringComparison.OrdinalIgnoreCase)
-            ? query.OrderBy(x => x.Order.DueDate == null).ThenBy(x => x.Order.DueDate).ThenBy(x => x.Order.Id)
-            : query.OrderByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id);
+        var ordered = sort?.Trim() switch
+        {
+            var s when string.Equals(s, OrderListSort.Due, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderBy(x => x.Order.DueDate == null).ThenBy(x => x.Order.DueDate).ThenBy(x => x.Order.Id),
+            var s when string.Equals(s, OrderListSort.Oldest, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderBy(x => x.Order.CreatedAtUtc).ThenBy(x => x.Order.Id),
+            var s when string.Equals(s, OrderListSort.Customer, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderBy(x => x.CustomerName).ThenByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id),
+            var s when string.Equals(s, OrderListSort.Total, StringComparison.OrdinalIgnoreCase) =>
+                query.OrderByDescending(x => x.Order.TotalAmount).ThenByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id),
+            _ => query.OrderByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id)
+        };
         var rows = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -247,7 +332,11 @@ public sealed class OrderService : IOrderService
                 }
             }
 
-            return OrderResult.Ok(await GetByIdAsync(entity.Id, cancellationToken).ConfigureAwait(false));
+            var created = await GetByIdAsync(entity.Id, cancellationToken).ConfigureAwait(false);
+            await NotifyAssignmentAfterSaveAsync(
+                businessId, entity.Id, entity.DisplayRef, created?.CustomerName ?? "a customer", entity.DueDate,
+                previousAssigneeUserId: null, entity.AssignedToUserId, cancellationToken).ConfigureAwait(false);
+            return OrderResult.Ok(created!);
         }
         catch (ArgumentException ex)
         {
@@ -273,13 +362,90 @@ public sealed class OrderService : IOrderService
 
         if (_db.HasActiveTransaction)
         {
+            // Outer transaction (e.g. sync push) owns commit/rollback and buffer flush.
             return await UpdateLockedAsync(id, request, cancellationToken).ConfigureAwait(false);
         }
 
-        return await _db.InTransactionAsync(async ct =>
+        var updated = await _db.InTransactionAsync(async ct =>
         {
             var r = await UpdateLockedAsync(id, request, ct).ConfigureAwait(false);
             return (r, r.Error == OrderError.None);
+        }, cancellationToken).ConfigureAwait(false);
+        if (updated.Error == OrderError.None)
+        {
+            await _assignmentEmails.FlushAsync(_planEmails, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            _assignmentEmails.Clear();
+        }
+
+        return updated;
+    }
+
+    /// <summary>
+    /// Assign/unassign only (code-gaps G14). Same role, terminal, stale, active-member, audit and assignment-email
+    /// rules as <see cref="UpdateAsync"/>. Header fields are read under the order row lock so a concurrent notes/due
+    /// edit is not overwritten by a stale pre-read.
+    /// </summary>
+    public async Task<OrderResult> UpdateAssigneeAsync(
+        string id,
+        UpdateOrderAssigneeRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureBusiness();
+        if (!OrderEditor.CanEdit(_currentUser.Role))
+        {
+            return OrderResult.Fail(OrderError.Forbidden);
+        }
+
+        if (_db.HasActiveTransaction)
+        {
+            return await UpdateAssigneeLockedAsync(id, request, cancellationToken).ConfigureAwait(false);
+        }
+
+        var updated = await _db.InTransactionAsync(async ct =>
+        {
+            var r = await UpdateAssigneeLockedAsync(id, request, ct).ConfigureAwait(false);
+            return (r, r.Error == OrderError.None);
+        }, cancellationToken).ConfigureAwait(false);
+        if (updated.Error == OrderError.None)
+        {
+            await _assignmentEmails.FlushAsync(_planEmails, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            _assignmentEmails.Clear();
+        }
+
+        return updated;
+    }
+
+    /// <summary>Lock the row, then apply assignee with the locked header (due/fitting/notes).</summary>
+    private async Task<OrderResult> UpdateAssigneeLockedAsync(
+        string id,
+        UpdateOrderAssigneeRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _db.LockOrderAsync(id, cancellationToken).ConfigureAwait(false);
+        var current = await _db.Orders.AsNoTracking()
+            .Where(o => o.Id == id)
+            .Select(o => new { o.DueDate, o.FittingDate, o.Notes })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (current is null)
+        {
+            return OrderResult.Fail(OrderError.NotFound);
+        }
+
+        // UpdateLockedAsync locks again in this same transaction (safe) and reloads the tracked entity.
+        return await UpdateLockedAsync(id, new UpdateOrderRequest
+        {
+            BaseModifiedUtc = request.BaseModifiedUtc,
+            DueDate = current.DueDate,
+            FittingDate = current.FittingDate,
+            Notes = current.Notes,
+            AssignedToUserId = string.IsNullOrWhiteSpace(request.AssignedToUserId) ? null : request.AssignedToUserId.Trim(),
+            Lines = null
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -313,6 +479,7 @@ public sealed class OrderService : IOrderService
 
         try
         {
+            var previousAssignee = entity.AssignedToUserId;
             // Only what the edit needs: profiles for new lines (by named id or garment), paid only when lines change.
             IReadOnlyList<MeasurementProfile> profiles = [];
             decimal paid = 0;
@@ -338,12 +505,42 @@ public sealed class OrderService : IOrderService
             }
 
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return OrderResult.Ok(await GetByIdAsync(entity.Id, cancellationToken).ConfigureAwait(false));
+            var updated = await GetByIdAsync(entity.Id, cancellationToken).ConfigureAwait(false);
+            await NotifyAssignmentAfterSaveAsync(
+                entity.BusinessId, entity.Id, entity.DisplayRef, updated?.CustomerName ?? "a customer", entity.DueDate,
+                previousAssignee, entity.AssignedToUserId, cancellationToken).ConfigureAwait(false);
+            return OrderResult.Ok(updated!);
         }
         catch (ArgumentException ex)
         {
             return OrderResult.Fail(OrderLineFactory.FromException(ex), ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Queue immediately when not in a DB transaction; otherwise buffer until commit
+    /// (sync push can roll back after SaveChanges).
+    /// </summary>
+    private async Task NotifyAssignmentAfterSaveAsync(
+        string businessId,
+        string orderId,
+        string displayRef,
+        string customerName,
+        DateOnly? dueDate,
+        string? previousAssigneeUserId,
+        string? assigneeUserId,
+        CancellationToken cancellationToken)
+    {
+        if (_db.HasActiveTransaction)
+        {
+            _assignmentEmails.Enqueue(
+                businessId, orderId, displayRef, customerName, dueDate, previousAssigneeUserId, assigneeUserId);
+            return;
+        }
+
+        await _planEmails.NotifyAssignmentAsync(
+            businessId, orderId, displayRef, customerName, dueDate, previousAssigneeUserId, assigneeUserId,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<OrderResult> UpdateStatusAsync(
@@ -429,6 +626,11 @@ public sealed class OrderService : IOrderService
         if (await _db.Payments.AsNoTracking().AnyAsync(p => p.OrderId == id, cancellationToken).ConfigureAwait(false))
         {
             return OrderError.HasPayments; // money records are never deleted with their order
+        }
+
+        if (await _db.Expenses.AsNoTracking().AnyAsync(e => e.OrderId == id, cancellationToken).ConfigureAwait(false))
+        {
+            return OrderError.HasExpenses; // nor are expenses (voided ones still keep the link, like payments)
         }
 
         _db.Orders.Remove(entity);

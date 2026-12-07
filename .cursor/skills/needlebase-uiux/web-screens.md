@@ -116,6 +116,21 @@ Destructive and money actions use a Bootstrap confirm modal naming the record an
 
 ---
 
+## Planned screens (web portal extras — decided 1 Dec 2026; Who owes me group built)
+
+See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture.md](information-architecture.md#planned-web-additions-decided-1-dec-2026-d1d3--who-owes-me-list-built). **The whole Who-owes-me group is built** (OW1–OW6, 2 Dec 2026): `/Money/Owed` list + filters + Print (OW2), reminder drafts with the "Reminded" column (OW3), the customer statement screen/print page (OW4), statement A4 PDF + owed CSV downloads (OW5), and the dashboard "Top owing" card (OW6) — a "Top owing" list on `/Dashboard` (Owner/Manager only) with name, order count, age bucket in words, "Collected, not paid" chip and amount, each row opening Who owes me filtered to that customer, plus "See all who owes me". The other rows below stay planned. Each follows the rules below (server-rendered, strict CSP, nonce'd script files only, SVG charts, print stylesheet, ≥ 1024 / 768 / < 768 px layouts).
+
+| Screen | Key states and copy source |
+|--------|----------------------------|
+| Who owes me + customer statement + dashboard Top owing (all built) | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) §5–§6 |
+| New order, New/Edit customer, Record payment, Void payment, Cancel order (online-only) | [web-plan.md](../needlebase-plans/web-plan.md) §5A.2–§5A.3 |
+| Orders filters + bulk bar, morning view | web-plan §5–§6 |
+| Reports → Any period (charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
+| Production calendar, workload, job sheets, shop display | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
+| Customer details, Regulars / Not seen lately, Import wizard | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| Team overview | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
+| Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
+
 ## Web patterns
 
 | Pattern | Use |

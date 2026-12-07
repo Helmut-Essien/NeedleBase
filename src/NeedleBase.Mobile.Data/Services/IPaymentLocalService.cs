@@ -1,5 +1,6 @@
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Payments;
+using NeedleBase.Application.Receipts;
 
 namespace NeedleBase.Mobile.Data.Services;
 
@@ -35,8 +36,8 @@ public sealed record LocalPayment(PaymentDto Payment, bool IsPending)
     /// <summary>"MoMo payment recorded" — never "paid via MoMo" (NeedleBase doesn't confirm with the provider).</summary>
     public string MethodLine => $"{Payment.Method} payment recorded · {Money.Date(Payment.RecordedAtUtc)}";
 
-    /// <summary>Badge text, or null: "Recorded on this device" until the server has it.</summary>
-    public string? StatusBadge => Payment.IsVoided ? "Voided" : IsPending ? "Recorded on this device" : null;
+    /// <summary>Badge text, or null: "Recorded on this device" / "Voided on this device" until the server has it.</summary>
+    public string? StatusBadge => LocalMoneyBadge.Text(Payment.IsVoided, IsPending);
 
     public bool HasStatusBadge => StatusBadge is not null;
     public bool IsVoided => Payment.IsVoided;
@@ -56,7 +57,7 @@ public sealed record LocalPaymentListItem(PaymentListItemDto Item, bool IsPendin
     public string Id => Item.Id;
     public string Title => $"{Item.AmountDisplay} · {Item.CustomerName}";
     public string Subtitle => $"Order #{Item.OrderDisplayRef} · {Item.Method} · {Item.RecordedDisplay}";
-    public string? StatusBadge => Item.IsVoided ? "Voided" : IsPending ? "Recorded on this device" : null;
+    public string? StatusBadge => LocalMoneyBadge.Text(Item.IsVoided, IsPending);
     public bool HasStatusBadge => StatusBadge is not null;
     public bool IsVoided => Item.IsVoided;
 }
@@ -68,39 +69,50 @@ public sealed record LocalPaymentReceipt(
     string OrderDisplayRef,
     string CustomerName,
     string CustomerPhone,
-    OrderPaymentsDto Totals)
+    OrderPaymentsDto Totals,
+    IReadOnlyList<PaymentReceiptLine>? Garments = null)
 {
-    /// <summary>Plain-text receipt for the share sheet (WhatsApp/SMS). Business name is added by the app.</summary>
-    public string ToShareText(string businessName)
+    /// <summary>Share model (text + PDF). The internal payment note never leaves the phone.</summary>
+    public PaymentReceiptShareModel ToShareModel(string businessName, string? businessPhone = null)
     {
         var p = Payment.Payment;
-        var lines = new List<string>
-        {
-            businessName,
-            "Payment receipt",
-            string.Empty,
-            $"Customer: {CustomerName}",
-            $"Order #{OrderDisplayRef}",
-            $"Date: {Money.Date(p.RecordedAtUtc)}",
-            $"Amount: {p.AmountDisplay}",
-            $"Method: {p.MethodDisplay}",
-        };
-        // The note is an internal record (references, staff remarks): it never leaves the phone on a receipt.
-        if (p.IsVoided)
-        {
-            lines.Add("This payment was voided.");
-        }
-
-        lines.Add(string.Empty);
-        lines.Add($"Order total: {Money.Format(Totals.TotalAmount)}");
-        lines.Add($"Paid so far: {Money.Format(Totals.PaidAmount)}");
-        lines.Add(Totals.Balance > 0 ? $"Balance: {Money.Format(Totals.Balance)}" : Totals.BalanceDisplay);
-        if (Payment.IsPending)
-        {
-            lines.Add(string.Empty);
-            lines.Add("Recorded on this device; not yet synced.");
-        }
-
-        return string.Join('\n', lines);
+        return new PaymentReceiptShareModel(
+            BusinessName: businessName,
+            BusinessPhone: businessPhone,
+            CustomerName: CustomerName,
+            OrderDisplayRef: OrderDisplayRef,
+            DateText: Money.Date(p.RecordedAtUtc),
+            AmountText: p.AmountDisplay,
+            MethodText: p.MethodDisplay,
+            IsVoided: p.IsVoided,
+            OrderTotalText: Money.Format(Totals.TotalAmount),
+            PaidSoFarText: Money.Format(Totals.PaidAmount),
+            BalanceLine: PaymentReceiptShare.BalanceLine(
+                Totals.TotalAmount, Totals.PaidAmount, Totals.OrderStatus == NeedleBase.Domain.Enums.OrderStatus.Cancelled),
+            IsPending: Payment.IsPending,
+            Garments: Garments,
+            IsOrderCancelled: Totals.OrderStatus == NeedleBase.Domain.Enums.OrderStatus.Cancelled);
     }
+
+    /// <summary>Plain-text receipt for the share sheet (WhatsApp/SMS). Business name (and phone when set) are added by the app.</summary>
+    public string ToShareText(string businessName, string? businessPhone = null) =>
+        PaymentReceiptShare.ToShareText(ToShareModel(businessName, businessPhone));
+
+    /// <summary>On-device PDF bytes for Workshop+ share. Same fields as <see cref="ToShareText"/>.</summary>
+    public byte[] ToSharePdf(string businessName, string? businessPhone = null) =>
+        PaymentReceiptShare.ToPdf(ToShareModel(businessName, businessPhone));
+}
+
+/// <summary>
+/// One badge for a payment or expense row: a void that hasn't synced yet says so ("Voided on this device") instead of looking
+/// settled, the same way a new payment says "Recorded on this device".
+/// </summary>
+public static class LocalMoneyBadge
+{
+    public const string Recorded = "Recorded on this device";
+    public const string Voided = "Voided";
+    public const string VoidedPending = "Voided on this device";
+
+    public static string? Text(bool isVoided, bool isPending) =>
+        isVoided ? (isPending ? VoidedPending : Voided) : isPending ? Recorded : null;
 }

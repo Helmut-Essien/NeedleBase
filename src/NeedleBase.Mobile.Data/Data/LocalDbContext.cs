@@ -74,7 +74,7 @@ public sealed class LocalDbContext : DbContext
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted &&
-                entry.Entity is Customer or MeasurementProfile or Order or OrderLine or Payment)
+                entry.Entity is Customer or MeasurementProfile or Order or OrderLine or Payment or Expense)
             {
                 throw new Sync.SubscriptionReadOnlyException();
             }
@@ -101,10 +101,12 @@ public sealed class LocalDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<SyncQueueItem> SyncQueue => Set<SyncQueueItem>();
     public DbSet<DeviceInfo> DeviceInfo => Set<DeviceInfo>();
     public DbSet<SyncDeferredItem> SyncDeferred => Set<SyncDeferredItem>();
     public DbSet<LocalWhatsAppConsent> WhatsAppConsents => Set<LocalWhatsAppConsent>();
+    public DbSet<FreeModeState> FreeModeStates => Set<FreeModeState>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
         optionsBuilder.AddInterceptors(LocalDataVersionInterceptor.Instance, LocalDataVersionTransactionInterceptor.Instance);
@@ -119,6 +121,7 @@ public sealed class LocalDbContext : DbContext
             e.Property(x => x.BusinessId).HasMaxLength(FieldLimits.Id).IsRequired();
             e.Property(x => x.Name).HasMaxLength(FieldLimits.CustomerName).IsRequired();
             e.Property(x => x.Phone).HasMaxLength(FieldLimits.Phone).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(FieldLimits.Email);
             e.Property(x => x.Notes).HasMaxLength(FieldLimits.Notes);
             e.Property(x => x.PhotoRef).HasMaxLength(FieldLimits.PhotoRef);
             e.HasIndex(x => x.BusinessId);
@@ -164,6 +167,7 @@ public sealed class LocalDbContext : DbContext
             e.Property(x => x.DisplayRef).HasMaxLength(FieldLimits.OrderDisplayRef).IsRequired();
             e.Property(x => x.Status).HasMaxLength(FieldLimits.OrderStatus).IsRequired();
             e.Property(x => x.AssignedToUserId).HasMaxLength(FieldLimits.AssignedToUserId);
+            e.Ignore(x => x.DueEmailSentForDate); // server-only paid due-email watermark
             e.Property(x => x.TotalAmount).HasPrecision(18, 2);
             e.Property(x => x.Notes).HasMaxLength(FieldLimits.Notes);
             e.HasIndex(x => x.BusinessId);
@@ -224,6 +228,26 @@ public sealed class LocalDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        // Expenses (plans step 7b-2): no FK to Orders — an expense outlives its order ("Order removed").
+        builder.Entity<Expense>(e =>
+        {
+            e.ToTable("Expenses");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(FieldLimits.Id).IsRequired();
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Category).HasMaxLength(FieldLimits.ExpenseCategory).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(FieldLimits.Notes);
+            e.Property(x => x.OrderId).HasMaxLength(FieldLimits.Id);
+            e.Property(x => x.RecordedByUserId).HasMaxLength(FieldLimits.Id);
+            e.Property(x => x.VoidedByUserId).HasMaxLength(FieldLimits.Id);
+            e.Property(x => x.VoidReason).HasMaxLength(FieldLimits.Notes);
+            e.HasIndex(x => new { x.BusinessId, x.SpentOn });
+            e.HasIndex(x => new { x.BusinessId, x.OrderId });
+            e.Property<bool>(ServerKnownColumn);
+            e.HasIndex(x => x.BusinessId, "IX_Expenses_Unknown").HasFilter("\"ServerKnown\" = 0");
+        });
+
         builder.Entity<SyncQueueItem>(e =>
         {
             e.ToTable("SyncQueue");
@@ -271,6 +295,14 @@ public sealed class LocalDbContext : DbContext
             e.Property(x => x.BusinessId).HasMaxLength(FieldLimits.Id);
             e.Property(x => x.DeviceId).HasMaxLength(FieldLimits.Id).IsRequired();
             e.Property(x => x.PullCursor).HasMaxLength(2000);
+        });
+
+        builder.Entity<FreeModeState>(e =>
+        {
+            e.ToTable("FreeModeStates");
+            e.HasKey(x => x.BusinessId);
+            e.Property(x => x.BusinessId).HasMaxLength(FieldLimits.Id);
+            e.Property(x => x.ShopName).HasMaxLength(FieldLimits.CustomerName).IsRequired();
         });
     }
 }

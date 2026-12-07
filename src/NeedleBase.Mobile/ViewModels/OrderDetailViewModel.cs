@@ -29,6 +29,8 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
 {
     private readonly IOrderLocalService _orders;
     private readonly IAuthService _auth;
+    private readonly IStaffDirectory? _staff;
+    private bool _staffRefreshed;
     private readonly IPaymentLocalService? _payments;
     private bool _loadedOnce;
     private LiveListRefresh? _live;
@@ -36,8 +38,11 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
     private readonly IWhatsAppOpenedApi? _whatsApp;
     private string _orderRef = string.Empty;
 
-    public OrderDetailViewModel(IOrderLocalService orders, IAuthService auth, IPaymentLocalService? payments = null, IWhatsAppOpenedApi? whatsApp = null)
+    public OrderDetailViewModel(IOrderLocalService orders, IAuthService auth, IPaymentLocalService? payments = null, IWhatsAppOpenedApi? whatsApp = null,
+        IStaffDirectory? staff = null, IExpenseLocalService? expenses = null)
     {
+        _expenses = expenses;
+        _staff = staff;
         _whatsApp = whatsApp;
         _orders = orders;
         _auth = auth;
@@ -65,9 +70,94 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
 
     public bool HasPayments => Payments.Count > 0;
 
+    // Expenses for this order (expenses plan 6.5): Owner/Manager on a plan with expenses; never Free or Tailor.
+    private readonly IExpenseLocalService? _expenses;
+
+    /// <summary>Rows shown on the order (latest first).</summary>
+    public const int ExpensePreviewCount = 3;
+
+    public ObservableCollection<ExpenseRow> ExpenseRows { get; } = new();
+
+    [ObservableProperty] private bool showExpenses;
+    [ObservableProperty] private bool canAddExpense;
+    [ObservableProperty] private string expensesTotalText = string.Empty;
+    [ObservableProperty] private bool hasMoreExpenses;
+
+    public bool HasExpenseRows => ExpenseRows.Count > 0;
+
+    /// <summary>Reloads the expenses section. Never throws (secondary to the order).</summary>
+    public async Task RefreshExpensesAsync()
+    {
+        if (_expenses is null || string.IsNullOrWhiteSpace(OrderId))
+        {
+            return;
+        }
+
+        try
+        {
+            var businessId = await _auth.GetBusinessIdAsync();
+            var user = await _auth.GetCachedUserAsync();
+            var isFree = await _auth.IsFreeModeAsync();
+            ShowExpenses = !string.IsNullOrWhiteSpace(businessId) &&
+                           ExpenseAccess.Gate(isFree, user?.Role, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.Current) is null;
+            if (!ShowExpenses)
+            {
+                ExpenseRows.Clear();
+                CanAddExpense = false;
+                OnPropertyChanged(nameof(HasExpenseRows));
+                return;
+            }
+
+            var result = await _expenses.ListAsync(businessId!, new NeedleBase.Application.Contracts.Expenses.ExpenseListQuery
+            {
+                OrderId = OrderId,
+                IncludeVoided = true,
+                PageSize = ExpensePreviewCount
+            });
+            if (!result.IsSuccess)
+            {
+                ShowExpenses = false;
+                return;
+            }
+
+            var list = result.Value!;
+            ExpensesTotalText = list.Count == 0
+                ? "No expenses for this order yet."
+                : $"Spent on this order: {list.TotalDisplay} · {ExpenseAccess.CountText(list.Count)}";
+            CollectionSync.Apply(ExpenseRows, list.Items.Select(i => new ExpenseRow(i)).ToList(), (a, b) => a == b, r => r);
+            // Total Count, not the page size: exactly three expenses must not look like there are more.
+            HasMoreExpenses = list.Count > ExpensePreviewCount;
+            CanAddExpense = !ExpenseAccess.IsReadOnly;
+            OnPropertyChanged(nameof(HasExpenseRows));
+        }
+        catch (Exception)
+        {
+            // Secondary section: keep the order visible.
+        }
+    }
+
+    [RelayCommand]
+    private Task SeeAllExpensesAsync() =>
+        string.IsNullOrWhiteSpace(OrderId) || Shell.Current is null
+            ? Task.CompletedTask
+            : Shell.Current.GoToAsync($"{nameof(Views.ExpensesPage)}?orderId={Uri.EscapeDataString(OrderId)}");
+
+    [RelayCommand]
+    private Task AddExpenseAsync() =>
+        !CanAddExpense || string.IsNullOrWhiteSpace(OrderId) || Shell.Current is null
+            ? Task.CompletedTask
+            : Shell.Current.GoToAsync($"{nameof(Views.RecordExpensePage)}?orderId={Uri.EscapeDataString(OrderId)}");
+
+    [RelayCommand]
+    private Task OpenExpenseAsync(ExpenseRow? row) =>
+        row is null || Shell.Current is null
+            ? Task.CompletedTask
+            : Shell.Current.GoToAsync($"{nameof(Views.ExpenseDetailPage)}?expenseId={Uri.EscapeDataString(row.Id)}");
+
     /// <summary>Reloads the money section (after Record payment / a void, or a sync). Never throws.</summary>
     public async Task RefreshPaymentsAsync()
     {
+        await RefreshExpensesAsync(); // same reload points (appear, sync, status change)
         if (_payments is null || string.IsNullOrWhiteSpace(OrderId))
         {
             return;
@@ -135,7 +225,8 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
     public Task AppearAsync()
     {
         // A void or payment pulled from another phone while this order is open updates the balance (live refresh).
-        _live ??= new LiveListRefresh(RefreshPaymentsAsync);
+        // Status, assignee or lines changed on another phone or the web reload the whole order (code-gaps G15f).
+        _live ??= new LiveListRefresh(LiveReloadAsync);
         _live.Attach();
         if (_reloadOnAppear)
         {
@@ -147,6 +238,13 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
     }
 
     private bool _reloadOnAppear;
+
+    /// <summary>After a sync pass changed rows: reload header + payments, unless the user is mid-change here.</summary>
+    public Task LiveReloadAsync() =>
+        IsBusy || ShowStatusPicker || string.IsNullOrWhiteSpace(OrderId) ? RefreshPaymentsAsync() : LoadAsync();
+
+    /// <summary>Tests: true while the open order listens for sync changes.</summary>
+    public bool IsListeningForSync => _live?.IsAttached == true;
 
     /// <summary>Owner/Manager on an order that isn't collected/cancelled (the server enforces the same).</summary>
     [ObservableProperty] private bool canEdit;
@@ -181,6 +279,7 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
     [ObservableProperty] private string displayRef = string.Empty;
     [ObservableProperty] private string customerName = string.Empty;
     [ObservableProperty] private string customerPhone = string.Empty;
+    [ObservableProperty] private string customerPhoneDisplay = string.Empty;
     [ObservableProperty] private string statusDisplay = string.Empty;
     [ObservableProperty] private string status = string.Empty;
     [ObservableProperty] private Color statusBackground = Colors.LightGray;
@@ -191,6 +290,12 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
     [ObservableProperty] private string totalText = string.Empty;
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private bool hasNotes;
+
+    /// <summary>"Assigned to Kofi Asante" / "Not assigned" (everyone sees it; Owner/Manager change it in Edit). G14.</summary>
+    [ObservableProperty] private string assigneeText = "Not assigned";
+
+    /// <summary>Tests: the background team refresh started by the last load.</summary>
+    public Task AssigneeRefresh { get; private set; } = Task.CompletedTask;
     [ObservableProperty] private bool isOverdue;
     [ObservableProperty] private bool showStatusPicker;
     [ObservableProperty] private OrderStatusOption? selectedStatusOption;
@@ -263,6 +368,7 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
 
             ApplyDetail(detail);
             var user = await _auth.GetCachedUserAsync();
+            await ShowAssigneeAsync(businessId, detail.AssignedToUserId, user?.UserId);
             CanEdit = NeedleBase.Application.Orders.OrderEditor.CanEdit(user?.Role) && !OrderStatus.IsTerminal(detail.Status);
             MayChangeStatus = NeedleBase.Application.Orders.OrderEditor.CanChangeStatus(user?.Role, user?.UserId, detail.AssignedToUserId);
             if (!MayChangeStatus)
@@ -283,6 +389,52 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
         }
     }
 
+    private async Task ShowAssigneeAsync(string businessId, string? assignee, string? me)
+    {
+        if (string.IsNullOrWhiteSpace(assignee))
+        {
+            AssigneeText = "Not assigned";
+            return;
+        }
+
+        if (assignee == me)
+        {
+            AssigneeText = "Assigned to you";
+            return;
+        }
+
+        AssigneeText = AssigneeLabel(_staff is null ? null : await _staff.GetCachedAsync(businessId), assignee);
+        if (_staff is not null && !_staffRefreshed)
+        {
+            _staffRefreshed = true; // once per screen: live reloads after each sync use the cached names
+            AssigneeRefresh = RefreshAssigneeAsync(businessId, assignee); // not awaited: offline never holds up the screen
+        }
+    }
+
+    private async Task RefreshAssigneeAsync(string businessId, string assignee)
+    {
+        try
+        {
+            var fresh = await _staff!.RefreshAsync(businessId);
+            AssigneeText = AssigneeLabel(fresh, assignee);
+        }
+        catch (Exception)
+        {
+            // keep the cached name
+        }
+    }
+
+    private static string AssigneeLabel(IReadOnlyList<NeedleBase.Application.Contracts.Staff.StaffNameDto>? staff, string assignee)
+    {
+        if (staff is null || staff.Count == 0)
+        {
+            return "Assigned to a team member";
+        }
+
+        var name = staff.FirstOrDefault(s => s.UserId == assignee)?.Name;
+        return name is null ? "Assigned to a former team member" : $"Assigned to {name}";
+    }
+
     private void ApplyDetail(OrderDetailDto detail)
     {
         _orderRef = detail.DisplayRef;
@@ -295,6 +447,7 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
             CanEdit = false;
         }
         CustomerPhone = detail.CustomerPhone;
+        CustomerPhoneDisplay = NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(detail.CustomerPhone);
         Status = detail.Status;
         StatusDisplay = detail.StatusDisplay;
         StatusBackground = OrderStatusPresentation.Background(detail.Status);
@@ -396,6 +549,7 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
         CustomerId = string.Empty;
         CanEdit = false;
         CustomerPhone = string.Empty;
+        CustomerPhoneDisplay = string.Empty;
         StatusDisplay = string.Empty;
         Status = string.Empty;
         StatusBackground = Colors.LightGray;
@@ -406,6 +560,7 @@ public partial class OrderDetailViewModel : BaseViewModel, IQueryAttributable
         TotalText = string.Empty;
         Notes = string.Empty;
         HasNotes = false;
+        AssigneeText = "Not assigned";
         IsOverdue = false;
         Lines.Clear();
         OnPropertyChanged(nameof(HasLines));

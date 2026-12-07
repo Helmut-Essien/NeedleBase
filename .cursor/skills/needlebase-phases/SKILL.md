@@ -2,10 +2,14 @@
 name: needlebase-phases
 description: >-
   NeedleBase slice status, acceptance lists, later work, and the code-gaps
-  backlog. Most slices are built. Plan limits and the Free phone-only tier
-  are decided but not built. Use when checking what is built, planning later
-  work, confirming acceptance, or picking a code gap to fix. Confirm with the
-  user before starting a new slice or later-work item.
+  backlog. Most slices are built.   PlanCatalog, staff caps, Free mode,
+  upgrade from Free, export/usage and paid emails (plans steps 1–6) are
+  built. Step 7 in progress (PDF receipts + customer email with PDF
+  attachment, profit/monthly reports done; expenses chunks 1–8 done,
+  UI/UX docs chunk 9 remain; photos via Cloudflare R2 next).
+  Use when checking what is built, planning later work, confirming
+  acceptance, or picking a code gap to fix. Confirm with the user before
+  starting a new slice or later-work item.
 ---
 
 # NeedleBase Implementation Phases
@@ -28,8 +32,8 @@ Status and acceptance live in [phases.md](phases.md). The backlog of skill-vs-co
 
 ## Where things are
 
-- Slice table, status and acceptance criteria (single source): [phases.md](phases.md). Today S0–S3 are Done; S4 (Offline sync) is code-complete with automated tests (three audits fixed) and waits for on-device verification (Journey 2); S5 (Payments) follows.
-- Code that doesn't meet the skills yet, ranked: [code-gaps.md](code-gaps.md). G1, G2, G4, G5, G6, G10 are done; G3, G7, G8, G9, G11 are deferred ops/scale items.
+- Slice table, status and acceptance criteria (single source): [phases.md](phases.md). S0–S8 are code-complete. Device/browser run 26 Nov 2026: J2 pass (one device), J3 pass (after G14), J4 pass, J5 pass (after G13 fix). PlanCatalog, server staff caps, Free, upgrade from Free, export/usage and paid emails (plans steps 1–6) are built. Step 7 Workshop features in progress (PDF receipts, customer email with PDF attachment, and profit/monthly reports done; expenses 7b-2 chunks 1–8 done — Domain through web UI — UI/UX docs chunk 9 remain — [expenses-plan.md](../needlebase-plans/expenses-plan.md); then step 7c photos via Cloudflare R2).
+- Code that doesn't meet the skills yet, ranked: [code-gaps.md](code-gaps.md). G1, G2, G4, G5, G6, G10 are done. From the 26 Nov journey run: G13 (Tailor crash) and G14 (order assign UI) done 26 Nov 2026; G15 small fixes code done 26 Nov 2026 (open manual: G15d 0.1.2 APK version, G15g TalkBack, G15h two-device J2). Deferred ops/scale: G3 (code done; GitHub `production` environment + secrets open), G7 done, G8 open, G9 (code done), G11 partly done (real proxy addresses + multi-instance throttle open), G12.
 - Add-entity checklist: [needlebase-domain](../needlebase-domain/SKILL.md#add-entity-checklist-single-source).
 
 ## How to work a slice
@@ -56,4 +60,4 @@ See the end of [phases.md](phases.md).
 | Sync | [needlebase-mobile-sync](../needlebase-mobile-sync/SKILL.md) |
 | Web | [needlebase-web](../needlebase-web/SKILL.md) |
 | Journeys / IA | [needlebase-uiux](../needlebase-uiux/SKILL.md) |
-| Plans (decided, not built) | [needlebase-plans](../needlebase-plans/SKILL.md) |
+| Plans (steps 1–6 built) | [needlebase-plans](../needlebase-plans/SKILL.md) |

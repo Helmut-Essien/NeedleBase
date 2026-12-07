@@ -2,10 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Auth;
 using NeedleBase.Application.Contracts.Errors;
+using NeedleBase.Domain.Common;
+using NeedleBase.Domain.Enums;
 using NeedleBase.Mobile.Configuration;
 using NeedleBase.Mobile.Data.Services;
+using NeedleBase.Mobile.Data.Sync;
 
 namespace NeedleBase.Mobile.Services;
 
@@ -15,11 +19,32 @@ public sealed class AuthService : IAuthService
     public const string RefreshTokenKey = "refresh_token";
     public const string BusinessIdKey = "business_id";
     public const string BusinessNameKey = "business_name";
+    public const string BusinessPhoneKey = "business_phone";
     public const string UserIdKey = "user_id";
     public const string EmailKey = "email";
     public const string FirstNameKey = "first_name";
     public const string SurnameKey = "surname";
     public const string RoleKey = "role";
+
+    /// <summary>"1" when Free (phone only) is active — no access/refresh tokens.</summary>
+    public const string FreeModeKey = "free_mode";
+
+    /// <summary>
+    /// JSON blob while Free→online upgrade is in flight (survives kill between register and remap/session).
+    /// </summary>
+    public const string FreeUpgradePendingKey = "free_upgrade_pending";
+
+    /// <summary>
+    /// Free BusinessId written before <c>register-business</c> so a kill after the server creates the shop
+    /// but before the pending blob is written can still finish via sign-in + remap (no wipe).
+    /// </summary>
+    public const string FreeUpgradeIntentKey = "free_upgrade_intent";
+
+    /// <summary>
+    /// Email used on the Go online form. Welcome Sign in only remaps when it matches, so a stale intent
+    /// cannot quietly attach Free rows to a different shop.
+    /// </summary>
+    public const string FreeUpgradeIntentEmailKey = "free_upgrade_intent_email";
 
     /// <summary>Who the local SQLite data belongs to ("userId|businessId"). Not cleared when a session expires.</summary>
     public const string LocalDataOwnerKey = "local_data_owner";
@@ -41,17 +66,23 @@ public sealed class AuthService : IAuthService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ISecureStorageService _secureStorage;
     private readonly ILocalDatabaseService _localDatabase;
+    private readonly IFreeModeLocalService _freeMode;
+    private readonly IFreeUpgradeLocalService _freeUpgrade;
     private readonly ApiSettings _apiSettings;
 
     public AuthService(
         IHttpClientFactory httpClientFactory,
         ISecureStorageService secureStorage,
         ILocalDatabaseService localDatabase,
+        IFreeModeLocalService freeMode,
+        IFreeUpgradeLocalService freeUpgrade,
         IOptions<ApiSettings> apiSettings)
     {
         _httpClientFactory = httpClientFactory;
         _secureStorage = secureStorage;
         _localDatabase = localDatabase;
+        _freeMode = freeMode;
+        _freeUpgrade = freeUpgrade;
         _apiSettings = apiSettings.Value;
     }
 
@@ -345,6 +376,32 @@ public sealed class AuthService : IAuthService
             return null;
         }
 
+        // Free→online orphan recovery: intent was set before register-business. Prefer remap over
+        // AcceptOwnerChange wipe only when the signed-in email matches the Go online attempt.
+        var upgradeIntent = await _secureStorage.GetAsync(FreeUpgradeIntentKey);
+        var upgradeEmail = await _secureStorage.GetAsync(FreeUpgradeIntentEmailKey);
+        if (!string.IsNullOrWhiteSpace(upgradeIntent)
+            && await IsFreeModeAsync()
+            && !string.IsNullOrWhiteSpace(upgradeEmail)
+            && string.Equals(upgradeEmail, payload.User.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteFreeUpgradePendingAsync(
+                upgradeIntent, payload.User, payload.AccessToken, payload.RefreshToken);
+            await StoreTokensAsync(new TokenResponse(payload.AccessToken, payload.RefreshToken));
+            try
+            {
+                await CompleteFreeUpgradeAsync(upgradeIntent, payload.User, cancellationToken);
+                return payload.User;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Free upgrade via sign-in failed: {ex.Message}");
+                LastErrorMessage =
+                    "Your online shop was created, but moving Free records didn't finish. Close and reopen the app to complete it.";
+                return null;
+            }
+        }
+
         if (!await AcceptOwnerChangeAsync(payload.User, payload.RefreshToken, cancellationToken))
         {
             return null;
@@ -488,19 +545,392 @@ public sealed class AuthService : IAuthService
         return !string.IsNullOrWhiteSpace(access) && !string.IsNullOrWhiteSpace(refresh);
     }
 
+    public async Task<bool> IsFreeModeAsync()
+    {
+        var flag = await _secureStorage.GetAsync(FreeModeKey);
+        return flag == "1";
+    }
+
+    public async Task<AuthUserDto?> StartFreeModeAsync(string shopName, CancellationToken cancellationToken = default)
+    {
+        LastErrorMessage = null;
+        var name = shopName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            LastErrorMessage = "Enter your shop name.";
+            return null;
+        }
+
+        if (name.Length > FieldLimits.CustomerName)
+        {
+            LastErrorMessage = $"Shop name can be at most {FieldLimits.CustomerName} characters.";
+            return null;
+        }
+
+        if (await IsFreeModeAsync())
+        {
+            LastErrorMessage = "You're already using Free on this phone.";
+            return null;
+        }
+
+        if (await HasStoredTokensAsync())
+        {
+            LastErrorMessage = "Sign out of your online shop first, then you can use Free on this phone.";
+            return null;
+        }
+
+        var businessId = IdGenerator.NewId();
+        var userId = IdGenerator.NewId();
+        var owner = userId + "|" + businessId;
+        var previous = await _secureStorage.GetAsync(LocalDataOwnerKey);
+        if (!string.IsNullOrEmpty(previous) && previous != owner)
+        {
+            var pending = await _localDatabase.CountUnsyncedAsync(cancellationToken);
+            if (pending > 0 && (OtherAccountDataPrompt is null || !await OtherAccountDataPrompt(pending)))
+            {
+                LastErrorMessage = OtherAccountCancelledMessage;
+                return null;
+            }
+
+            if (!await _localDatabase.WipeAsync(cancellationToken))
+            {
+                LastErrorMessage = "Local data from another account couldn't be cleared.";
+                return null;
+            }
+        }
+
+        // Free never stores tokens — drop any leftover online session keys first.
+        await ClearTokensAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        await _freeMode.CreateAsync(businessId, name, now, cancellationToken);
+
+        await _secureStorage.SetAsync(FreeModeKey, "1");
+        await _secureStorage.SetAsync(LocalDataOwnerKey, owner);
+        await _secureStorage.SetAsync(BusinessIdKey, businessId);
+        SetBusinessIdCache(businessId);
+        await _secureStorage.SetAsync(BusinessNameKey, name);
+        await _secureStorage.SetAsync(UserIdKey, userId);
+        await _secureStorage.SetAsync(EmailKey, string.Empty);
+        await _secureStorage.SetAsync(FirstNameKey, "Owner");
+        await _secureStorage.SetAsync(SurnameKey, string.Empty);
+        await _secureStorage.SetAsync(RoleKey, BusinessRole.Owner);
+        LocalSubscriptionGate.SetRole(BusinessRole.Owner);
+        InvalidateUserCache();
+        LocalFreeModeGate.Set(businessId);
+
+        return new AuthUserDto(userId, string.Empty, "Owner", string.Empty, businessId, name, BusinessRole.Owner);
+    }
+
+    public async Task<AuthUserDto?> UpgradeFromFreeAsync(
+        RegisterBusinessRequest request, CancellationToken cancellationToken = default)
+    {
+        LastErrorMessage = null;
+
+        // Pending resume runs before the Free-mode gate: CompleteFreeUpgradeAsync clears FreeModeKey
+        // right after remap, so a later SecureStorage failure must still allow retry without
+        // re-calling register-business (email is already taken).
+        var resumed = await TryCompletePendingFreeUpgradeAsync(cancellationToken);
+        if (resumed is not null)
+        {
+            return resumed;
+        }
+
+        if (await HasPendingFreeUpgradeAsync())
+        {
+            LastErrorMessage =
+                "Your online shop was created, but moving Free records didn't finish. Close and reopen the app to complete it.";
+            return null;
+        }
+
+        if (!await IsFreeModeAsync())
+        {
+            LastErrorMessage = "Go online is only for Free on this phone.";
+            return null;
+        }
+
+        var fromBusinessId = await GetBusinessIdAsync();
+        if (string.IsNullOrWhiteSpace(fromBusinessId))
+        {
+            LastErrorMessage = "Couldn't find this Free shop on the phone.";
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.LicenseKey))
+        {
+            LastErrorMessage = NeedleBase.Application.Licensing.LicenseErrors.MessageFor(NeedleBase.Application.Licensing.LicenseErrors.KeyRequired);
+            return null;
+        }
+
+        // Intent before the network call: if the shop is created but the pending blob never lands,
+        // a later REGISTER_FAILED / Welcome sign-in can finish remap without wiping Free rows.
+        await _secureStorage.SetAsync(FreeUpgradeIntentKey, fromBusinessId);
+        await _secureStorage.SetAsync(FreeUpgradeIntentEmailKey, request.Email.Trim());
+
+        var client = CreateAuthClient();
+        using var response = await client.PostAsJsonAsync(
+            "api/auth/register-business",
+            request,
+            JsonOptions,
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var problem = await ApiProblem.ReadAsync(response, cancellationToken);
+            if (await TryFinishUpgradeViaLoginAsync(request, fromBusinessId, problem, cancellationToken) is { } recovered)
+            {
+                return recovered;
+            }
+
+            // Keep intent only for orphan recovery (email already registered). Other failures
+            // (bad licence key, etc.) must not leave a sticky remap trigger for a later Sign in.
+            if (!string.Equals(problem.Code, "REGISTER_FAILED", StringComparison.Ordinal))
+            {
+                ClearFreeUpgradeIntent();
+            }
+
+            LastErrorMessage = AuthErrorMessages.ForRegister(problem);
+            return null;
+        }
+
+        var payload = await response.Content.ReadFromJsonAsync<AuthResponsePayload>(JsonOptions, cancellationToken);
+        if (payload?.AccessToken is null || payload.RefreshToken is null || payload.User is null)
+        {
+            LastErrorMessage = "Couldn't finish registering the online shop. Try again.";
+            return null;
+        }
+
+        // One pending write holds user + tokens so a kill between SecureStorage keys still resumes.
+        await WriteFreeUpgradePendingAsync(
+            fromBusinessId, payload.User, payload.AccessToken, payload.RefreshToken);
+        await StoreTokensAsync(new TokenResponse(payload.AccessToken, payload.RefreshToken));
+
+        try
+        {
+            await CompleteFreeUpgradeAsync(fromBusinessId, payload.User, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Free upgrade incomplete: {ex.Message}");
+            LastErrorMessage =
+                "Your online shop was created, but moving Free records didn't finish. Close and reopen the app to complete it.";
+            return null;
+        }
+
+        return payload.User;
+    }
+
+    public async Task<bool> HasPendingFreeUpgradeAsync() =>
+        await ReadFreeUpgradePendingAsync() is not null;
+
+    public async Task<bool> TryResumeFreeUpgradeAsync(CancellationToken cancellationToken = default) =>
+        await TryCompletePendingFreeUpgradeAsync(cancellationToken) is not null;
+
+    /// <summary>
+    /// Finishes a pending Free→online upgrade when the blob (and tokens) are present.
+    /// Null when nothing to do, or when completion still fails (pending kept for retry).
+    /// </summary>
+    private async Task<AuthUserDto?> TryCompletePendingFreeUpgradeAsync(CancellationToken cancellationToken)
+    {
+        var pending = await ReadFreeUpgradePendingAsync();
+        if (pending is null)
+        {
+            return null;
+        }
+
+        if (!await HasStoredTokensAsync())
+        {
+            // Pending blob carries tokens so a kill after WritePending and before StoreTokens still works.
+            if (string.IsNullOrWhiteSpace(pending.AccessToken) || string.IsNullOrWhiteSpace(pending.RefreshToken))
+            {
+                return null;
+            }
+
+            await StoreTokensAsync(new TokenResponse(pending.AccessToken, pending.RefreshToken));
+        }
+
+        try
+        {
+            await CompleteFreeUpgradeAsync(pending.FromBusinessId, pending.User, cancellationToken);
+            return pending.User;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Free upgrade resume failed: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// After register failed because the email already exists (orphan shop from a prior attempt),
+    /// sign in with the same password and finish remap without <see cref="StoreSessionAsync"/> wipe.
+    /// </summary>
+    private async Task<AuthUserDto?> TryFinishUpgradeViaLoginAsync(
+        RegisterBusinessRequest request,
+        string fromBusinessId,
+        ApiProblem problem,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(problem.Code, "REGISTER_FAILED", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var intent = await _secureStorage.GetAsync(FreeUpgradeIntentKey);
+        if (!string.Equals(intent, fromBusinessId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var client = CreateAuthClient();
+        using var response = await client.PostAsJsonAsync(
+            "api/auth/login",
+            new LoginRequest(request.Email.Trim(), request.Password),
+            JsonOptions,
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var payload = await response.Content.ReadFromJsonAsync<AuthResponsePayload>(JsonOptions, cancellationToken);
+        if (payload?.AccessToken is null || payload.RefreshToken is null || payload.User is null)
+        {
+            return null;
+        }
+
+        await WriteFreeUpgradePendingAsync(
+            fromBusinessId, payload.User, payload.AccessToken, payload.RefreshToken);
+        await StoreTokensAsync(new TokenResponse(payload.AccessToken, payload.RefreshToken));
+
+        try
+        {
+            await CompleteFreeUpgradeAsync(fromBusinessId, payload.User, cancellationToken);
+            return payload.User;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Free upgrade via login failed: {ex.Message}");
+            LastErrorMessage =
+                "Your online shop was created, but moving Free records didn't finish. Close and reopen the app to complete it.";
+            return null;
+        }
+    }
+
+    private async Task CompleteFreeUpgradeAsync(
+        string fromBusinessId, AuthUserDto user, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fromBusinessId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(user.BusinessId);
+
+        // Idempotent: no-op when rows already use the online BusinessId.
+        await _freeUpgrade.RemapBusinessIdAsync(fromBusinessId, user.BusinessId, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Keep local SQLite — do not wipe. Online session replaces Free flags.
+        LocalFreeModeGate.Clear();
+        _secureStorage.Remove(FreeModeKey);
+
+        var owner = user.UserId + "|" + user.BusinessId;
+        await _secureStorage.SetAsync(LocalDataOwnerKey, owner);
+        _secureStorage.Remove(AccessRevokedKey);
+        await _secureStorage.SetAsync(BusinessIdKey, user.BusinessId);
+        SetBusinessIdCache(user.BusinessId);
+        await _secureStorage.SetAsync(BusinessNameKey, user.BusinessName);
+        if (string.IsNullOrWhiteSpace(user.BusinessPhone))
+        {
+            _secureStorage.Remove(BusinessPhoneKey);
+        }
+        else
+        {
+            await _secureStorage.SetAsync(BusinessPhoneKey, user.BusinessPhone);
+        }
+
+        await _secureStorage.SetAsync(UserIdKey, user.UserId);
+        await _secureStorage.SetAsync(EmailKey, user.Email);
+        await _secureStorage.SetAsync(FirstNameKey, user.FirstName);
+        await _secureStorage.SetAsync(SurnameKey, user.Surname);
+        await _secureStorage.SetAsync(RoleKey, user.Role);
+        LocalSubscriptionGate.SetRole(user.Role);
+        InvalidateUserCache();
+        _secureStorage.Remove(FreeUpgradePendingKey);
+        ClearFreeUpgradeIntent();
+    }
+
+    private void ClearFreeUpgradeIntent()
+    {
+        _secureStorage.Remove(FreeUpgradeIntentKey);
+        _secureStorage.Remove(FreeUpgradeIntentEmailKey);
+    }
+
+    private async Task WriteFreeUpgradePendingAsync(
+        string fromBusinessId, AuthUserDto user, string accessToken, string refreshToken)
+    {
+        var json = JsonSerializer.Serialize(
+            new FreeUpgradePending(fromBusinessId, user, accessToken, refreshToken), JsonOptions);
+        await _secureStorage.SetAsync(FreeUpgradePendingKey, json);
+    }
+
+    private async Task<FreeUpgradePending?> ReadFreeUpgradePendingAsync()
+    {
+        var raw = await _secureStorage.GetAsync(FreeUpgradePendingKey);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        try
+        {
+            var pending = JsonSerializer.Deserialize<FreeUpgradePending>(raw, JsonOptions);
+            if (pending is null
+                || string.IsNullOrWhiteSpace(pending.FromBusinessId)
+                || pending.User is null
+                || string.IsNullOrWhiteSpace(pending.User.BusinessId)
+                || string.IsNullOrWhiteSpace(pending.User.UserId)
+                || string.IsNullOrWhiteSpace(pending.AccessToken)
+                || string.IsNullOrWhiteSpace(pending.RefreshToken))
+            {
+                _secureStorage.Remove(FreeUpgradePendingKey);
+                return null;
+            }
+
+            return pending;
+        }
+        catch (JsonException)
+        {
+            _secureStorage.Remove(FreeUpgradePendingKey);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Crash-recovery blob. Includes tokens so a single SecureStorage write survives a kill before
+    /// the separate access/refresh keys are written. Cleared when the online session is ready.
+    /// </summary>
+    private sealed record FreeUpgradePending(
+        string FromBusinessId, AuthUserDto User, string AccessToken, string RefreshToken);
+
     public Task ClearTokensAsync()
     {
         SetBusinessIdCache(null);
         InvalidateUserCache();
+        LocalFreeModeGate.Clear();
         _secureStorage.Remove(AccessTokenKey);
         _secureStorage.Remove(RefreshTokenKey);
+        _secureStorage.Remove(FreeModeKey);
+        _secureStorage.Remove(FreeUpgradePendingKey);
+        ClearFreeUpgradeIntent();
         _secureStorage.Remove(BusinessIdKey);
         _secureStorage.Remove(BusinessNameKey);
+        _secureStorage.Remove(BusinessPhoneKey);
         _secureStorage.Remove(UserIdKey);
         _secureStorage.Remove(EmailKey);
+        _secureStorage.Remove(StaffDirectory.StorageKey); // team names belong to the signed-out shop
         _secureStorage.Remove(FirstNameKey);
         _secureStorage.Remove(SurnameKey);
         _secureStorage.Remove(RoleKey);
+        LocalSubscriptionGate.SetRole(null);
         return Task.CompletedTask;
     }
 
@@ -599,16 +1029,30 @@ public sealed class AuthService : IAuthService
             throw new InvalidOperationException("Local data from another account couldn't be cleared.");
         }
 
+        // Online account replaces Free on this phone.
+        LocalFreeModeGate.Clear();
+        _secureStorage.Remove(FreeModeKey);
+
         await _secureStorage.SetAsync(LocalDataOwnerKey, owner);
         _secureStorage.Remove(AccessRevokedKey);
         await _secureStorage.SetAsync(BusinessIdKey, user.BusinessId);
         SetBusinessIdCache(user.BusinessId);
         await _secureStorage.SetAsync(BusinessNameKey, user.BusinessName);
+        if (string.IsNullOrWhiteSpace(user.BusinessPhone))
+        {
+            _secureStorage.Remove(BusinessPhoneKey);
+        }
+        else
+        {
+            await _secureStorage.SetAsync(BusinessPhoneKey, user.BusinessPhone);
+        }
+
         await _secureStorage.SetAsync(UserIdKey, user.UserId);
         await _secureStorage.SetAsync(EmailKey, user.Email);
         await _secureStorage.SetAsync(FirstNameKey, user.FirstName);
         await _secureStorage.SetAsync(SurnameKey, user.Surname);
         await _secureStorage.SetAsync(RoleKey, user.Role);
+        LocalSubscriptionGate.SetRole(user.Role);
         InvalidateUserCache();
     }
 
@@ -693,6 +1137,9 @@ public sealed class AuthService : IAuthService
             return null;
         }
 
+        var phone = await _secureStorage.GetAsync(BusinessPhoneKey);
+        var role = await _secureStorage.GetAsync(RoleKey) ?? string.Empty;
+        LocalSubscriptionGate.SetRole(role); // read-only copy on local saves follows who is signed in
         return new AuthUserDto(
             userId,
             await _secureStorage.GetAsync(EmailKey) ?? string.Empty,
@@ -700,7 +1147,8 @@ public sealed class AuthService : IAuthService
             await _secureStorage.GetAsync(SurnameKey) ?? string.Empty,
             businessId,
             await _secureStorage.GetAsync(BusinessNameKey) ?? string.Empty,
-            await _secureStorage.GetAsync(RoleKey) ?? string.Empty);
+            role,
+            string.IsNullOrWhiteSpace(phone) ? null : phone);
     }
 
     private HttpClient CreateAuthClient()

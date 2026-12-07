@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Payments;
+using NeedleBase.Application.Receipts;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Domain.Exceptions;
@@ -77,7 +78,13 @@ public sealed class PaymentLocalService : IPaymentLocalService
 
         var local = totals.Payments.FirstOrDefault(p => p.Id == paymentId)
             ?? new LocalPayment(PaymentService.ToDto(payment), false);
-        return new LocalPaymentReceipt(local, payment.OrderId, header.DisplayRef, header.Name, header.Phone, totals.Summary);
+        var lines = await db.OrderLines.AsNoTracking()
+            .Where(l => l.BusinessId == businessId && l.OrderId == payment.OrderId)
+            .OrderBy(l => l.SortOrder)
+            .Select(l => new { l.GarmentTemplate, l.Quantity, l.UnitPrice })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var garments = lines.Select(l => PaymentReceiptLine.From(l.GarmentTemplate, l.Quantity, l.UnitPrice)).ToList();
+        return new LocalPaymentReceipt(local, payment.OrderId, header.DisplayRef, header.Name, header.Phone, totals.Summary, garments);
     }
 
     public async Task<RecordResult<PaymentDto>> RecordAsync(
@@ -123,7 +130,7 @@ public sealed class PaymentLocalService : IPaymentLocalService
         }
         catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {
@@ -164,7 +171,7 @@ public sealed class PaymentLocalService : IPaymentLocalService
         }
         catch (NeedleBase.Mobile.Data.Sync.SubscriptionReadOnlyException)
         {
-            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessage);
+            return RecordResult.Fail(RecordError.SubscriptionReadOnly, NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.ReadOnlyMessage);
         }
         catch (Exception ex) when (LocalStorageErrors.IsStorageFull(ex))
         {

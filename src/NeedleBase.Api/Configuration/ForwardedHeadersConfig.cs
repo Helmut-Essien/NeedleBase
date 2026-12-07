@@ -31,7 +31,7 @@ public static class ForwardedHeadersConfig
                 throw new InvalidOperationException($"ForwardedHeaders:KnownNetworks entry '{network}' is not a CIDR range (or is /0, which would trust everyone).");
             }
 
-            options.KnownNetworks.Add(Microsoft.AspNetCore.HttpOverrides.IPNetwork.Parse(network));
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
         }
     }
 
@@ -50,6 +50,6 @@ public static class ForwardedHeadersConfig
 
         return IPAddress.IsLoopback(peer)
                || options.KnownProxies.Any(p => p.Equals(peer))
-               || options.KnownNetworks.Any(n => n.Contains(peer));
+               || options.KnownIPNetworks.Any(n => n.Contains(peer));
     }
 }

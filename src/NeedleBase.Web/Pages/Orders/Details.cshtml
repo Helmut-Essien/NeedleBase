@@ -14,7 +14,7 @@
         <h1 class="nb-page-title mb-0">Order #@o.DisplayRef</h1>
         <partial name="_StatusChip" model="(o.Status, o.IsOverdue)" />
     </div>
-    <p class="nb-meta">@o.CustomerName · @o.CustomerPhone · <a asp-page="/Customers/Index" asp-route-search="@o.CustomerPhone">View customer</a></p>
+    <p class="nb-meta">@o.CustomerName · @NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(o.CustomerPhone) · <a asp-page="/Customers/Index" asp-route-search="@o.CustomerPhone">View customer</a></p>
     @if (Model.CanEdit)
     {
         <p><a class="btn nb-btn-outline" asp-page="/Orders/Edit" asp-route-id="@o.Id">Edit order</a></p>
@@ -97,11 +97,46 @@
                         <button type="submit" class="btn nb-btn-primary w-100" data-pending-text="Saving…">Save status</button>
                     </form>
                 }
-                else
+                else if (NeedleBase.Domain.Enums.OrderStatus.IsTerminal(o.Status))
                 {
                     <p class="mb-0">This order is @NeedleBase.Domain.Enums.OrderStatus.DisplayName(o.Status).ToLowerInvariant(), so its status can't change.</p>
                 }
+                else
+                {
+                    <p class="mb-0">This order is assigned to someone else. Only they, the owner or a manager can change its status.</p>
+                }
             </section>
+
+            @if (Model.CanEdit)
+            {
+                <section class="nb-card" aria-labelledby="assign-heading">
+                    <h2 id="assign-heading" class="nb-section-title">Assigned to</h2>
+                    <form method="post" asp-page-handler="Assign" asp-route-id="@o.Id" novalidate>
+                        <input type="hidden" asp-for="BaseModified" id="AssignBaseModified" />
+                        @if (!string.IsNullOrWhiteSpace(Model.AssignError))
+                        {
+                            <div class="alert alert-danger" role="alert" id="assign-error">@Model.AssignError</div>
+                        }
+                        <label for="NewAssignee" class="form-label">Who is working on this order?</label>
+                        <select id="NewAssignee" name="NewAssignee" class="form-select mb-3" aria-describedby="@(string.IsNullOrWhiteSpace(Model.AssignError) ? null : "assign-error")">
+                            <option value="" selected="@(string.IsNullOrEmpty(o.AssignedToUserId))">Not assigned</option>
+                            @foreach (var s in Model.Staff)
+                            {
+                                <option value="@s.UserId" selected="@(s.UserId == o.AssignedToUserId)">@s.Name (@s.Role)</option>
+                            }
+                            @if (Model.AssigneeIsFormer)
+                            {
+                                <option value="@o.AssignedToUserId" selected>@(Model.AssigneeName ?? "Former team member")</option>
+                            }
+                        </select>
+                        <button type="submit" class="btn nb-btn-primary w-100" data-pending-text="Saving…">Save</button>
+                    </form>
+                </section>
+            }
+            else if (!string.IsNullOrWhiteSpace(Model.AssignError))
+            {
+                <div class="alert alert-danger" role="alert">@Model.AssignError</div>
+            }
 
             <section class="nb-card" aria-labelledby="wa-heading">
                 <h2 id="wa-heading" class="nb-section-title">WhatsApp</h2>
@@ -143,9 +178,13 @@
                     <h2 id="pay-heading" class="nb-section-title">Payments</h2>
                     <p class="mb-1">@m.PaidSummary</p>
                     <p class="nb-balance">@m.BalanceDisplay</p>
+                    @if (Model.CanRecordPayment)
+                    {
+                        <p class="mt-2"><a class="btn nb-btn-primary" asp-page="/Payments/Record" asp-route-OrderId="@Model.Order!.Id">Record payment</a></p>
+                    }
                     @if (m.Payments.Count == 0)
                     {
-                        <p class="nb-empty mb-0">No payments recorded yet. Record payments in the NeedleBase app.</p>
+                        <p class="nb-empty mb-0">No payments recorded yet.@(Model.CanRecordPayment ? "" : " Record payments in the NeedleBase app.")</p>
                     }
                     else
                     {
@@ -153,12 +192,46 @@
                             @foreach (var p in m.Payments)
                             {
                                 <li class="nb-list__row">
-                                    <span>@p.Method payment recorded<br /><span class="nb-meta">@Money.Date(p.RecordedAtUtc)@(p.IsVoided ? " · Voided" + (string.IsNullOrWhiteSpace(p.VoidReason) ? "" : ": " + p.VoidReason) : "")</span></span>
+                                    <span>@p.Method payment recorded<br /><span class="nb-meta">@Money.Date(p.RecordedAtUtc)@(p.IsVoided ? " · Voided" + (string.IsNullOrWhiteSpace(p.VoidReason) ? "" : ": " + p.VoidReason) : "")</span>@if (!p.IsVoided && Model.CanVoidPayments) { <br /><a asp-page="/Payments/Void" asp-route-paymentId="@p.Id" asp-route-orderId="@Model.Order!.Id">Void payment</a> }</span>
                                     <span class="nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay</span>
                                 </li>
                             }
                         </ul>
                     }
+                </section>
+            }
+
+            @if (Model.Expenses is { } x)
+            {
+                <section class="nb-card" aria-labelledby="expenses-heading">
+                    <h2 id="expenses-heading" class="nb-section-title">Expenses for this order</h2>
+                    @if (x.Count == 0 && x.Items.TotalCount == 0)
+                    {
+                        <p class="nb-empty">No expenses for this order yet. Record fabric, linings or other costs for it to see what it really cost.</p>
+                    }
+                    else
+                    {
+                        <p class="mb-1">Spent on this order: <strong class="nb-money">@x.TotalDisplay</strong> · @NeedleBase.Web.Services.ExpenseWeb.CountText(x.Count)</p>
+                        <ul class="nb-list">
+                            @foreach (var e in x.Items.Data)
+                            {
+                                <li class="nb-list__row">
+                                    <span><a asp-page="/Expenses/Details" asp-route-id="@e.Id">@e.CategoryDisplay</a><br /><span class="nb-meta">@e.SpentOnDisplay@(NeedleBase.Web.Services.ExpenseWeb.NoteLine(e.Note, 50) is { } line ? " · " + line : "")@(e.IsVoided ? " · Voided" : "")</span></span>
+                                    <span class="nb-money @(e.IsVoided ? "nb-voided" : "")">@e.AmountDisplay</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @if (x.Items.TotalCount > 0)
+                        {
+                            <a class="btn btn-sm nb-btn-outline" href="/Expenses?orderId=@Uri.EscapeDataString(o.Id)">See all</a>
+                        }
+                        @if (Model.CanAddExpense)
+                        {
+                            <a class="btn btn-sm nb-btn-primary" href="/Expenses/Create?orderId=@Uri.EscapeDataString(o.Id)">Add expense</a>
+                        }
+                    </div>
                 </section>
             }
 
@@ -183,6 +256,26 @@
                             <p class="mt-2 mb-0"><a asp-page="/Activity/Index" asp-route-order="@Model.Order!.Id">See all @h.TotalCount.ToString("N0") entries</a></p>
                         }
                     }
+                </section>
+            }
+
+            @if (Model.CanCancelOrder)
+            {
+                <section class="nb-card" aria-labelledby="cancel-heading">
+                    <h2 id="cancel-heading" class="nb-section-title">Cancel order</h2>
+                    <p>Cancel order #@o.DisplayRef? It stays on record as Cancelled. Payments already taken are not refunded automatically.</p>
+                    <form method="post" asp-page-handler="Cancel" asp-route-id="@o.Id" novalidate>
+                        <input type="hidden" asp-for="BaseModified" id="CancelBaseModified" />
+                        @if (!string.IsNullOrWhiteSpace(Model.CancelError))
+                        {
+                            <div class="alert alert-danger" role="alert" id="cancel-error">@Model.CancelError</div>
+                        }
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="ConfirmCancel" name="ConfirmCancel" value="true" />
+                            <label class="form-check-label" for="ConfirmCancel">I understand this stays in the records</label>
+                        </div>
+                        <button type="submit" class="btn nb-btn-danger" data-nb-once-submit>Cancel order</button>
+                    </form>
                 </section>
             }
         </div>

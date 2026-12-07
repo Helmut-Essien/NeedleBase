@@ -86,7 +86,7 @@ public class OrdersPageTests
     public async Task Filters_normalised_and_unknown_status_dropped()
     {
         var api = new FakeApi();
-        var page = Pages.With(new OrdersIndex(api) { Search = "  " + new string('a', 150), Status = "Bogus", PageNumber = -4 }, BusinessRole.Tailor);
+        var page = Pages.With(new OrdersIndex(api) { Search = "  " + new string('a', 150), Status = ["Bogus"], PageNumber = -4 }, BusinessRole.Tailor);
         await page.OnGetAsync(default);
         var q = Assert.Single(api.OrderQueries);
         Assert.Equal(100, q.Search!.Length);
@@ -122,8 +122,61 @@ public class OrdersPageTests
     public async Task Known_status_passed_through(string status)
     {
         var api = new FakeApi();
-        await Pages.With(new OrdersIndex(api) { Status = status }, BusinessRole.Owner).OnGetAsync(default);
+        await Pages.With(new OrdersIndex(api) { Status = [status] }, BusinessRole.Owner).OnGetAsync(default);
         Assert.Equal(status, Assert.Single(api.OrderQueries).Status);
+    }
+
+    [Fact]
+    public async Task Multi_status_composes_and_open_only_counts_alone()
+    {
+        var api = new FakeApi();
+        await Pages.With(new OrdersIndex(api) { Status = ["new", "Sewing", "New"] }, BusinessRole.Owner).OnGetAsync(default);
+        Assert.Equal("New,Sewing", Assert.Single(api.OrderQueries).Status);
+
+        var mixed = new FakeApi();
+        await Pages.With(new OrdersIndex(mixed) { Status = ["open", "Ready"] }, BusinessRole.Owner).OnGetAsync(default);
+        Assert.Equal("Ready", Assert.Single(mixed.OrderQueries).Status);
+    }
+
+    [Fact]
+    public async Task Date_and_total_filters_normalised_reversed_dropped()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new OrdersIndex(api)
+        {
+            DueFrom = "2026-12-01", DueTo = "2026-12-03",
+            CreatedFrom = "2026-12-10", CreatedTo = "2026-12-03",
+            MinTotal = "100.5", MaxTotal = "bad", Sort = "total"
+        }, BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        var q = Assert.Single(api.OrderQueries);
+        Assert.Equal(("2026-12-01", "2026-12-03"), (q.DueFrom, q.DueTo));
+        Assert.Equal((null, null), (q.CreatedFrom, q.CreatedTo));
+        Assert.Equal(100.5m, q.MinTotal);
+        Assert.Null(q.MaxTotal);
+        Assert.Equal("total", q.Sort);
+        Assert.True(page.Filtered);
+        Assert.Contains("dueFrom=2026-12-01", page.FilterUrl());
+    }
+
+    [Fact]
+    public async Task Balance_filter_hidden_from_tailor_and_staff_assignee_accepted()
+    {
+        var tailorApi = new FakeApi();
+        await Pages.With(new OrdersIndex(tailorApi) { HasBalance = true }, BusinessRole.Tailor).OnGetAsync(default);
+        Assert.False(Assert.Single(tailorApi.OrderQueries).HasBalance);
+
+        var api = new FakeApi
+        {
+            Staff = () => ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Staff.StaffNameDto>>.Ok(
+                [new NeedleBase.Application.Contracts.Staff.StaffNameDto("u2", "Kofi Boateng", BusinessRole.Tailor)])
+        };
+        var page = Pages.With(new OrdersIndex(api) { Assigned = "u2", HasBalance = true, OverdueOnly = true }, BusinessRole.Manager);
+        await page.OnGetAsync(default);
+        var q = Assert.Single(api.OrderQueries);
+        Assert.Equal("u2", q.AssignedTo);
+        Assert.True(q.HasBalance && q.Overdue);
+        Assert.Equal("Kofi Boateng", page.Staff.Single().Name);
     }
 
     [Theory]

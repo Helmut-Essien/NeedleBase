@@ -5,7 +5,7 @@ using NeedleBase.Web.Services;
 
 namespace NeedleBase.Web.Pages.Payments;
 
-/// <summary>Payments list (owner/manager). Read-only on the web in Slice 6; recording stays in the app.</summary>
+/// <summary>Payments list (owner/manager). Recording (WC4) and voiding (WC5) happen per order; rows link to both.</summary>
 public class IndexModel : AppPageModel
 {
     private readonly INeedleBaseApi _api;
@@ -20,7 +20,7 @@ public class IndexModel : AppPageModel
     public PaginatedResponse<PaymentListItemDto>? Result { get; private set; }
 
     public PagerModel? Pager => Result is null ? null : new PagerModel("/Payments", Result.Page, Result.TotalPages, Result.TotalCount,
-        new Dictionary<string, string?>());
+        FilterQuery.Of());
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {

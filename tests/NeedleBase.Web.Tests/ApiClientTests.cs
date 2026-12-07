@@ -54,12 +54,64 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Orders_query_sends_o1_filters()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));
+        await api.ListOrdersAsync(new OrderQuery(1, 20, null, "New,Sewing", "total", null,
+            "2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", 100.5m, 900m, HasBalance: true, Overdue: true));
+        var uri = handler.Requests.Single().RequestUri!.AbsoluteUri;
+        Assert.Contains("&status=New%2CSewing&sort=total", uri);
+        Assert.Contains("&dueFrom=2026-12-01&dueTo=2026-12-03&createdFrom=2026-11-01&createdTo=2026-11-30", uri);
+        Assert.Contains("&minTotal=100.5&maxTotal=900&hasBalance=true&overdue=true", uri);
+    }
+
+    [Fact]
     public async Task Blank_filters_are_not_sent()
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));
         await api.ListOrdersAsync(new OrderQuery(2, 0, "   ", null, ""));
         var uri = handler.Requests.Single().RequestUri!.AbsoluteUri;
         Assert.EndsWith("api/orders?page=2&pageSize=1", uri);
+    }
+
+    [Fact]
+    public async Task Expenses_list_sends_filters_and_reads_totals()
+    {
+        const string body = """
+            {"items":{"data":[{"id":"e1","amount":120.50,"category":"Materials","spentOn":"2026-11-20","note":"Lining","orderId":null,
+            "orderDisplayRef":null,"customerName":null,"recordedByUserId":"u1","isVoided":false,"voidedAtUtc":null,"voidedByUserId":null,
+            "voidReason":null,"createdAtUtc":"2026-11-20T09:00:00+00:00","dateModifiedUtc":"2026-11-20T09:00:00+00:00"}],
+            "totalCount":1,"page":1,"pageSize":20,"totalPages":1},
+            "total":120.50,"count":1,"byCategory":[{"category":"Materials","total":120.50,"count":1}],"month":"2026-11"}
+            """;
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, body));
+        var result = await api.GetExpensesAsync(new NeedleBase.Application.Contracts.Expenses.ExpenseListQuery
+        {
+            Month = "2026-11", Category = "StaffPay", IncludeVoided = false, Page = 0, PageSize = 500
+        });
+
+        var uri = handler.Requests.Single().RequestUri!.AbsoluteUri;
+        Assert.EndsWith("api/expenses?page=1&pageSize=100&includeVoided=false&month=2026-11&category=StaffPay", uri);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("GH₵ 120.50", result.Value!.TotalDisplay);
+        Assert.Equal(new DateOnly(2026, 11, 20), result.Value.Items.Data.Single().SpentOn);
+    }
+
+    [Fact]
+    public async Task Record_and_void_expense_post_to_their_routes()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
+        await api.RecordExpenseAsync(new NeedleBase.Application.Contracts.Expenses.RecordExpenseRequest
+        {
+            Id = "01JABCDEFGHJKMNPQRSTVWXYZ0", Amount = 60m, Category = "Transport", SpentOn = new DateOnly(2026, 11, 27)
+        });
+        await api.VoidExpenseAsync("e/1", new NeedleBase.Application.Contracts.Expenses.VoidExpenseRequest { Reason = "Wrong amount" });
+
+        Assert.EndsWith("api/expenses", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"id\":\"01JABCDEFGHJKMNPQRSTVWXYZ0\"", handler.Bodies[0]);
+        Assert.Contains("\"spentOn\":\"2026-11-27\"", handler.Bodies[0]);
+        Assert.DoesNotContain("lenient", handler.Bodies[0], StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("api/expenses/e%2F1/void", handler.Requests[1].RequestUri!.AbsoluteUri);
     }
 
     [Fact]
@@ -94,6 +146,17 @@ public class ApiClientTests
         Assert.Equal(HttpMethod.Patch, handler.Requests.Single().Method);
         Assert.Contains("\"baseModifiedUtc\":\"2026-10-22T08:00:00+00:00\"", handler.Bodies.Single());
         Assert.False(result.IsSuccess); // a null body is never treated as success
+    }
+
+    [Fact]
+    public async Task Assignee_patch_hits_assignee_route_and_sends_null_to_unassign()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
+        await api.UpdateOrderAssigneeAsync("o1", new UpdateOrderAssigneeRequest { AssignedToUserId = null });
+
+        Assert.Equal(HttpMethod.Patch, handler.Requests.Single().Method);
+        Assert.EndsWith("api/orders/o1/assignee", handler.Requests.Single().RequestUri!.AbsoluteUri);
+        Assert.Contains("\"assignedToUserId\":null", handler.Bodies.Single());
     }
 
     [Fact]
@@ -172,6 +235,61 @@ public class ApiClientTests
     public void Message_falls_back_to_plain_copy()
     {
         Assert.Equal("Something went wrong. Try again.", Data.Problem<int>(HttpStatusCode.InternalServerError).Message);
+    }
+
+    [Fact]
+    public async Task Write_methods_hit_their_routes_with_escaped_ids()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
+        await api.CreateOrderAsync(new CreateOrderRequest { Id = "o-new", CustomerId = "c1" });
+        await api.UpdateCustomerAsync("c/1", new NeedleBase.Application.Contracts.Customers.UpdateCustomerRequest("Efua", "+233245550123", null, null));
+        await api.RecordPaymentAsync("o1", new NeedleBase.Application.Contracts.Payments.RecordPaymentRequest { Id = "p1", Amount = 50m, Method = "Cash" });
+        await api.VoidPaymentAsync("p/1", new NeedleBase.Application.Contracts.Payments.VoidPaymentRequest { Reason = "Wrong amount" });
+        await api.SetEmailConsentAsync("c1", true);
+
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("api/orders", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Equal(HttpMethod.Put, handler.Requests[1].Method);
+        Assert.EndsWith("api/customers/c%2F1", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.Equal(HttpMethod.Post, handler.Requests[2].Method);
+        Assert.EndsWith("api/orders/o1/payments", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"id\":\"p1\"", handler.Bodies[2]);
+        Assert.Equal(HttpMethod.Post, handler.Requests[3].Method);
+        Assert.EndsWith("api/payments/p%2F1/void", handler.Requests[3].RequestUri!.AbsoluteUri);
+        Assert.Equal(HttpMethod.Put, handler.Requests[4].Method);
+        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[4].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"optedIn\":true", handler.Bodies[4]);
+    }
+
+    [Fact]
+    public async Task Create_customer_double_submit_sends_the_same_client_id()
+    {
+        const string saved = """{"id":"c-new","businessId":"b1","name":"Efua Mensah","phone":"+233245550123","notes":null,"photoRef":null,"createdAtUtc":"2026-12-02T09:00:00+00:00","dateModifiedUtc":"2026-12-02T09:00:00+00:00","measurementCount":0,"email":null}""";
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.Created, saved));
+        var request = new NeedleBase.Application.Contracts.Customers.CreateCustomerRequest(
+            "Efua Mensah", "+233245550123", null, null, id: "c-new");
+
+        // Double click / refresh re-post: the client sends the same id both times, so the Api replays the save.
+        var first = await api.CreateCustomerAsync(request);
+        var second = await api.CreateCustomerAsync(request);
+
+        Assert.True(first.IsSuccess && second.IsSuccess);
+        Assert.Equal("c-new", first.Value!.Id);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Bodies, body => Assert.Contains("\"id\":\"c-new\"", body));
+    }
+
+    [Fact]
+    public async Task Customer_reads_hit_their_routes()
+    {
+        var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
+        await api.GetCustomerAsync("c/1");
+        await api.FindCustomersByPhoneAsync(" 024 555 0123 ", "c9");
+        await api.GetEmailConsentAsync("c1");
+
+        Assert.EndsWith("api/customers/c%2F1", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/phone-matches?phone=024%20555%200123&excludeId=c9", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[2].RequestUri!.AbsoluteUri);
     }
 
     [Fact]

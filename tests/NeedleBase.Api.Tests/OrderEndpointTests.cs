@@ -18,10 +18,12 @@ public partial class OrderEndpointTests : IClassFixture<NeedleBaseApiFactory>
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
+    private readonly NeedleBaseApiFactory _factory;
     private readonly HttpClient _client;
 
     public OrderEndpointTests(NeedleBaseApiFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 

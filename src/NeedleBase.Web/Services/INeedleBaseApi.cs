@@ -1,6 +1,8 @@
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Customers;
 using NeedleBase.Application.Contracts.Dashboard;
+using NeedleBase.Application.Contracts.Owed;
+using NeedleBase.Application.Contracts.Reports;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Contracts.Payments;
 using NeedleBase.Application.Contracts.Staff;
@@ -19,15 +21,56 @@ public interface INeedleBaseApi
 
     Task<ApiResult<OrderDetailDto>> GetOrderAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>A customer's measurement sets (newest first), for the order form's profile pick (WC3).</summary>
+    Task<ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Measurements.MeasurementListItemDto>>> ListCustomerMeasurementsAsync(string customerId, CancellationToken cancellationToken = default);
+
+    /// <summary>New order (web create forms, WC1). The request's client id makes a re-post return the saved order.</summary>
+    Task<ApiResult<OrderDetailDto>> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default);
+
     Task<ApiResult<OrderDetailDto>> UpdateOrderAsync(string id, UpdateOrderRequest request, CancellationToken cancellationToken = default);
 
+    Task<ApiResult<OrderDetailDto>> UpdateOrderAssigneeAsync(string id, UpdateOrderAssigneeRequest request, CancellationToken cancellationToken = default);
     Task<ApiResult<OrderDetailDto>> UpdateOrderStatusAsync(string id, UpdateOrderStatusRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
 
+    Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Customers with the same number (any formatting), for the non-blocking duplicate warning (WC2).</summary>
+    Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>The customer's current email opt-in state (who/when included), for the edit form (WC2).</summary>
+    Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken cancellationToken = default);
+
+    /// <summary>New customer (web create forms, WC1). The request's client id makes a re-post return the saved customer.</summary>
+    Task<ApiResult<CustomerDetailDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<CustomerDetailDto>> UpdateCustomerAsync(string id, UpdateCustomerRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Records the customer's email opt-in/out with who and when (Owner/Manager; allowed while read-only).</summary>
+    Task<ApiResult<CustomerEmailConsentDto>> SetEmailConsentAsync(string customerId, bool optedIn, CancellationToken cancellationToken = default);
+
+    /// <summary>Records a payment on an order (Owner/Manager). The request's client id makes a re-post safe.</summary>
+    Task<ApiResult<PaymentDto>> RecordPaymentAsync(string orderId, RecordPaymentRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Voids a payment; it stays on record and stops counting (Owner/Manager).</summary>
+    Task<ApiResult<PaymentDto>> VoidPaymentAsync(string paymentId, VoidPaymentRequest request, CancellationToken cancellationToken = default);
+
     Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>Who owes me (Owner/Manager; every paid plan). Filters and paging on the query.</summary>
+    Task<ApiResult<OwedListResponse>> GetOwedAsync(OwedQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Records that a reminder draft was opened (WhatsApp/email; drafts only, nothing is sent).</summary>
+    Task<ApiResult<bool>> RecordOwedReminderAsync(string customerId, string channel, CancellationToken cancellationToken = default);
+
+    /// <summary>A customer's statement over a period (Owner/Manager; Workshop office tools). Null bound = all time.</summary>
+    Task<ApiResult<CustomerStatementDto>> GetCustomerStatementAsync(string customerId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
+
+    /// <summary>The dashboard "Top owing" feed (Owner/Manager; every paid plan).</summary>
+    Task<ApiResult<IReadOnlyList<TopOwingCustomerDto>>> GetTopOwingAsync(int take = 5, CancellationToken cancellationToken = default);
 
     Task<ApiResult<IReadOnlyList<StaffNameDto>>> GetStaffNamesAsync(CancellationToken cancellationToken = default);
 
@@ -70,13 +113,46 @@ public interface INeedleBaseApi
 
     /// <summary>Owner: attach a license key (shops created before licensing, or a replacement key).</summary>
     Task<ApiResult<SubscriptionStatusDto>> AttachLicenseAsync(string licenseKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Owner: download a JSON export of the shop's Business Data (works while read-only).</summary>
+    Task<ApiResult<(byte[] Bytes, string FileName)>> DownloadExportAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads a document the Api builds (CSV or PDF; web-plan D1). <paramref name="apiPath"/> is a relative
+    /// <c>api/...</c> path with its query string; the page streams the bytes on with <c>File(...)</c>.
+    /// </summary>
+    Task<ApiResult<DownloadedDocument>> DownloadDocumentAsync(string apiPath, string fallbackFileName, CancellationToken cancellationToken = default);
+
+    /// <summary>Owner/Manager on Workshop+: one month's money and orders (<c>yyyy-MM</c>, blank = this month).</summary>
+    Task<ApiResult<MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken cancellationToken = default);
+
+    /// <summary>Expenses (Owner/Manager on a plan with reports): a page plus totals over the whole filter.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseListResponse>> GetExpensesAsync(
+        NeedleBase.Application.Contracts.Expenses.ExpenseListQuery query, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseDto>> GetExpenseAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Records an expense; the same client id twice returns the saved one (double submit is safe).</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseDto>> RecordExpenseAsync(
+        NeedleBase.Application.Contracts.Expenses.RecordExpenseRequest request, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseDto>> VoidExpenseAsync(
+        string id, NeedleBase.Application.Contracts.Expenses.VoidExpenseRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Order list filters (server-side paging/filtering).</summary>
+/// <summary>Order list filters (server-side paging/filtering; O1/O2 date and money filters as query text).</summary>
 public sealed record OrderQuery(
     int Page = 1,
     int PageSize = PaginationDefaults.DefaultPageSize,
     string? Search = null,
     string? Status = null,
     string? Sort = null,
-    string? AssignedTo = null);
+    string? AssignedTo = null,
+    string? DueFrom = null,
+    string? DueTo = null,
+    string? CreatedFrom = null,
+    string? CreatedTo = null,
+    decimal? MinTotal = null,
+    decimal? MaxTotal = null,
+    bool HasBalance = false,
+    bool Overdue = false);

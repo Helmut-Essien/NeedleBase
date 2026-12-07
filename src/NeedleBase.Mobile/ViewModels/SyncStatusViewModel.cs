@@ -110,7 +110,7 @@ public partial class SyncStatusViewModel : BaseViewModel
         ChipText = text;
         ChipDetail = detail;
         ChipColor = Color.FromArgb(color);
-        LastSyncText = s.LastSyncUtc is { } last ? $"Last synced {last.ToLocalTime():d MMM yyyy, HH:mm}" : "Not synced yet";
+        LastSyncText = s.LastSyncUtc is { } last ? $"Last synced {last.ToLocalTime():dd MMM yyyy, HH:mm}" : "Not synced yet";
         ConnectionText = _sync.IsOnline ? "Online" : "Offline";
         ErrorText = s.LastError;
         if (s.State != SyncChipState.Syncing)
@@ -141,7 +141,7 @@ public partial class SyncStatusViewModel : BaseViewModel
 
     /// <summary>Asks the user (title, message, accept, cancel). Replaceable in tests.</summary>
     public Func<string, string, string, string, Task<bool>> Confirm { get; set; } =
-        (title, message, accept, cancel) => Shell.Current.DisplayAlert(title, message, accept, cancel);
+        (title, message, accept, cancel) => Shell.Current.DisplayAlertAsync(title, message, accept, cancel);
 
     public static (string Title, string Message, string Accept) DiscardPrompt(DiscardImpact impact)
     {
@@ -224,7 +224,10 @@ public partial class SyncStatusViewModel : BaseViewModel
 /// <summary>One waiting/failed/conflicting change, with the actions that make sense for it.</summary>
 public sealed class SyncItemRow
 {
-    public SyncItemRow(SyncQueueEntry e)
+    /// <summary>Shown for expense items the phone holds back until the shop is on a plan with expenses (expenses plan 6.7).</summary>
+    public const string ExpenseHeldText = "Expense · Waiting for the Workshop plan";
+
+    public SyncItemRow(SyncQueueEntry e, bool? expensesHeld = null)
     {
         Id = e.Id;
         Title = e.Label;
@@ -234,6 +237,7 @@ public sealed class SyncItemRow
             SyncEntityType.Measurement => "Measurement",
             SyncEntityType.Order => "Order",
             SyncEntityType.Payment => "Payment",
+            SyncEntityType.Expense => "Expense",
             _ => "Item"
         };
         IsConflict = e.State == SyncQueueState.Conflict;
@@ -246,11 +250,14 @@ public sealed class SyncItemRow
             (SyncQueueState.Conflict, SyncErrorCodes.ParentDeleted) =>
                 ($"{kind} · its customer was deleted on another device.", "Restore customer", "Discard"),
             (SyncQueueState.Conflict, SyncErrorCodes.DeleteRefused) when e.EntityType == SyncEntityType.Order =>
-                ("Order has payments recorded, so it wasn't deleted.", "Restore order", null),
+                ("Order has payments or expenses recorded, so it wasn't deleted.", "Restore order", null),
             (SyncQueueState.Conflict, SyncErrorCodes.DeleteRefused) =>
                 ("Customer has orders on another device, so it wasn't deleted.", "Restore customer", null),
             (SyncQueueState.Conflict, SyncErrorCodes.PaymentMismatch) =>
                 ("Payment · a different payment was saved under the same record. Keep both keeps them as two payments; Use theirs drops this phone's copy.",
+                    "Keep both", "Use theirs"),
+            (SyncQueueState.Conflict, SyncErrorCodes.ExpenseMismatch) =>
+                ("Expense · a different expense was saved under the same record. Keep both keeps them as two expenses; Use theirs drops this phone's copy.",
                     "Keep both", "Use theirs"),
             (SyncQueueState.Conflict, _) when e.ServerCopyDeleted =>
                 (e.EntityType == SyncEntityType.Customer && e.Problem is { Length: > 0 } p && p.Contains("still has", StringComparison.Ordinal)
@@ -259,6 +266,9 @@ public sealed class SyncItemRow
             (SyncQueueState.Conflict, _) =>
                 ($"{kind} changed on another device. Choose which version to keep.", "Keep mine", "Keep theirs"),
             (SyncQueueState.Failed, _) => ($"{kind} · {e.Problem ?? "Couldn't be saved"}", null, "Discard"),
+            (SyncQueueState.Pending, _) when e.EntityType == SyncEntityType.Expense &&
+                                              (expensesHeld ?? NeedleBase.Mobile.Data.Sync.LocalSubscriptionGate.Current?.CanReports != true) =>
+                (ExpenseHeldText, null, null),
             _ when e.EntityType == SyncEntityType.Order && e.Action == "New" =>
                 ("Order · new · waiting to sync. Its order number is confirmed when it syncs.", null, null),
             _ => ($"{kind} · {e.Action} · waiting to sync", null, null)

@@ -41,7 +41,7 @@ public static class HostingSettings
                     $"ForwardedHeaders:KnownNetworks entry '{network}' is not a CIDR range (e.g. 10.0.0.0/8), or is /0 (trust everyone).");
             }
 
-            options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefixAddress, prefix));
+            options.KnownIPNetworks.Add(new System.Net.IPNetwork(prefixAddress, prefix));
         }
 
         return options;

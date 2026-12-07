@@ -42,7 +42,9 @@ Business (workspace)
 | **Customers** | Find & manage people | List → Profile (Overview, Measurements, Orders, Images/Notes) → Add/Edit | `People` | ✓ |
 | **Orders** | Daily production work | List/filter → Detail → Status update; Create multi-step | `ReceiptLong` | ✓ (Slice 3) |
 | **Payments** | Money in | Balances, record payment, history, receipt share | `Payments` | [code] Slice 5 (Owner/Manager only) |
-| **More** | Secondary | Sync details, Change password, Delete account, Terms, Privacy, Check for updates, Staff*, WhatsApp settings* | `Menu` | Built as listed. A License / plan-usage page is not built on the phone. Measurements stay under Customers, not as a More shortcut. |
+| **More** | Secondary | Sync details, Change password, Delete account, Terms, Privacy, Check for updates, Staff*, WhatsApp settings*, **Money**† (Monthly reports, Expenses) | `Menu` | Built as listed. A License / plan-usage page is not built on the phone. Measurements stay under Customers, not as a More shortcut. |
+
+†Money card: Owner/Manager only (Tailors never see it). On Starter, trial or Free the rows stay visible and tapping explains the upgrade ("Expenses come with the Workshop and Production plans…").
 
 Tab icons: MauiIcons.Material on Shell tabs — [tab-icons.md](../needlebase-mobile/tab-icons.md).
 
@@ -76,7 +78,7 @@ Offline explainer: one screen — “Works without internet. Saves on this devic
 | Measurements | Template picker, Entry form, History compare, Linked from customer/order |
 | Orders | List, Create (steps), Detail, Status sheet, Calendar (fitting/delivery) |
 | Payments | List/balances, Record payment, Receipt preview |
-| More | Staff list/invite/roles*, Settings, Sync details, License / plan usage (not built on the phone) |
+| More | Staff list/invite/roles*, Settings, Sync details, Money → Monthly reports, Expenses (list by month or order → Record expense → Expense detail / void), License / plan usage (not built on the phone) |
 | System | Empty, loading, error, conflict resolve, licence read-only banner (built) |
 
 ### Role-filtered mobile nav
@@ -88,6 +90,8 @@ Offline explainer: one screen — “Works without internet. Saves on this devic
 | Orders | ✓ | ✓ | ✓ assigned |
 | Payments | ✓ | ✓ | ✗ or view-only if policy allows (default: hide record) |
 | More → Staff | ✓ | ✓ | ✗ |
+| More → Money (Monthly reports, Expenses) | ✓ | ✓ | ✗ |
+| Order detail → Expenses for this order | ✓ | ✓ | ✗ |
 | More → Settings / License | ✓ | limited | profile + sync only |
 | New order | ✓ | ✓ | per permission (default ✓ if assigned work model allows create) |
 
@@ -97,19 +101,37 @@ Default MVP: Tailor can update production status; cannot manage staff or the Lic
 
 ## Web navigation map
 
-Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* · Staff* · WhatsApp* · Activity* · License (Owner). Measurements live on the customer pages (no Measurements nav item). Reports are **not built**. Top bar: business name, user, Sign out (no SyncChip or global search). Staff stays visible for a solo Owner so the invite entry point is reachable. \*Role-filtered.
+Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* · Reports* · Expenses* · Staff* · WhatsApp* · Activity* · License (Owner). Measurements live on the customer pages (no Measurements nav item). Reports and Expenses are Owner/Manager only; on Starter/trial/Free they show the upgrade message. Top bar: business name, user, Sign out (no SyncChip or global search). Staff stays visible for a solo Owner so the invite entry point is reachable. \*Role-filtered.
 
 | Nav item | Purpose |
 |----------|---------|
 | **Dashboard** | Active/overdue, deadlines, balances, recent payments, workload by status, activity, quick actions |
-| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes & Images) |
+| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes). No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders. Web customer detail page built (WC2) |
 | **Measurements** | Cross-customer measurement work + templates; deep link from customer |
 | **Orders** | Filterable table; detail; bulk useful actions |
 | **Production** | Board grouped by status; assignment; fitting/delivery calendar |
 | **Payments** | List, balances, receipts; simple outstanding/revenue summary |
 | **Staff** | Invite, roles, profiles, assignments |
-| **Reports** | Lightweight operational summaries (not full accounting) |
+| **Reports** | Monthly summary: money in, spent, profit or loss (not full accounting); "See expenses" opens the month's expenses |
+| **Expenses** | Money out by month, category or order; record an expense; detail with void (kept in the records) |
 | **Settings** | Business, units, currency, notifications, licence (usage meters not built on the phone), sync diagnostics |
+
+### Web additions (decided 1 Dec 2026; D1–D3, Who owes me and web create built)
+
+From [web-plan.md](../needlebase-plans/web-plan.md). **Built and planned mix** — only describe built pieces as existing (Who owes me OW1–OW7 and web create WC1–WC7 are built; the remaining rows below are not). Rule: counter/offline work stays on the phone; **the web can create and record, but is online-only; measurements are phone-only** — edited only on the phone, shown read-only on the web. **Activity is web-only on purpose** (a review task). Plan gates: **Starter** = viewing, create forms, import, Who owes me + reminder drafts, board basics; **`OfficeTools`** (Workshop, Production) = printable/exportable layouts and the office extras; **`ShopDisplay`** (Production) = shop TV view.
+
+| Planned item | Where | Who | Plan | Doc |
+|--------------|-------|-----|------|-----|
+| **Who owes me** (`/Money/Owed`) — **built** (list, reminder drafts, statement at `/Customers/Statement/{id}`, statement PDF, owed CSV, dashboard Top owing, phone owed line) | Sidebar under Payments | Owner/Manager | List Starter+ (Print needs `OfficeTools`); reminder drafts Starter+; statement/CSV `OfficeTools` | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) |
+| **New order** (`/Orders/New`), **New/Edit customer** (`/Customers/New`, `/Customers/Edit/{id}`), **Record payment**, void payment, cancel order — **built (WC1–WC7; journey J8b run 2 Dec 2026)** | Buttons on Orders, Customers, Order details, Who owes me, customer page | Payments: Owner/Manager; orders/customers per API role rules (to verify vs phone) | Every paid plan | [web-plan.md §5A](../needlebase-plans/web-plan.md) |
+| **Customer details** (`/Customers/Details/{id}`), Regulars / Not seen lately (`/Customers/Insights`), **Import** (`/Customers/Import`) | Customers | Details: all (money for Owner/Manager); insights + import Owner/Manager | Details + import Starter+; insights `OfficeTools` | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| Orders filters, bulk status/assign, Orders CSV | Orders | Bulk Owner/Manager | Filters Starter+; bulk/CSV `OfficeTools` | web-plan §5 |
+| Morning view (Dashboard: due today, overdue, fittings today, ready not collected, top owing) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; full `OfficeTools` | web-plan §6 |
+| **Reports — Any period** tab, charts, report PDF, accountant pack | Reports | Owner/Manager | `CanReports` (Workshop+) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
+| **Production calendar** (`/Production/Calendar`), **Workload** (`/Production/Workload`), job sheets, board improvements | Production | Workload Owner/Manager | Board basics Starter; calendar/workload/job sheets `OfficeTools` | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
+| **Shop display** (token link on a TV) | Settings → Shop display | Owner creates/revokes | `ShopDisplay` (Production), built last | web-production-plan |
+| **Team overview** (`/Staff/Overview`: Right now, Finished, Who can do what) | Staff | Owner/Manager | Right now + permissions Starter+; Finished/balance `OfficeTools` | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
+| Expenses date range + CSV + print | Expenses | Owner/Manager | Workshop+ | web-plan §7 |
 
 ### Web responsive nav
 
@@ -133,6 +155,7 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 | Payments | ✓ | ✓ | ✗ (default) |
 | Staff | ✓ | ✓ | ✗ |
 | Reports | ✓ | ✓ | ✗ |
+| Expenses | ✓ | ✓ | ✗ |
 | Settings | ✓ full | ops prefs | account + sync |
 
 ---

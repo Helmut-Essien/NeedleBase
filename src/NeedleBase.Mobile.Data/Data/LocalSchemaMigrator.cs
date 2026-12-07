@@ -221,6 +221,51 @@ public static class LocalSchemaMigrator
         CREATE INDEX IF NOT EXISTS "IX_WhatsAppConsents_Pending" ON "WhatsAppConsents" ("BusinessId") WHERE "PendingOptedIn" IS NOT NULL;
         """;
 
+    /// <summary>
+    /// Version 11 = Free (phone only): lifetime customer/order counters that never decrease on delete.
+    /// </summary>
+    private const string V11FreeMode = """
+        CREATE TABLE IF NOT EXISTS "FreeModeStates" (
+            "BusinessId" TEXT NOT NULL CONSTRAINT "PK_FreeModeStates" PRIMARY KEY,
+            "ShopName" TEXT NOT NULL,
+            "CustomersEverCreated" INTEGER NOT NULL,
+            "OrdersEverCreated" INTEGER NOT NULL,
+            "CreatedAtUtc" TEXT NOT NULL
+        );
+        """;
+
+    /// <summary>Version 12 = optional customer email (contact + transactional email when opted in on the server).</summary>
+    private const string V12CustomerEmail = """
+        ALTER TABLE "Customers" ADD COLUMN "Email" TEXT NULL;
+        """;
+
+    /// <summary>
+    /// Version 13 = expenses (plans step 7b-2): money paid out, dated by Accra day, optionally linked to an order.
+    /// No foreign key to Orders: an expense outlives its order ("Order removed"). Purely additive.
+    /// </summary>
+    private const string V13Expenses = """
+        CREATE TABLE IF NOT EXISTS "Expenses" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_Expenses" PRIMARY KEY,
+            "BusinessId" TEXT NOT NULL,
+            "Amount" TEXT NOT NULL,
+            "Category" TEXT NOT NULL,
+            "SpentOn" TEXT NOT NULL,
+            "Note" TEXT NULL,
+            "OrderId" TEXT NULL,
+            "RecordedByUserId" TEXT NULL,
+            "IsVoided" INTEGER NOT NULL,
+            "VoidedAtUtc" TEXT NULL,
+            "VoidedByUserId" TEXT NULL,
+            "VoidReason" TEXT NULL,
+            "CreatedAtUtc" TEXT NOT NULL,
+            "DateModifiedUtc" TEXT NOT NULL,
+            "ServerKnown" INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS "IX_Expenses_BusinessId_OrderId" ON "Expenses" ("BusinessId", "OrderId");
+        CREATE INDEX IF NOT EXISTS "IX_Expenses_BusinessId_SpentOn" ON "Expenses" ("BusinessId", "SpentOn");
+        CREATE INDEX IF NOT EXISTS "IX_Expenses_Unknown" ON "Expenses" ("BusinessId") WHERE "ServerKnown" = 0;
+        """;
+
     /// <summary>Ordered steps; index + 1 is the version the step produces.</summary>
     private static readonly string[] Steps =
     [
@@ -234,6 +279,9 @@ public static class LocalSchemaMigrator
         V8Payments,
         V9MeasurementTakenAt,
         V10WhatsAppConsent,
+        V11FreeMode,
+        V12CustomerEmail,
+        V13Expenses,
     ];
 
     public static int LatestVersion => Steps.Length;
@@ -273,10 +321,12 @@ public static class LocalSchemaMigrator
             for (var next = version + 1; next <= Steps.Length; next++)
             {
                 await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-                // ADD COLUMN has no IF NOT EXISTS in SQLite: skip V9 when the column is already there
-                // (a half-applied or rebuilt database) so the step stays idempotent.
-                var skip = ReferenceEquals(Steps[next - 1], V9MeasurementTakenAt)
-                    && await ColumnExistsAsync(connection, tx, "OrderLines", "MeasurementTakenAtUtc", cancellationToken).ConfigureAwait(false);
+                // ADD COLUMN has no IF NOT EXISTS in SQLite: skip when the column is already there
+                // (EnsureCreated from a newer model, or a half-applied step) so the step stays idempotent.
+                var skip = (ReferenceEquals(Steps[next - 1], V9MeasurementTakenAt)
+                            && await ColumnExistsAsync(connection, tx, "OrderLines", "MeasurementTakenAtUtc", cancellationToken).ConfigureAwait(false))
+                           || (ReferenceEquals(Steps[next - 1], V12CustomerEmail)
+                            && await ColumnExistsAsync(connection, tx, "Customers", "Email", cancellationToken).ConfigureAwait(false));
                 if (!skip)
                 {
                     await ExecuteAsync(connection, tx, Steps[next - 1], cancellationToken).ConfigureAwait(false);

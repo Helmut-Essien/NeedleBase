@@ -74,16 +74,7 @@ public static class WhatsAppLinks
 
     public const string NoNumberMessage = "This customer has no WhatsApp-ready phone number. Edit the customer's phone (e.g. 024 555 0123) and try again.";
 
-    private static string? FirstName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return null;
-        }
-
-        var first = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-        return TextCut.Max(first, 40);
-    }
+    private static string? FirstName(string? name) => NeedleBase.Application.Contracts.Auth.PersonName.FirstName(name);
 
     /// <summary>Ghana fixed lines are 03X (e.g. 030 2xx xxxx); mobiles are 02X/05X.</summary>
     public static bool IsGhanaLandline(string digits) => digits.Length == 12 && digits.StartsWith("2333", StringComparison.Ordinal);

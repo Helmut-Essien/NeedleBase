@@ -5,6 +5,10 @@
     ViewData["Title"] = "Customers";
 }
 <h1 class="nb-page-title">Customers</h1>
+@if (Model.CanCreate)
+{
+    <p><a class="btn nb-btn-primary" asp-page="/Customers/New">New customer</a></p>
+}
 <form method="get" class="nb-filters" role="search">
     <div>
         <label for="search" class="form-label">Search</label>
@@ -38,8 +42,8 @@
                 @foreach (var c in r.Data)
                 {
                     <tr role="row">
-                        <td role="cell" data-label="Name"><strong>@c.Name</strong></td>
-                        <td role="cell" data-label="Phone"><a href="tel:@c.Phone">@c.Phone</a></td>
+                        <td role="cell" data-label="Name"><a asp-page="/Customers/Details" asp-route-id="@c.Id"><strong>@c.Name</strong></a></td>
+                        <td role="cell" data-label="Phone"><a href="tel:@c.Phone">@NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(c.Phone)</a></td>
                         <td role="cell" data-label="Orders" class="text-end"><a asp-page="/Orders/Index" asp-route-search="@c.Phone">View orders</a>@if (User.CanSeeActivity()) {<text> · </text><a asp-page="/Activity/Index" asp-route-customer="@c.Id" aria-label="History for @c.Name">History</a>}</td>
                     </tr>
                 }

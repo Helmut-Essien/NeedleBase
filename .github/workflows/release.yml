@@ -196,6 +196,8 @@ jobs:
           distribution: microsoft
           java-version: "17"
       - uses: ./.github/actions/setup-dotnet-maui
+        with:
+          android-sdk: "true"
       - name: Restore upload keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

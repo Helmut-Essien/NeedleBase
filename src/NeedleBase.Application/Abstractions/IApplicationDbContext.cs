@@ -9,6 +9,12 @@ namespace NeedleBase.Application.Abstractions;
 /// </summary>
 public interface IApplicationDbContext
 {
+    /// <summary>The caller's own shop row (no tenant filter on Businesses; always scope by the current BusinessId).</summary>
+    DbSet<Business> Businesses { get; }
+
+    /// <summary>Append-only audit trail (tenant-filtered). Read for "last reminded" and similar history lookups.</summary>
+    DbSet<AuditEvent> AuditEvents { get; }
+
     DbSet<Customer> Customers { get; }
 
     DbSet<MeasurementProfile> MeasurementProfiles { get; }
@@ -21,6 +27,15 @@ public interface IApplicationDbContext
     DbSet<OrderLine> OrderLines { get; }
 
     DbSet<Payment> Payments { get; }
+
+    /// <summary>Money paid out (plans step 7b-2). Append-only and voidable like payments.</summary>
+    DbSet<Expense> Expenses { get; }
+
+    /// <summary>Customer WhatsApp notice consent (Id = CustomerId). Used by Who owes me and WhatsApp.</summary>
+    DbSet<WhatsAppConsent> WhatsAppConsents { get; }
+
+    /// <summary>Customer transactional-email consent (Id = CustomerId). Used by Who owes me and email receipts.</summary>
+    DbSet<CustomerEmailConsent> CustomerEmailConsents { get; }
 
     /// <summary>Sync tombstones (written by the DbContext on delete; read by sync pull).</summary>
     DbSet<DeletedItem> DeletedItems { get; }
@@ -60,6 +75,12 @@ public interface IApplicationDbContext
     Task LockOrderAsync(string orderId, CancellationToken cancellationToken = default);
 
     Task LockForPaymentAsync(string orderId, string paymentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Expense writes (needs a transaction): advisory lock on the expense id, then the linked order's row lock when
+    /// there is one, so a concurrent order delete waits and then sees the expense.
+    /// </summary>
+    Task LockForExpenseAsync(string expenseId, string? orderId, CancellationToken cancellationToken = default);
 
     Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<(T Result, bool Commit)>> work, CancellationToken cancellationToken = default);
 }

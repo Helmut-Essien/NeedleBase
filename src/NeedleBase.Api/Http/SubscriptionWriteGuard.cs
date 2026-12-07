@@ -33,14 +33,17 @@ public sealed class SubscriptionWriteGuard : IAsyncActionFilter
             return;
         }
 
-        var businessId = http.RequestServices.GetRequiredService<ICurrentUser>().BusinessId;
+        var currentUser = http.RequestServices.GetRequiredService<ICurrentUser>();
+        var businessId = currentUser.BusinessId;
         if (!string.IsNullOrEmpty(businessId))
         {
             var status = await http.RequestServices.GetRequiredService<LicenseService>().GetStatusAsync(businessId, http.RequestAborted);
             if (status.IsReadOnly)
             {
                 context.Result = ApiProblems.Create(http, StatusCodes.Status403Forbidden, LicenseErrors.ReadOnly,
-                    "New changes are paused", status.Message ?? LicenseErrors.ReadOnlyMessage);
+                    "New changes are paused",
+                    // The Owner is told to renew; Managers and Tailors to ask the shop owner.
+                    LicenseErrors.BannerFor(status, currentUser.Role) ?? LicenseErrors.ReadOnlyMessageFor(currentUser.Role));
                 return;
             }
         }

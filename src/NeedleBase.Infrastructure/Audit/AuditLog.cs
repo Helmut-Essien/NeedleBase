@@ -60,6 +60,8 @@ public sealed class AuditLog : IAuditLog
                 actorRole: entry.ActorRole ?? _context.Role,
                 entityType: entry.EntityType,
                 entityId: entry.EntityId,
+                orderId: entry.OrderId,
+                customerId: entry.CustomerId,
                 source: _context.Source,
                 deviceId: _context.DeviceId,
                 ipAddress: _context.IpAddress,

@@ -26,8 +26,13 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(TermsPage), typeof(TermsPage));
         Routing.RegisterRoute(nameof(PrivacyPage), typeof(PrivacyPage));
         Routing.RegisterRoute(nameof(StaffPage), typeof(StaffPage));
+        Routing.RegisterRoute(nameof(ReportsPage), typeof(ReportsPage));
+        Routing.RegisterRoute(nameof(ExpensesPage), typeof(ExpensesPage));
+        Routing.RegisterRoute(nameof(RecordExpensePage), typeof(RecordExpensePage));
+        Routing.RegisterRoute(nameof(ExpenseDetailPage), typeof(ExpenseDetailPage));
         Routing.RegisterRoute(nameof(ChangePasswordPage), typeof(ChangePasswordPage));
         Routing.RegisterRoute(nameof(DeleteAccountPage), typeof(DeleteAccountPage));
+        Routing.RegisterRoute(nameof(FreeUpgradePage), typeof(FreeUpgradePage));
 
         // A stray first press must not survive a navigation and exit later.
         Navigated += (_, _) =>
@@ -46,7 +51,7 @@ public partial class AppShell : Shell
         try
         {
             var role = (await ServiceHelper.GetRequiredService<IAuthService>().GetCachedUserAsync())?.Role;
-            var show = role is null || NeedleBase.Application.Payments.PaymentRules.CanManage(role);
+            var show = ViewModels.HomeViewModel.CanRecordPayments(role);
             if (PaymentsTab.IsVisible != show)
             {
                 PaymentsTab.IsVisible = show;

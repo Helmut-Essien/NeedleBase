@@ -20,12 +20,15 @@ public class IndexModel : AppPageModel
 
     public PaginatedResponse<CustomerListItemDto>? Result { get; private set; }
 
+    /// <summary>False while the shop is read-only (no New customer button; the Api refuses writes too).</summary>
+    public bool CanCreate { get; private set; }
+
     public PagerModel? Pager => Result is null ? null : new PagerModel("/Customers", Result.Page, Result.TotalPages, Result.TotalCount,
-        new Dictionary<string, string?> { ["search"] = Search });
+        FilterQuery.Of(("search", Search)));
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        Search = Orders.IndexModel.Normalize(Search, 100);
+        Search = QueryText.Normalize(Search, 100);
         var result = await _api.ListCustomersAsync(Search, Math.Max(1, PageNumber), PaginationDefaults.DefaultPageSize, cancellationToken);
         if (!result.IsSuccess)
         {
@@ -33,6 +36,8 @@ public class IndexModel : AppPageModel
         }
 
         Result = result.Value;
+        var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+        CanCreate = WriteAccess.CanWrite(status);
         Loaded = true;
         return Page();
     }

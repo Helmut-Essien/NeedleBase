@@ -1,0 +1,136 @@
+@page "/Payments/Record"
+@using NeedleBase.Application.Common
+@using NeedleBase.Application.Contracts.Payments
+@using NeedleBase.Domain.Enums
+@model NeedleBase.Web.Pages.Payments.RecordModel
+@{
+    ViewData["Title"] = "Record payment";
+    var today = BusinessTime.Today(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd");
+}
+@if (Model.Order is { } backOrder)
+{
+    <a class="nb-back" asp-page="/Orders/Details" asp-route-id="@backOrder.Id"><span aria-hidden="true">←</span> Back to order #@backOrder.DisplayRef</a>
+}
+else
+{
+    <a class="nb-back" href="/Orders"><span aria-hidden="true">←</span> Back to orders</a>
+}
+<h1 class="nb-page-title">Record payment</h1>
+<partial name="_PageState" model="Model" />
+
+@if (Model.Order is { } order && Model.Payments is { } money)
+{
+    <section class="nb-card" aria-labelledby="pay-summary">
+        <h2 id="pay-summary" class="nb-section-title">@order.CustomerName · Order #@order.DisplayRef</h2>
+        <p class="mb-1">@money.PaidSummary</p>
+        <p class="nb-balance mb-0">@money.BalanceDisplay</p>
+    </section>
+
+    @if (Model.RecordedPayment is { } saved)
+    {
+        <div class="alert alert-success" role="status">
+            <p class="mb-0">
+                <strong>Payment of @saved.AmountDisplay recorded.</strong>
+                @if (Model.LeftToPay > 0m)
+                {
+                    <text> @Money.Format(Model.LeftToPay) left.</text>
+                }
+                else if (Model.LeftToPay == 0m)
+                {
+                    <text> Paid in full.</text>
+                }
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model.WhatsAppHref is { } wa)
+            {
+                <a class="btn nb-btn-primary" href="@wa" target="_blank" rel="noopener noreferrer">Send receipt on WhatsApp</a>
+            }
+            @if (Model.CanPdf)
+            {
+                <a class="btn nb-btn-outline" asp-page-handler="Receipt" asp-route-paymentId="@saved.Id" asp-route-OrderId="@order.Id">Download receipt (PDF)</a>
+            }
+            <a class="btn nb-btn-outline" asp-page="/Payments/Record" asp-route-OrderId="@order.Id">Record another</a>
+            <a class="btn nb-btn-outline" asp-page="/Orders/Details" asp-route-id="@order.Id">Back to order</a>
+        </div>
+    }
+    else if (Model.BlockedMessage is { } blocked)
+    {
+        <div class="alert alert-warning" role="status">@blocked</div>
+    }
+    else if (order.Status == OrderStatus.Cancelled)
+    {
+        <div class="alert alert-warning" role="status">This order was cancelled, so payments can't be recorded on it.</div>
+    }
+    else if (money.Balance <= 0m)
+    {
+        <div class="alert alert-success" role="status">This order is paid in full@(money.Balance < 0m ? " — it was overpaid" : "").</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FormError) && Model.RecordedPayment is not null)
+    {
+        <div class="alert alert-danger mt-3" role="alert">@Model.FormError</div>
+    }
+
+    @if (Model.ShowForm)
+    {
+        <form method="post" novalidate class="nb-card">
+            <input type="hidden" asp-for="ClientId" />
+            <input type="hidden" asp-for="OrderId" />
+            <h2 class="nb-section-title">New payment</h2>
+
+            @if (!string.IsNullOrWhiteSpace(Model.FormError))
+            {
+                <div class="alert alert-danger" role="alert" id="form-error" tabindex="-1">@Model.FormError</div>
+            }
+
+            <p><strong>Left to pay: @Money.Format(Model.LeftToPay)</strong></p>
+
+            <div class="mb-3">
+                <label class="form-label" for="AmountText">Amount (GH₵)</label>
+                <input class="form-control" asp-for="AmountText" inputmode="decimal" autocomplete="off" />
+                <span class="text-danger" asp-validation-for="AmountText"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="Method">How they paid</label>
+                <select class="form-select" asp-for="Method">
+                    @foreach (var method in Model.Methods)
+                    {
+                        <option value="@method">@PaymentMethod.DisplayName(method)</option>
+                    }
+                </select>
+                <span class="text-danger" asp-validation-for="Method"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="DateText">Payment date</label>
+                <input class="form-control" type="date" asp-for="DateText" max="@today" />
+                <span class="text-danger" asp-validation-for="DateText"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="Note">Note (optional)</label>
+                <input class="form-control" asp-for="Note" maxlength="500" autocomplete="off" />
+                <span class="text-danger" asp-validation-for="Note"></span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn nb-btn-primary">Save payment</button>
+                <a class="btn nb-btn-outline" asp-page="/Orders/Details" asp-route-id="@order.Id">Cancel</a>
+            </div>
+        </form>
+    }
+
+    @if (money.Payments.Count > 0)
+    {
+        <section class="nb-card" aria-labelledby="pay-list">
+            <h2 id="pay-list" class="nb-section-title">Payments on this order</h2>
+            <ul class="nb-list">
+                @foreach (var p in money.Payments)
+                {
+                    <li class="nb-list__row">
+                        <span>@p.MethodDisplay payment recorded<br /><span class="nb-meta">@Money.Date(p.RecordedAtUtc)@(p.IsVoided ? " · Voided" : "")</span></span>
+                        <span class="nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay</span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}

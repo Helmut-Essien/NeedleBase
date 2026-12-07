@@ -6,7 +6,48 @@ Feature work that isn't built yet is **not** listed here. See [phases.md](phases
 
 ## Open
 
-None right now. The only remaining items are ops work, deferred below.
+Found by the device + browser run of journeys 2–5 on 26 Nov 2026 (Pixel 7 API 35 emulator, local Api/Web, headless Chrome). Fix in this order: G13 (done 26 Nov 2026) → G14 (done 26 Nov 2026) → G15 (code items done 26 Nov 2026; d, g-TalkBack, h manual). Re-run the named journey after each and update [phases.md](phases.md).
+
+### G13: Tailor crash on Home "Payment" quick action — **Done 26 Nov 2026**
+- **Was:** `HomeViewModel.RecordPaymentAsync` → `GoToAsync("//main/PaymentsPage")`; the tab is hidden for Tailors (`AppShell.ApplyRoleTabsAsync`), so the route didn't exist and the app crashed.
+- **Fix:** `HomeViewModel.CanRecordPayments(role)` (role null or `PaymentRules.CanManage`) is now the one rule, used by `AppShell` for the tab and by Home's `CanManagePayments`. `HomePage.xaml` binds the Payment button's `IsVisible`; `HomePage.xaml.cs` `ApplyQuickActionColumns` switches 4 → 3 equal columns. `RecordPaymentAsync` returns early when not allowed and catches `ArgumentException` (missing route) by hiding the action. Navigation goes through `HomeViewModel.NavigateTo` (Shell by default; replaceable in tests).
+- **Audit of other main-tab jumps:** `//main/CustomersPage`, `//main/OrdersPage`, `//main/HomePage` are shown for every role; Staff/Reports are More rows already hidden by role; `NavigationService` stack clear already catches the hidden Payments route (logs "Stack clear skipped"). No other change needed.
+- **Tests:** `Mobile.Tests/HomeViewModelTests` (rule matches the tab rule; Owner/Manager/Tailor visibility after load; Tailor doesn't navigate; Owner/Manager open `//main/PaymentsPage`; missing route doesn't throw and hides the action).
+- **Verified:** emulator 26 Nov 2026: Tailor Home shows Add customer / New order / Measure in 3 equal columns, no crash; Owner sees 4 actions and Payment opens the Payments tab.
+
+### G14: No way to assign an order to staff — **Done 26 Nov 2026**
+- **Was:** the server validated `Order.AssignedToUserId` (active member of the shop, sync, filters, Staff reassign-orders) but no phone or web screen set it; the 26 Nov J3 run had to set it in the dev database.
+- **Api:** `PATCH api/orders/{id}/assignee` `{ assignedToUserId: string|null, baseModifiedUtc }` → `IOrderService.UpdateAssigneeAsync`. It reuses the edit path (`UpdateAsync` with the current header, `Lines = null`), so it gets the same rules: Owner/Manager only (Tailor 403 `ORDER_EDIT_FORBIDDEN`), order row lock, terminal lock, `STALE_UPDATE` 409, `ASSIGNEE_INVALID` 400 for inactive or other-shop members (the plan's `ASSIGNEE_NOT_ACTIVE` name was not added; the existing code is used), audit `OrderAssigned` via `AuditCapture`, and the `order_assigned` email (plan-gated `AssignmentAndDueEmails`). Blank/null unassigns. The lapsed-shop `SubscriptionWriteGuard` covers it. Sync push/pull already carried `AssignedToUserId` (assign, unassign, Tailor blocked).
+- **Phone:** `IStaffNamesApi.GetNamesAsync` (`api/staff/names`) + `StaffDirectory` (JSON per shop in secure storage, key `staff_names`, cleared in `ClearTokensAsync`). Edit order has an "Assigned to" Picker (Owner/Manager; hidden for Tailors and in Free mode) with "Not assigned" plus the team; cached list first, then a background refresh that keeps a choice made meanwhile; an assignee not in the list stays ("Current person"/"Former team member") so nothing is unassigned by accident. Save goes local → sync queue → "Saved on this device". Order detail shows "Assigned to Kofi Asante" / "Assigned to you" / "Not assigned" for everyone (offline from the cache).
+- **Web:** Order detail "Assigned to" card for Owner/Manager on open orders (`OnPostAssign`, antiforgery, `baseModifiedUtc`, PRG flash "Order assigned to …", stale/invalid/read-only shown as plain text, former member kept as an option; no inline styles). Tailors see the name only; a forged post is refused in the page and by the Api. Status card no longer says "status can't change" for an open order assigned to someone else.
+- **Tests:** Api `StaffApiTests.Assign` (Owner + Manager assign/unassign + audit, Tailor 403, cross-shop + inactive 400, other shop 404, stale 409, header kept + email + Tailor can then move it, sync push assign/unassign/Tailor blocked + pull); Application `OrderAssigneeRulesTests`; Web `OrderAssignPageTests` + client route test; Mobile `OrderAssignMobileTests` (cache per shop/offline/corrupt, assign + unassign saved and queued, offline keeps current, hidden for Tailor/Free, detail text).
+- **Verified (J3 PASS, 26 Nov 2026, no DB edits):** emulator as Ama: Edit order → picker (Not assigned, Ama, Esi, Kofi, Yaw) → Yaw → saved and synced (server shows Yaw). Web as Ama shows Yaw, assigns Kofi from the picker; Activity lists the assignment; no CSP errors. Kofi's web Production board lists the order; Kofi sees the name, no picker, status form present; forged assign refused. Phone pulls Kofi; Kofi on the phone sees "Assigned to you", Update status, no Edit order or Record payment.
+
+### G15: Smaller issues from the 26 Nov run (P3, batch) — **Code items done 26 Nov 2026**
+| # | Issue | Evidence | Plan |
+|---|-------|----------|------|
+| a | US "license key" in prose on the Home/web banner | `Application/Licensing/SubscriptionRules.cs:25` "Add your NeedleBase license key on the License page…" | Prose → "licence key"; keep the page name "License" (standing rules). Update any test asserting the string. |
+| b | Phone shown unspaced on receipt and order detail (`+233245550123`) but spaced in lists | Mobile `PaymentReceiptPage.xaml:39` `BusinessPhone`, `OrderDetailPage.xaml:37` `CustomerPhone`; web `Pages/Orders/Details.cshtml:17` | Format display values with `CustomerSearchKeys.FormatPhone` (Application, shared). Keep E.164 for links/search (`asp-route-search`, WhatsApp). Include the PDF receipt. |
+| c | Due-date picker shows device format (`12/3/2026`) | `CreateOrderPage.xaml:292`, `EditOrderPage.xaml:45` `DatePicker` | Set `Format="dd MMM yyyy"` (content-and-states rule) on every `DatePicker`. |
+| d | About shows "version 0.1.0" | `MorePage.cs:58` already uses `AppInfo.Current.VersionString`; `NeedleBase.Mobile.csproj:29` defaults `NeedleBaseVersion` to `0.1.0` for local builds | Not a code bug in Release builds (CI passes the version). Check the installed 0.1.2 release APK shows 0.1.2; if so, only bump the csproj default with each release (or label local builds "dev"). |
+| e | Icon glyphs (e.g. `\ue7ef`) exposed to accessibility tools on More rows | uiautomator dump of `MorePage` rows built by `Ui.LinkRow` (`MorePage.cs:45-47`) | In `Ui.LinkRow` (and other icon+label helpers) set `AutomationProperties.IsInAccessibleTree="False"` (`SemanticProperties`-hidden) on the icon and chevron labels; the row keeps its description. Check with TalkBack. |
+| f | Staff page and an open receipt don't refresh after changes elsewhere | Staff reloads only in `StaffPage.cs:169` `OnAppearing`; receipt kept "Recorded on this device" after its payment synced, cleared on reopen | Staff: add pull-to-refresh (`RefreshView`) and reload after "Done". Receipt/Order detail: reload when a sync pass finishes (subscribe to the sync service's completed signal; add one if missing) while the page is visible. |
+| g | Password text visible in the accessibility tree (`text="Password, DevPass1!"`, `password="true"`) | `LoginPage.xaml:113` `IsPassword="{Binding IsPasswordHidden}"` (same pattern on register/accept-invite/change-password) | [UNVERIFIED with TalkBack] Check TalkBack with "speak passwords" off. If the value is read aloud, stop combining the hint and value in the description (set the placeholder only, no `SemanticProperties.Description` containing `Text`). |
+| h | Journey 2 still needs a two-device run | only one emulator on 26 Nov | Run two emulators (or emulator + real phone) on the same shop: offline create on A, sync, see on B; void-vs-record race (Slice 5 device checks). |
+
+Each item: fix, test where there's logic, then note "Done (date)" here.
+
+**Status (26 Nov 2026):**
+- **a Done.** Prose says "licence key" in `SubscriptionRules`, `LicenseErrors`, web License page labels/flash, Register (web + phone), Api error, audit text, `LicenseService`; banner link reads "Open the License page". Page name, route and code names keep "License".
+- **b Done.** `CustomerSearchKeys.FormatPhone` on the receipt (share text + PDF), receipt/status emails, phone receipt, order detail (`CustomerPhoneDisplay`; raw `CustomerPhone` kept for WhatsApp/call), customer detail, web order detail/edit and customers list (links/search keep E.164). Emulator: order detail shows "+233 24 555 0123".
+- **c Done.** `CreateOrderPage.xaml` DatePicker `Format="dd MMM yyyy"` (Edit already had it).
+- **d Open (manual).** Install the 0.1.2 release APK and check More shows "version 0.1.2".
+- **e Done.** `Ui.Decorative` hides the `LinkRow` icon and chevron (`IsInAccessibleTree=false`, `ExcludedWithChildren`). Emulator `uiautomator dump --compressed` of More: 0 glyph characters. No unit test (MorePage needs `AppInfo`); TalkBack listen-through still manual.
+- **f Done.** Staff: `RefreshView` pull-to-refresh + reload after "Done". `SyncEngine.ApplyPushResultsAsync` now raises `LocalDataVersion.ChangedBySync` when results apply; receipt and order detail subscribe while visible (`LiveListRefresh`, unsubscribe on disappear).
+- **g Fixed (code); TalkBack manual.** Cause found on the emulator: MAUI reports a described Entry as "description, value", so `LoginPassword` exposed `text="Password, DevPass1!"`. Removed `SemanticProperties.Description` from password Entries (Login, Register ×2) and `Ui.Entry` skips it for `password: true` (all `PasswordField`s). Re-check: node text is `•••••••••`, plain password absent from the dump. Visible labels + placeholder still name the field.
+- **h Open (manual).** Only one AVD; two-device J2 (offline create on A → sync → see on B; void-vs-record race) still to run.
+- **Tests:** Application `PolishG15Tests`; Web `RenderTests` (spaced phone, raw search link, banner link text); Mobile `PolishG15MobileTests` (receipt + order detail reload on sync, push raises ChangedBySync, Staff refresh/Done), `PasswordSemanticsG15Tests`, `PasswordFieldTests` updated.
+- **Out of scope, noted:** `CustomerDetailPage.xaml:30` sets `SemanticProperties.Description="Customer phone"` on the phone label, which hides the number itself from screen readers.
 
 ## Done
 
@@ -70,7 +111,7 @@ Device speed (22 Oct 2026): Orders and Customers tabs cache rows and reload only
 ## Slice 5 — Payments (22 Oct 2026)
 
 - Open: deposit step in the order wizard (deferred; record from Order detail).
-- Open: receipt is text share only (no image/PDF/print).
+- Open: web print/PDF still deferred; photos deferred (Cloudflare R2). Mobile Workshop+ shares PDF on device (plans 7a).
 - Open: Payments tab shows the latest 100 rows, no search.
 - Open: payment role check trusts the token role claim (same as other endpoints; Slice 7 revisits).
 - Open: device verification of Journey 1 steps 6–7 and Journey 4 (phone signed out on 22 Oct).
@@ -173,7 +214,7 @@ Open:
 
 - Built: WhatsApp tap-to-send (phone + web), automatic template messages (outbox + sender + webhook), settings/log page, per-customer consent, per-row pending-sync badge on phone lists. Tests: `Api.Tests/StaffApiTests.WhatsApp.cs`, `Api.Tests/WhatsAppLinksTests.cs`, `Web.Tests/WhatsAppPageTests.cs`, `Mobile.Tests/SyncBadgeTests.cs`.
 - Added (26 Oct): phone consent (offline, schema v10 `WhatsAppConsents`, pushed after sync via `SyncService.AfterRun` → `WhatsAppConsentSync.PushAsync`; Api `PUT .../consent` takes `ChangedAtUtc`, newer server change wins, future times clamped), phone WhatsApp settings + log (`WhatsAppSettingsPage`/`ViewModel`), badge tap → Sync details, Sync details attention-first + load error, Home load error. Tests: `Mobile.Tests/WhatsAppMobileTests.cs` (9), `Mobile.Tests/SyncDetailsOrderTests.cs` (3), Api STOP-vs-late-opt-in + clock clamp in `StaffApiTests.WhatsApp.cs`.
-- Gaps: plan limits and the Free phone-only tier are decided but not built (see [needlebase-plans](../needlebase-plans/SKILL.md)); webhook host **on hold** (placeholder in `docs/whatsapp-setup.md`); an offline consent change is audited when it reaches the server (actor = the person who made it, time = the device time it was chosen, which is trusted unless in the future, so a phone clock far behind loses to newer changes); consent for a customer that was never synced waits until the customer syncs; the phone shows consent from its cache until the background refresh (one GET per customer open, online only); phone WhatsApp settings are hidden from Tailors (the Api refuses them anyway); no diagnostics screen behind Sync details; tap-to-send "opened" isn't recorded when the phone is offline; one platform WhatsApp number for all shops (a STOP applies to every shop with that number); the sender runs inside the Api process (a restart delays, never loses, pending rows); the web order page loads consent after the order (one extra round trip for Owner/Manager); no real Meta call has been made (needs credentials).
+- Gaps: Workshop features and later plan steps are not built (PlanCatalog, staff caps, Free, upgrade from Free, export/usage and paid emails are built — see [needlebase-plans](../needlebase-plans/SKILL.md)); webhook host **on hold** (placeholder in `docs/whatsapp-setup.md`); an offline consent change is audited when it reaches the server (actor = the person who made it, time = the device time it was chosen, which is trusted unless in the future, so a phone clock far behind loses to newer changes); consent for a customer that was never synced waits until the customer syncs; the phone shows consent from its cache until the background refresh (one GET per customer open, online only); phone WhatsApp settings are hidden from Tailors (the Api refuses them anyway); no diagnostics screen behind Sync details; tap-to-send "opened" isn't recorded when the phone is offline; one platform WhatsApp number for all shops (a STOP applies to every shop with that number); the sender runs inside the Api process (a restart delays, never loses, pending rows); the web order page loads consent after the order (one extra round trip for Owner/Manager); no real Meta call has been made (needs credentials).
 
 ### Slice 8 review (2026-10-26)
 
@@ -248,7 +289,7 @@ Open / by design:
 - SQLitePCLRaw pinned to 2.1.14 via `SQLitePCLRaw.bundle_e_sqlite3` in Mobile.Data and Mobile.Tests (GHSA-2m69-gcr7-jv3q,
   vulnerable <= 2.1.11). `dotnet list package --vulnerable --include-transitive`: no vulnerable packages in any project.
   Remove the pin when EF Core Sqlite itself depends on >= 2.1.12.
-- Migrations: `scripts/db-migrate.sh script|bundle|list` (local tool manifest pins dotnet-ef 9.0.9). The script was applied
+- Migrations: `scripts/db-migrate.sh script|bundle|list` (local tool manifest pins dotnet-ef 10.0.15). The script was applied
   twice to an empty scratch database (second run a no-op, 15 history rows). In Production the Api logs Critical when
   migrations are pending; it never applies them.
 - Start-up validation (Api): connection string, JWT key (>= 32, not the Development key), https FrontendBaseUrl,
@@ -264,3 +305,23 @@ Open / by design:
   `-p:NeedleBaseReleaseGuards=true`), skipping design-time builds, so Release solution builds/tests are not blocked;
   scripts validate inputs before building, never leave stale/partial outputs, work from paths with spaces. The
   migration script is ONE transaction (docs corrected).
+
+## Planned work — known gaps against decided plans (1 Dec 2026, not started)
+
+Not bugs: features the decided plans need that the code doesn't have yet. Don't mark any as closed until built and its journey runs.
+
+| Gap | Plan | Notes |
+|-----|------|-------|
+| P-1 No order photos (no `OrderPhoto`, no R2 storage, `ExtraPhotoStorage` still a bool) | [photos-plan.md](../needlebase-plans/photos-plan.md) step 7c | Planned; J7 |
+| P-2 No `OfficeTools` / `ShopDisplay` entitlements in `PlanCatalog` | [web-plan.md](../needlebase-plans/web-plan.md) D3 | Planned; add in one PlanCatalog change with the photo caps |
+| P-3 Web can't create customers or orders, or record/void payments (`INeedleBaseApi` lacks the calls; API endpoints exist) | web-plan §5A WC1–WC7 | Planned; verify the order-creation role check matches the phone first (no role check found in `OrderService.CreateAsync`) |
+| P-4 No web customer details page | web-customers C2 (minimal one in WC2) | Planned |
+| P-5 No CSV writer or A4 document layout; export is JSON only | web-plan D1 | **D1 built 1 Dec 2026** (`Application/Documents`, `Api/Http/DocumentResponses`, web `DownloadDocumentAsync`, `print.css`); no endpoint uses it yet — closes when the first CSV/PDF ships (OW5) |
+| P-5b Shared web filter/date-range helpers missing | web-plan D2 | **D2 built 1 Dec 2026** (`QueryText`, `FilterDates`, `ReportRules.TryResolveRange`, web `FilterQuery` + `_Pager`) — closes as OW/R/O adopt it |
+| P-5c OfficeTools / ShopDisplay plan flags missing | web-plan D3 | **D3 built 1 Dec 2026** (`PlanEntitlements`, `CanOfficeTools`/`CanShopDisplay`, `OfficeToolsRules`, `_ShowUpsell`) — closes as OW/O/P6 adopt it |
+| P-6 No "who owes me" grouped query or payments index for it | web-owes OW1 | **Done 1 Dec 2026** (`OwedService`, `GET api/money/owed`, migration `OwedIndexes`) |
+| P-7 Orders have no `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` | web-staff S1 | Planned; backfill from the activity log |
+| P-8 Reports are one month only; no range calculator | web-reports R1–R2 | Planned |
+| P-9 No server endpoint for a PDF receipt (PDF made on the phone) | web-plan §5A WC4 | Planned (`api/payments/{id}/receipt.pdf`, Workshop+) |
+| P-10 No customer import | web-customers C4–C5 | Planned; every paid plan |
+

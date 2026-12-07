@@ -39,4 +39,20 @@ public abstract class AppPageModel : PageModel
             : result.Message;
         return null;
     }
+
+    /// <summary>
+    /// Like <see cref="Fail{T}"/>, plus the Api's field errors go into <see cref="ControllerBase.ModelState"/> so
+    /// each shows beside its field (web-plan WC1 form pattern). Call <c>result.Problem.FieldError("Amount")</c>
+    /// for fields the page keeps as its own error properties instead.
+    /// </summary>
+    protected IActionResult? FailForm<T>(ApiResult<T> result)
+    {
+        var redirect = Fail(result);
+        if (redirect is null)
+        {
+            result.Problem?.AddToModelState(ModelState);
+        }
+
+        return redirect;
+    }
 }

@@ -49,7 +49,7 @@ Strong hierarchy; few cards.
 | Screen | Behaviour |
 |--------|-----------|
 | List | Search; avatar/initials, name, phone; trailing open-order count |
-| Add/Edit | Name (required), phone (required), optional photo, notes |
+| Add/Edit | Name (required), phone (required), optional email, optional photo, notes |
 | Profile | Header + actions (Create order, Record payment) |
 | Tabs | Overview · Measurements · Orders · Images/Notes |
 
@@ -104,7 +104,7 @@ Default currency GH₵.
 
 ## Staff & settings (More)
 
-**Built [code]:** More tab groups: **This device** (Sync details); **Your account** (Change password, Delete account); **About** (Terms and Conditions, Privacy Policy, Check for updates, app version); **Team** for owners/managers (Staff, WhatsApp). A Subscription / plan page on this tab is **not built**.
+**Built [code]:** More tab groups: **This device** (Sync details); **Your account** (Change password, Delete account); **About** (Terms and Conditions, Privacy Policy, Check for updates, app version); **Money** for owners/managers (Monthly reports, Expenses; upgrade message on Starter/trial/Free); **Team** for owners/managers (Staff, WhatsApp). A Subscription / plan page on this tab is **not built**.
 
 | Solo | Multi-employee |
 |------|----------------|
@@ -112,6 +112,22 @@ Default currency GH₵.
 | Settings: business, units, currency, notifications, sync diagnostics. A License / plan-usage page is not built on the phone | Same + assignment prefs |
 
 Hide staff complexity until needed.
+
+---
+
+## Money: monthly reports and expenses (More)
+
+**Built [code] (plan step 7b / expenses chunk 7):** Owner/Manager only; Tailors see no entry point anywhere.
+
+| Screen | Content | Notes |
+|--------|---------|-------|
+| Monthly reports (`ReportsPage`) | Month picker; Money in · Spent · Profit (or Loss); profit note; "See expenses" | Profit = money in − recorded expenses. No expenses → "No expenses recorded this month." |
+| Expenses (`ExpensesPage?month=` / `?orderId=`) | Month total, category filter, rows (amount `GH₵`, category, date `dd MMM yyyy`, linked order); Voided rows marked | Empty: "No expenses in {month}. Record fabric, staff pay, rent and other costs to see your profit." |
+| Record expense (`RecordExpensePage?orderId=`) | Amount, category, date, optional order link, note | Saves offline first: toast "Saved on this device" (online + synced: "Expense recorded"); badge "Not synced yet" until synced |
+| Expense detail (`ExpenseDetailPage?expenseId=`) | Amount, category, date, order, note, when it was recorded; Void with reason | Void needs a reason (3+ characters); a voided expense stays in the records and leaves the totals |
+| Order detail → "Expenses for this order" | Linked expenses + Record expense | Empty: "No expenses for this order yet." |
+
+Sync: expense changes wait in the queue while the plan is unknown or not Workshop/Production; Sync details shows "Expense · Waiting for the Workshop plan".
 
 ---
 
@@ -128,4 +144,4 @@ Realistic sample row:
 
 **Slice 5 copy (code):** status "Recorded on this device" until synced, then none; "Voided" when voided; method line "{Method} payment recorded · date"; toast "{Method} payment recorded on this device"; balance "GH₵ 600.00 left" / "Paid in full" / "GH₵ X overpaid"; summary "GH₵ 200.00 of GH₵ 800.00 paid". Amounts always GH₵ with 2 decimals, en-GH.
 
-**Payment input (code):** accepts "300", "300.5", "10,50" (decimal comma), en-GH grouping "1,000"/"1,250.50" and a GH₵/GH¢/GHS prefix; refuses "1.000" (ambiguous), minus and more than 2 decimals (never rounds). Receipt share text never includes the internal note or the customer phone. Cancelled order balance: "Order cancelled · GH₵ X recorded". Payments tab footer: "Showing the latest 100 payments. Open an order to see all of its payments." Sync details: payment conflicts read "Restore order" / "Keep both" / "Use theirs".
+**Payment input (code):** accepts "300", "300.5", "10,50" (decimal comma), en-GH grouping "1,000"/"1,250.50" and a GH₵/GH¢/GHS prefix; refuses "1.000" (ambiguous), minus and more than 2 decimals (never rounds). Receipt share text never includes the internal note or the customer phone; it lists the order's garments (up to 5, then "+ N more garments"). Share PDF design, shop-phone rule and email wording: [content-and-states.md](content-and-states.md) "Receipts and customer emails". Cancelled order balance: "Order cancelled · GH₵ X recorded". Payments tab footer: "Showing the latest 100 payments. Open an order to see all of its payments." Sync details: payment conflicts read "Restore order" / "Keep both" / "Use theirs".

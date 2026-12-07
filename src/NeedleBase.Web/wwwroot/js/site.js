@@ -101,6 +101,63 @@
   window.addEventListener("pagehide", function () { close(false); });
 })();
 
+// Who owes me reminders (OW3): log that a draft was opened, and copy the reminder text.
+// The WhatsApp/email links still open normally; logging is a keepalive beacon and never blocks them.
+// Without JS the links work and the reminder text stays selectable in its text box.
+(function () {
+  "use strict";
+  function logReminder(el) {
+    var tokenInput = document.querySelector("#nb-reminder-log input[name='__RequestVerificationToken']");
+    if (!tokenInput || !window.fetch) return;
+    var body = new FormData();
+    body.append("__RequestVerificationToken", tokenInput.value);
+    body.append("customerId", el.getAttribute("data-customer") || "");
+    body.append("channel", el.getAttribute("data-channel") || "");
+    fetch(location.pathname + "?handler=Reminder", {
+      method: "POST", body: body, keepalive: true, credentials: "same-origin"
+    }).catch(function () { /* best effort: the draft already opened */ });
+  }
+  function showCopied(btn) {
+    var old = btn.textContent;
+    btn.textContent = "Reminder copied. Paste it into your email.";
+    setTimeout(function () { btn.textContent = old; }, 3000);
+  }
+  function copyText(btn) {
+    var area = document.getElementById(btn.getAttribute("data-nb-copy"));
+    if (!area) return;
+    function fallback() {
+      area.focus();
+      area.select();
+      try { document.execCommand("copy"); } catch (e) { /* text stays selected for a manual copy */ }
+      showCopied(btn);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(area.value).then(function () { showCopied(btn); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    var copyBtn = t.closest("[data-nb-copy]");
+    if (copyBtn) copyText(copyBtn);
+    var rem = t.closest("[data-nb-reminder]");
+    if (rem) logReminder(rem);
+  });
+})();
+
+// Print button (Who owes me and later office lists). CSP blocks inline onclick; use data-nb-print.
+(function () {
+  "use strict";
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest && e.target.closest("[data-nb-print]");
+    if (!btn) return;
+    e.preventDefault();
+    window.print();
+  });
+})();
+
 // Prevent a double tap/click from posting a destructive form twice (account deletion).
 (function () {
   document.querySelectorAll("form[data-nb-once]").forEach(function (form) {

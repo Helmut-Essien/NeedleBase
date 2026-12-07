@@ -6,11 +6,11 @@ Run everything: `dotnet test` from the repo root (solution). Api tests need Post
 
 | Project | Target | What's there today |
 |---------|--------|--------------------|
-| `tests/NeedleBase.Domain.Tests` | net9.0 | Business, customer, order, payment, invitation, phone and licence-entity tests |
-| `tests/NeedleBase.Application.Tests` | net9.0 | Auth copy, search keys, licensing rules, payments, staff, orders, email and password policy, account-deletion confirmations |
-| `tests/NeedleBase.Api.Tests` | net9.0 | `NeedleBaseApiFactory` plus auth, tenancy, customers, orders, sync, payments, staff, licensing, WhatsApp, account deletion, production config, and review/audit tests. Needs PostgreSQL on localhost:5435 |
-| `tests/NeedleBase.Web.Tests` | net9.0 | Landing, legal pages, license, staff, WhatsApp, auth, order edit, render and in-process Api hosting tests |
-| `tests/NeedleBase.Mobile.Tests` | net9.0 | Local data, sync, payments, staff, licence gate, WhatsApp, search, list cache, updates and related UI tests |
+| `tests/NeedleBase.Domain.Tests` | net10.0 | Business, customer, order, payment, invitation, phone and licence-entity tests |
+| `tests/NeedleBase.Application.Tests` | net10.0 | Auth copy, search keys, licensing rules, payments, staff, orders, email and password policy, account-deletion confirmations |
+| `tests/NeedleBase.Api.Tests` | net10.0 | `NeedleBaseApiFactory` plus auth, tenancy, customers, orders, sync, payments, staff, licensing, WhatsApp, account deletion, production config, and review/audit tests. Needs PostgreSQL on localhost:5435 |
+| `tests/NeedleBase.Web.Tests` | net10.0 | Landing, legal pages, license, staff, WhatsApp, auth, order edit, render and in-process Api hosting tests |
+| `tests/NeedleBase.Mobile.Tests` | net10.0 | Local data, sync, payments, staff, licence gate, WhatsApp, search, list cache, updates and related UI tests |
 
 Packages: xunit, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk, coverlet.collector, Microsoft.AspNetCore.Mvc.Testing, Microsoft.EntityFrameworkCore.Sqlite. **No mocking library is used.** Prefer real implementations, EF Sqlite in-memory, and small hand-written fakes. Add NSubstitute only if a fake becomes unwieldy, and record that decision here.
 

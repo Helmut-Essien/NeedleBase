@@ -87,6 +87,119 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
+    public async Task New_order_form_posts_to_clean_url_so_mode_switch_cannot_hijack_save()
+    {
+        // The form mixes handler buttons (Mode/Find/AddLine) with the default Save submit.
+        // Without an explicit action it would post to the current URL — after a mode switch
+        // that URL carries ?handler=Mode and the save would be swallowed by the Mode handler.
+        // (Found by journey J8b: the plain form also rendered without an antiforgery token,
+        // so a real browser submit got the friendly 400. asp-page fixes both.)
+        var (status, html) = await GetAsync("/Orders/New", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("action=\"/Orders/New\"", html);
+        var formStart = html.IndexOf("id=\"order-form\"", StringComparison.Ordinal);
+        Assert.True(formStart >= 0, "order form not rendered");
+        var formEnd = html.IndexOf("</form>", formStart, StringComparison.Ordinal);
+        Assert.Contains("__RequestVerificationToken", html[formStart..formEnd]);
+    }
+
+    [Fact]
+    public async Task Posting_the_mode_switch_sticks_and_stays_submittable()
+    {
+        // End-to-end through the real pipeline (antiforgery included): GET the form,
+        // switch to "New customer" exactly as a browser would, and check the re-rendered
+        // form still carries its token and now posts back CustomerMode=new. (J8b found
+        // both the missing token and the ModelState echo that reset the hidden field.)
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Role", BusinessRole.Owner);
+        using var getResponse = await client.GetAsync("/Orders/New");
+        var html = await getResponse.Content.ReadAsStringAsync();
+        var token = System.Text.RegularExpressions.Regex.Match(html,
+            "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.False(string.IsNullOrEmpty(token), "no antiforgery token on the page");
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["CustomerMode"] = "pick",
+            ["__RequestVerificationToken"] = token
+        });
+        using var response = await client.PostAsync("/Orders/New?handler=Mode&mode=new", form);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var switched = await response.Content.ReadAsStringAsync();
+        Assert.Contains("name=\"NewCustomerName\"", switched);
+        Assert.Matches("name=\"CustomerMode\"[^>]*value=\"new\"", switched);
+        var formStart = switched.IndexOf("id=\"order-form\"", StringComparison.Ordinal);
+        var formEnd = switched.IndexOf("</form>", formStart, StringComparison.Ordinal);
+        Assert.Contains("__RequestVerificationToken", switched[formStart..formEnd]);
+    }
+
+    [Theory]
+    [InlineData("/Orders/New")]
+    [InlineData("/Orders/Details/o1")]
+    [InlineData("/Customers/New")]
+    [InlineData("/Customers/Details/c1")]
+    [InlineData("/Payments/Record?orderId=o1")]
+    [InlineData("/Payments/Void?paymentId=p1&orderId=o1")]
+    [InlineData("/Expenses/Create")]
+    [InlineData("/Settings/License")]
+    public async Task Every_post_form_carries_an_antiforgery_token(string url)
+    {
+        // A post form rendered without its token fails only in a real browser (400);
+        // page-model tests and GET-only checks can't see it — assert it in the HTML.
+        var (status, html) = await GetAsync(url, BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        var i = 0;
+        var forms = 0;
+        while ((i = html.IndexOf("<form", i, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            var tagEnd = html.IndexOf('>', i);
+            var tag = html[i..tagEnd];
+            if (tag.Contains("method=\"post\"", StringComparison.OrdinalIgnoreCase))
+            {
+                forms++;
+                var end = html.IndexOf("</form>", tagEnd, StringComparison.Ordinal);
+                Assert.True(end > tagEnd, $"unclosed form on {url}");
+                Assert.Contains("__RequestVerificationToken", html[tagEnd..end]);
+            }
+            i = tagEnd;
+        }
+        Assert.True(forms >= 1, $"expected at least the shell logout form on {url}, found {forms}");
+    }
+
+    [Fact]
+    public async Task Orders_page_renders_the_o2_filter_controls()
+    {
+        var (status, html) = await GetAsync("/Orders", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("name=\"status\"", html);
+        Assert.Contains("value=\"Sewing\"", html);
+        Assert.Contains("name=\"dueFrom\"", html);
+        Assert.Contains("name=\"createdTo\"", html);
+        Assert.Contains("name=\"minTotal\"", html);
+        Assert.Contains("name=\"hasBalance\"", html);
+        Assert.Contains("name=\"overdue\"", html);
+        Assert.Contains("name=\"sort\"", html);
+        Assert.Contains("Apply filters", html);
+
+        // Tailors never see the money filter.
+        var (_, tailorHtml) = await GetAsync("/Orders", BusinessRole.Tailor);
+        Assert.DoesNotContain("name=\"hasBalance\"", tailorHtml);
+    }
+
+    [Fact]
+    public async Task Orders_query_string_binds_the_o2_filters()
+    {
+        // Through the real pipeline: repeated status values, the overdue flag and a due date
+        // in the URL must reach the Api query (a binding-name mismatch would drop them silently).
+        var (status, _) = await GetAsync("/Orders?status=New&status=Sewing&overdue=true&dueFrom=2026-12-01", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        var q = _factory.Api.OrderQueries.Last();
+        Assert.Equal("New,Sewing", q.Status);
+        Assert.True(q.Overdue);
+        Assert.Equal("2026-12-01", q.DueFrom);
+    }
+
+    [Fact]
     public async Task Signed_in_home_redirects_to_dashboard()
     {
         var (status, _) = await GetAsync("/", BusinessRole.Owner);
@@ -99,7 +212,14 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     [InlineData("/Orders")]
     [InlineData("/Orders?status=open&search=ama&p=2")]
     [InlineData("/Orders/Details/o1")]
+    [InlineData("/Orders/New")]
+    [InlineData("/Payments/Record")]
+    [InlineData("/Payments/Record?orderId=o1")]
+    [InlineData("/Payments/Void")]
+    [InlineData("/Payments/Void?paymentId=p1&orderId=o1")]
     [InlineData("/Customers")]
+    [InlineData("/Customers/New")]
+    [InlineData("/Customers/Details/c1")]
     [InlineData("/Payments")]
     public async Task Owner_pages_render_with_shell(string url)
     {
@@ -129,12 +249,16 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             var (_, owner) = await GetAsync("/Dashboard", BusinessRole.Owner);
             Assert.Contains("nb-license-banner", owner);
             Assert.Contains("/Settings/License", owner);
+            Assert.Contains("Open the Licence page", owner);
+            Assert.DoesNotContain(">License<", owner); // nav shows UK "Licence"; the route stays /Settings/License
             var (_, tailor) = await GetAsync("/Dashboard", BusinessRole.Tailor);
             Assert.DoesNotContain("nb-license-banner", tailor);
             Assert.DoesNotContain("/Settings/License", tailor);
             var (status, page) = await GetAsync("/Settings/License", BusinessRole.Owner);
             Assert.Equal(HttpStatusCode.OK, status);
-            Assert.Contains("Add your license key", page);
+            Assert.Contains("Add your licence key", page);
+            Assert.Contains("<h1 class=\"nb-page-title\">Licence</h1>", page);
+            Assert.Contains("href=\"/#pricing\"", page); // no key yet: See plans
         }
         finally
         {
@@ -248,6 +372,14 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         var (_, html) = await GetAsync("/Orders", BusinessRole.Owner);
         Assert.DoesNotContain("<script>alert(1)</script>", html);
         Assert.Contains("&lt;script&gt;", html);
+    }
+
+    [Fact]
+    public async Task Details_shows_spaced_phone_but_searches_by_the_stored_number()
+    {
+        var (_, html) = await GetAsync("/Orders/Details/o1", BusinessRole.Owner);
+        Assert.Contains("&#x2B;233 24 555 0123", html); // code-gaps G15b (Razor encodes "+")
+        Assert.Contains("search=%2B233245550123", html);
     }
 
     [Fact]

@@ -11,15 +11,16 @@ namespace NeedleBase.Mobile.ViewModels;
 public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAttributable
 {
     private bool _returnSelects;
-    private const string SavedCopy = "Saved on this device. Will sync when you're online.";
     private readonly ICustomerLocalService _customers;
     private readonly IAuthService _auth;
+    private readonly IFreeModeLocalService? _freeMode;
     private bool _initialized;
 
-    public CustomerEditViewModel(ICustomerLocalService customers, IAuthService auth)
+    public CustomerEditViewModel(ICustomerLocalService customers, IAuthService auth, IFreeModeLocalService? freeMode = null)
     {
         _customers = customers;
         _auth = auth;
+        _freeMode = freeMode;
         Title = "Add customer";
     }
 
@@ -30,6 +31,9 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
 
     [ObservableProperty]
     private string phone = string.Empty;
+
+    [ObservableProperty]
+    private string email = string.Empty;
 
     [ObservableProperty]
     private string notes = string.Empty;
@@ -43,6 +47,10 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
     private string? phoneError;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEmailError))]
+    private string? emailError;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     private string? errorMessage;
 
@@ -52,11 +60,14 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
 
     public bool HasNameError => !string.IsNullOrWhiteSpace(NameError);
     public bool HasPhoneError => !string.IsNullOrWhiteSpace(PhoneError);
+    public bool HasEmailError => !string.IsNullOrWhiteSpace(EmailError);
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     partial void OnNameChanged(string value) => NameError = null;
 
     partial void OnPhoneChanged(string value) => PhoneError = null;
+
+    partial void OnEmailChanged(string value) => EmailError = null;
     public bool CanGoBack => !IsSaving;
 
     public bool TryHandleBack() => false;
@@ -111,6 +122,13 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
         if (string.IsNullOrWhiteSpace(CustomerId))
         {
             Title = "Add customer";
+            var limit = await NeedleBase.Mobile.Helpers.FreeUpsell.LimitAlreadyReachedAsync(_auth, _freeMode, customers: true);
+            if (limit is { } reached)
+            {
+                ErrorMessage = reached.Message;
+                await NeedleBase.Mobile.Helpers.FreeUpsell.OfferGoOnlineAfterLimitAsync(reached.Error, reached.Message);
+            }
+
             return;
         }
 
@@ -135,6 +153,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
             Name = detail.Name;
             Phone = detail.Phone;
             _loadedPhone = detail.Phone;
+            Email = detail.Email ?? string.Empty;
             Notes = detail.Notes ?? string.Empty;
         }
         finally
@@ -157,7 +176,8 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
 
         NameError = string.IsNullOrWhiteSpace(Name) ? "Name is required." : null;
         PhoneError = string.IsNullOrWhiteSpace(Phone) ? "Phone is required." : null;
-        if (HasNameError || HasPhoneError)
+        EmailError = EmailAddresses.CheckOptional(Email);
+        if (HasNameError || HasPhoneError || HasEmailError)
         {
             return;
         }
@@ -178,7 +198,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
             PhoneError = PhoneNumbers.Check(Phone);
         }
 
-        if (HasNameError || HasPhoneError)
+        if (HasNameError || HasPhoneError || HasEmailError)
         {
             return;
         }
@@ -188,6 +208,8 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
             ErrorMessage = $"Notes must be at most {FieldLimits.Notes} characters.";
             return;
         }
+
+        var email = EmailAddresses.NormalizeOptional(Email);
 
         IsBusy = true;
         IsSaving = true;
@@ -207,7 +229,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                 if (matches.Count > 0)
                 {
                     var names = string.Join(", ", matches.Select(m => m.Name));
-                    var keep = await Shell.Current.DisplayAlert(
+                    var keep = await Shell.Current.DisplayAlertAsync(
                         "Same phone number",
                         $"{names} already has this number. Save another customer anyway?",
                         "Save anyway",
@@ -220,7 +242,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
 
                 var result = await _customers.SaveAsync(
                     businessId,
-                    new CreateCustomerRequest(Name, Phone, Notes, null));
+                    new CreateCustomerRequest(Name, Phone, Notes, null, email: email));
                 if (result.Error == RecordError.PhoneInvalid)
                 {
                     PhoneError = result.Message;
@@ -230,6 +252,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                 if (!result.IsSuccess)
                 {
                     ErrorMessage = result.Message ?? "Could not save customer.";
+                    await NeedleBase.Mobile.Helpers.FreeUpsell.OfferGoOnlineAfterLimitAsync(result.Error, ErrorMessage);
                     return;
                 }
 
@@ -244,7 +267,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                     return;
                 }
 
-                await Shell.Current.DisplayAlert("Saved", SavedCopy, "OK");
+                await NeedleBase.Mobile.Helpers.SaveFeedback.ShowAsync();
                 await Shell.Current.GoToAsync("..");
                 return;
             }
@@ -252,7 +275,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
             var updated = await _customers.UpdateAsync(
                 businessId,
                 CustomerId,
-                new UpdateCustomerRequest(Name, Phone, Notes, null));
+                new UpdateCustomerRequest(Name, Phone, Notes, null, email));
             if (updated.Error == RecordError.PhoneInvalid)
             {
                 PhoneError = updated.Message;
@@ -265,7 +288,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                 return;
             }
 
-            await Shell.Current.DisplayAlert("Saved", SavedCopy, "OK");
+            await NeedleBase.Mobile.Helpers.SaveFeedback.ShowAsync();
             await Shell.Current.GoToAsync("..");
         }
         finally

@@ -2,9 +2,9 @@
 
 NeedleBase is the operating system for tailors, seamstresses, dressmakers and fashion workshop owners. It is built for Ghanaian and West African workshops: register customers, take measurements, create orders, track production and collect payments — on a phone that works without reliable internet, with a website for owners and managers.
 
-**Stack:** .NET 9 · ASP.NET Core API · Razor Pages web · .NET MAUI (Android) + SQLite · Clean Architecture · ULID string IDs (NUlid)
+**Stack:** .NET 10 · ASP.NET Core API · Razor Pages web · .NET MAUI (Android) + SQLite · Clean Architecture · ULID string IDs (NUlid)
 
-**In this README:** [What it does](#what-it-does) · [Domain model](#domain-model) · [Implementation slices](#implementation-slices) · [Solution layout](#solution-layout) · [Local development](#local-development) · [Account deletion](#account-deletion) · [Legal and licensing](#legal-and-licensing) · [Pricing (decided, not built)](#pricing-decided-not-built) · [Further documentation](#further-documentation)
+**In this README:** [What it does](#what-it-does) · [Domain model](#domain-model) · [Implementation slices](#implementation-slices) · [Solution layout](#solution-layout) · [Local development](#local-development) · [Account deletion](#account-deletion) · [Legal and licensing](#legal-and-licensing) · [Pricing (decided; Free + upgrade built)](#pricing-decided-free--upgrade-built) · [Further documentation](#further-documentation)
 
 ## What it does
 
@@ -122,11 +122,11 @@ Most slices are built. Confirm with the user before starting later work. Accepta
 | **1** Auth + Business | **Built** | Register shop + Owner; login; JWT + refresh; `business_id` / `role` claims; mobile secure token store + session; Web cookie/session + HttpClients; BusinessId global query filters |
 | **2** Customers + measurements | **Built** | Domain + Api CRUD (paginated, Business-scoped); mobile Customers tab + measurement capture; local SQLite save. Web customers arrived in slice 6. |
 | **3** Orders + production | **Built** | Orders/lines; status pipeline; mobile New Order wizard + Orders tab; Api list/detail |
-| **4** Offline sync | **Built** (device journeys not yet verified) | Sync queue, push/pull, `DeletedItem`, SyncChip / Sync details, idempotent ULIDs, token honesty under offline |
-| **5** Payments | **Built** (device journeys not yet verified) | Record deposits/payments, balances, receipts; conflict-safe sync + UI resolution |
-| **6** Web oversight | **Built** (browser journey not yet verified) | Sidebar shell; Dashboard; Production board; Orders via Api HTTP |
-| **7** Staff + roles | **Built** (device journey not yet verified) | Invitations, role policies, role-filtered mobile/web nav, password reset when email is configured |
-| **8** Licensing and access | **Built** for Platform licence keys, daily recheck, a grace period and the read-only lock. WhatsApp tap-to-send and automatic sending are in code. **Not built:** plan feature limits and the Free phone-only tier. | Licence key attach, status banners, read-only when a licence lapses. Plan limits and a no-account Free mode are decided but not enforced. |
+| **4** Offline sync | **Built** (J2 pass on one device, 26 Nov 2026) | Sync queue, push/pull, `DeletedItem`, SyncChip / Sync details, idempotent ULIDs, token honesty under offline |
+| **5** Payments | **Built** (J4 pass, 26 Nov 2026; receipts show spaced phone and refresh after sync, G15) | Record deposits/payments, balances, receipts; conflict-safe sync + UI resolution |
+| **6** Web oversight | **Built** (J3 pass 26 Nov 2026; order assign on phone + web, G14) | Sidebar shell; Dashboard; Production board; Orders via Api HTTP |
+| **7** Staff + roles | **Built** (J5 pass, 26 Nov 2026) | Invitations, role policies, role-filtered mobile/web nav, password reset when email is configured |
+| **8** Licensing and access | **Built** for Platform licence keys, daily recheck, a grace period and the read-only lock. WhatsApp tap-to-send and automatic sending are in code. PlanCatalog, server staff caps, Free, upgrade from Free, export/usage and paid emails (plans steps 1–6) are built. **Step 7 in progress:** PDF receipts, customer email and profit/monthly reports done; photos next via Cloudflare R2. | Licence key attach, plan/staff usage, export (incl. read-only), status banners. Free = phone only with meters; Go online keeps phone records. |
 
 ## Solution layout
 
@@ -157,15 +157,15 @@ Skills and architecture notes: [.cursor/skills/](.cursor/skills/).
 | Area | Package | Version target |
 |------|---------|----------------|
 | IDs | NUlid (`Ulid.NewUlid().ToString()`) | 1.7.3 |
-| API EF | Npgsql.EntityFrameworkCore.PostgreSQL | 9.0.4 |
-| Mobile EF | Microsoft.EntityFrameworkCore.Sqlite | 9.0.9 |
-| MVVM | CommunityToolkit.Mvvm / CommunityToolkit.Maui | 8.4.0 / 11.2.0 |
+| API EF | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 |
+| Mobile EF | Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 |
+| MVVM | CommunityToolkit.Mvvm / CommunityToolkit.Maui | 8.4.0 / 16.0.0 |
 
 Do **not** add Mediator, Redis, or other infrastructure “for later” without a measured need.
 
 ## Local development
 
-**Prerequisites:** .NET 9 SDK, Docker (for local Postgres), and for the phone app the `maui-android` workload:
+**Prerequisites:** .NET 10 SDK, Docker (for local Postgres), and for the phone app the `maui-android` workload:
 
 ```bash
 dotnet workload install maui-android
@@ -217,7 +217,7 @@ Mobile ping: `GET /api/test/ping`.
 Phone USB debug:
 
 1. Enable Developer options + USB debugging; connect the phone (`adb devices`).
-2. Status bar → **NeedleBase.Mobile** / `net9.0-android` / your phone. The USB launch pins no serial: preflight requires **exactly one** ready USB phone and **no** ready emulator (otherwise reverse and status-bar deploy can diverge). Stop extras or use **Api + Mobile Emulator**. Optional gitignored `.vscode/needlebase.local.env` can set `NEEDLEBASE_DEVICE` / other `NEEDLEBASE_*` for scripts and `ide-f5-verify.sh` (integrated-terminal `export` does **not** reach VS Code tasks). Only the emulator launch still pins `emulator-5554`.
+2. Status bar → **NeedleBase.Mobile** / `net10.0-android` / your phone. The USB launch pins no serial: preflight requires **exactly one** ready USB phone and **no** ready emulator (otherwise reverse and status-bar deploy can diverge). Stop extras or use **Api + Mobile Emulator**. Optional gitignored `.vscode/needlebase.local.env` can set `NEEDLEBASE_DEVICE` / other `NEEDLEBASE_*` for scripts and `ide-f5-verify.sh` (integrated-terminal `export` does **not** reach VS Code tasks). Only the emulator launch still pins `emulator-5554`.
 3. Run and Debug → **NeedleBase (Api + Mobile USB)** → Start Debugging (or **Api + Mobile Emulator** without a phone). Prefer the compounds: they run preflight (`adb reverse`). Standalone **Mobile (Android USB/Emulator)** keeps `preLaunchTask` = `maui: Build` (a MAUI requirement) and does **not** set reverse by itself.
 4. Optional check: `bash .vscode/ide-f5-verify.sh` (validates the launch.json contract and runs the real `api-mobile-preflight.sh` plus start/stay/stop on the phone).
 
@@ -281,9 +281,9 @@ Published Privacy Policy and Terms live in [docs/legal/](docs/legal/). The same 
 
 Shops are licensed through Platform. See [docs/platform-licensing.md](docs/platform-licensing.md). WhatsApp setup: [docs/whatsapp-setup.md](docs/whatsapp-setup.md).
 
-## Pricing (decided, not built)
+## Pricing (decided; Free + upgrade built)
 
-These prices and limits are decided but **not enforced** in the app yet. The public landing page and the published Terms show these prices (updated 18 November 2026). Prices are in Ghana cedis and **do not include VAT**. The full plan (PlanCatalog rules, implementation order, risks, and how this works with Platform) is in [.cursor/skills/needlebase-plans/SKILL.md](.cursor/skills/needlebase-plans/SKILL.md).
+These prices and limits are decided. **PlanCatalog** maps plan codes to entitlements; **staff caps** are enforced on the server (invite/accept/reactivate). **Free**, **upgrade from Free**, **export/usage display** and **paid emails** (steps 1–6) are built. **Step 7** is in progress: PDF receipts, customer email and profit/monthly reports are built; **photos next via Cloudflare R2**. The public landing page and the published Terms show these prices (updated 18 November 2026). Prices are in Ghana cedis and **do not include VAT**. The full plan (PlanCatalog rules, implementation order, risks, and how this works with Platform) is in [.cursor/skills/needlebase-plans/SKILL.md](.cursor/skills/needlebase-plans/SKILL.md).
 
 | Plan | Price | Who | What it includes |
 |------|-------|-----|------------------|
@@ -294,7 +294,9 @@ These prices and limits are decided but **not enforced** in the app yet. The pub
 
 A year costs 10 months. There is no free trial and no founding-shop discount. A referral offer is planned. When a paid shop stops paying, the existing read-only lock applies and the shop can still export.
 
-**Not built yet:** the Free phone-only mode (no account); the first paid upload of data already on the phone; server checks for plan limits; usage counters and upgrade prompts; export and "Save a copy"; and the paid-plan emails listed above. Workshop and Production features (photos, PDF receipts, and profit and monthly reports) are also not built, though they are listed on the landing page and in the Terms. Automatic WhatsApp template messages exist in code but are **not** a sold plan feature until Meta verifies the business.
+**Built (25 Nov 2026):** PlanCatalog; server staff caps; Free phone-only mode (no account, local counters, Save a copy, welcome-path diction); upgrading from Free (licence key, keep local records, first sync, resume-safe); export and usage display (License plan/staff meters, paid/lapsed export, Free `7/10` meters, shop phone on receipts).
+
+**Not built yet:** upgrade prompts beyond License/usage. Workshop step 7: PDF receipts and profit/monthly reports are built (reports show money in and owed; NeedleBase records no costs yet); photos (Cloudflare R2) not started — still listed on the landing page and in the Terms. Automatic WhatsApp template messages exist in code but are **not** a sold plan feature until Meta verifies the business.
 
 ## Further documentation
 
@@ -308,5 +310,5 @@ A year costs 10 months. There is no free trial and no founding-shop discount. A 
 | [docs/whatsapp-setup.md](docs/whatsapp-setup.md) | Tap-to-send and automatic WhatsApp setup |
 | [docs/legal/](docs/legal/) | Privacy Policy, Terms, and internal legal notes |
 | [docs/landing-photos/README.md](docs/landing-photos/README.md) | Landing-page photo sources |
-| [.cursor/skills/needlebase-plans/SKILL.md](.cursor/skills/needlebase-plans/SKILL.md) | Decided plans, limits and the implementation order (not built) |
+| [.cursor/skills/needlebase-plans/SKILL.md](.cursor/skills/needlebase-plans/SKILL.md) | Decided plans, limits and the implementation order (PlanCatalog + staff caps built; Free not yet) |
 | [.cursor/skills/](.cursor/skills/) | Agent skills and standing rules |

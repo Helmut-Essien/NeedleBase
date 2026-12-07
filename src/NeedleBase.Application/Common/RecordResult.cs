@@ -34,8 +34,34 @@ public enum RecordError
     PaymentOrderLocked,
     /// <summary>Only the owner or a manager can record or void payments.</summary>
     PaymentForbidden,
+    /// <summary>No such expense in this shop.</summary>
+    ExpenseNotFound,
+    /// <summary>Same expense id already saved with different content.</summary>
+    ExpenseConflict,
+    /// <summary>Amount, category, date, note or void reason not acceptable.</summary>
+    ExpenseInvalid,
+    /// <summary>Only the owner or a manager can see or record expenses.</summary>
+    ExpenseForbidden,
+    /// <summary>Expenses aren't on this plan (Starter, trial, unknown plan).</summary>
+    ExpensesNotAllowed,
+    /// <summary>The linked order isn't an order of this shop.</summary>
+    ExpenseOrderInvalid,
+    /// <summary>List filter not acceptable (month, category).</summary>
+    ExpenseFilterInvalid,
+    /// <summary>Only the owner or a manager can see money owed.</summary>
+    MoneyForbidden,
+    /// <summary>Who-owes-me list filter not acceptable (age, status, sort, amount).</summary>
+    MoneyFilterInvalid,
+    /// <summary>Statements and office extras aren't on this plan (Workshop and above).</summary>
+    OfficeToolsNotAllowed,
     /// <summary>The shop's license has lapsed past its grace period: new changes are paused (viewing still works).</summary>
-    SubscriptionReadOnly
+    SubscriptionReadOnly,
+    /// <summary>Free on this phone: lifetime customer cap reached (deletes do not free a slot).</summary>
+    FreeCustomerLimit,
+    /// <summary>Free on this phone: lifetime order cap reached (deletes do not free a slot).</summary>
+    FreeOrderLimit,
+    /// <summary>PDF receipts aren't on this plan (Workshop and above).</summary>
+    PdfReceiptsNotAllowed
 }
 
 /// <summary>A failure without a value type; converts to any <see cref="RecordResult{T}"/>.</summary>

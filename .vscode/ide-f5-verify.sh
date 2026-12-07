@@ -23,7 +23,7 @@ LAUNCH="$ROOT/.vscode/launch.json"
 # (the reverse target). NEEDLEBASE_DEVICE / local.env only influence preflight
 # when exactly one phone is connected.
 DEVICE=""
-API_DLL="$ROOT/src/NeedleBase.Api/bin/Debug/net9.0/NeedleBase.Api.dll"
+API_DLL="$ROOT/src/NeedleBase.Api/bin/Debug/net10.0/NeedleBase.Api.dll"
 API_CWD="$ROOT/src/NeedleBase.Api"
 PIDFILE="$ROOT/.vscode/api-dev.pid"
 LOG="$ROOT/.vscode/api-dev.log"
@@ -61,7 +61,7 @@ assert mobile["preLaunchTask"] == "maui: Build", (
     "MAUI extension requires preLaunchTask exactly 'maui: Build'; got %r" % mobile.get("preLaunchTask")
 )
 assert mobile["postDebugTask"] == "mobile: stop"
-assert mobile.get("targetFramework") == "net9.0-android"
+assert mobile.get("targetFramework") == "net10.0-android"
 assert mobile.get("project", "").endswith("src/NeedleBase.Mobile/NeedleBase.Mobile.csproj"), mobile.get("project")
 assert "device" not in mobile, "USB launch must not pin a serial; it uses the single connected phone"
 assert mobile.get("connectionType") == "usb"
@@ -69,7 +69,7 @@ assert mobile.get("connectionType") == "usb"
 emu = configs["Mobile (Android Emulator)"]
 assert emu["type"] == "maui"
 assert emu.get("device") == "emulator-5554"
-assert emu.get("targetFramework") == "net9.0-android"
+assert emu.get("targetFramework") == "net10.0-android"
 assert emu.get("project", "").endswith("src/NeedleBase.Mobile/NeedleBase.Mobile.csproj"), emu.get("project")
 assert emu["preLaunchTask"] == "maui: Build", (
     "MAUI extension requires preLaunchTask exactly 'maui: Build'; got %r" % emu.get("preLaunchTask")
@@ -117,11 +117,11 @@ done
 curl -sf http://127.0.0.1:5036/health/ready >/dev/null
 echo "Api healthy"
 
-echo "===== Mobile deploy (net9.0-android Debug → $DEVICE) ====="
+echo "===== Mobile deploy (net10.0-android Debug → $DEVICE) ====="
 # Closest CLI equivalent to maui debugger deploy after 'maui: Build'
 dotnet build "$ROOT/src/NeedleBase.Mobile/NeedleBase.Mobile.csproj" \
   -t:Run \
-  -f net9.0-android \
+  -f net10.0-android \
   -p:Configuration=Debug \
   -p:AdbTarget="-s ${DEVICE}" \
   -p:AndroidSdkDirectory="${HOME}/Android/Sdk" \

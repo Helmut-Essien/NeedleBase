@@ -13,6 +13,6 @@ public static class AuthPrompts
     public static Task<bool> OtherAccountAsync(int pending)
     {
         var (title, message, accept, cancel) = OtherAccountText(pending);
-        return MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(title, message, accept, cancel));
+        return MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlertAsync(title, message, accept, cancel));
     }
 }
