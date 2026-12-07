@@ -4711,3 +4711,42 @@ Postgres on port 5435 was already up (`needlebase-postgres-1`); this run did not
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the download was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: morning view M1–M2, only when the user asks.
+
+## Ralph Balanced — M1–M2 slice (morning view) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `4129442` at start; working tree was the uncommitted M1–M2 slice (24 modified + untracked `_MorningList.cshtml`). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (one dashboard summary runs several capped queries plus the existing who-owes aggregate). No benchmark project (`*Bench*` search empty), so the perf gate is N/A. The review made no code changes.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:32.34). Ended 2026-12-07T10:43:22Z |
+| Lint | PASS | No separate formatter (`dotnet format` is not enforced). The enforced warning gate is `-warnaserror` on that build: 0 warnings. No shell scripts in the slice. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,005 tests, 0 failed (Domain 116, Application 577, Web 403, Mobile 466, Api 443) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `DashboardService.TakeAsync`, `OwnWork`, `Index.cshtml.cs` URLs | — | Lists order on columns, then `Take(5)`, then map in memory. Fittings stay shop-wide. Ready is Owner/Manager and OfficeTools |
+| 2 Edge cases | PASS | Read null-vs-empty gating; `DashboardApiTests` morning facts | P3 owing-fail, P3 tailor count | Cap, other shop, collected-today, ready sort, lapse, and bad fitting dates are covered |
+| 3 Security | PASS | `git diff` secrets scan; read see-all URL builders | — | Scan matched only the fixture name "Yaw Secret". See-all paths are fixed `/Orders` URLs plus an invariant date |
+| 4 Senior | PASS | Read DTO, DI, fitting binder | — | Additive summary fields, no migration. `FittingFrom`/`FittingTo` sit at the end of `OrderQuery` |
+| 5 UI | PASS | Read `Index.cshtml`, `_MorningList.cshtml`, `site.css:537-544` | P3 grid, P3 ready sort | Empty copy and the Workshop note are covered by render tests. A live browser click was not run |
+
+### Findings
+- No P0, P1, or P2. No code change in this review.
+- **Dismissed:** fittings today and ready-not-collected are null when `OfficeTools` is false (`DashboardService.cs:105-117`), so the page shows "More on the Workshop plan" (`Index.cshtml.cs:40-51`) rather than an empty list. Top owing stays for Owner/Manager on Starter (`:119-124`); web-plan §6 keeps it because Who owes me already shipped on Starter.
+- **Dismissed:** a tailor's due-today and overdue rows use `OwnWork` (`DashboardService.cs:97-101`, `:142-153`). Fittings use the open query, shop-wide. See all adds `assigned=me` only for due today and overdue (`Index.cshtml.cs:59-62`, `:111-115`).
+- **Dismissed:** fitting from/to is a list filter on the shared binder. A reversed pair is 400 (`OrdersController.cs:181-183`). The orders page drops a reversed pair the same way it drops reversed created dates. Starter can use the filter; only the dashboard block is the office extra.
+- **Dismissed:** a lapsed shop can still GET the summary, and `OfficeTools` stays true because entitlements come from the stored plan. `Morning_workshop_blocks_follow_the_plan_and_stay_visible_when_lapsed` covers it.
+- **Dismissed:** Due next and recent payments stay their own HTTP calls. The one new call is the morning lists plus top owing. The phone app is unchanged. No new POST, so antiforgery does not apply.
+- **Dismissed:** secrets scan of the slice diff matched only the fixture name "Yaw Secret". Test doubles use the existing fixture password and `licenses.Protect("NB-TEST-KEY")`.
+- **Recorded (P3):** Ready "See all" is `/Orders?status=Ready` (`Index.cshtml.cs:62`). The orders list has no oldest-modified sort, so that page is not the same order as the dashboard list. `ReadyAtUtc` is still the later staff-plan field (`DashboardService.cs:113`).
+- **Recorded (P3):** the Overdue count stays shop-wide (`DashboardService.cs:96`) while a tailor's list is their own orders, so the number and the list can disagree.
+- **Recorded (P3):** from 1200px a tailor has two columns in the three-column `.nb-morning` grid (`site.css:542-544`), so those tracks use two thirds of the width.
+- **Recorded (P3):** a failed `TopOwingAsync` is stored as an empty list (`DashboardService.cs:123`), which the page renders as "No one owes you money right now." The only Fail for a manager is role-forbidden, and this path runs only when the caller can manage money. A throw inside the owing aggregate fails the whole summary.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after the slice commit `ffa7869`: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the dashboard was not clicked in a browser. Slice committed `ffa7869` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: reports R1–R6, only when the user asks.
