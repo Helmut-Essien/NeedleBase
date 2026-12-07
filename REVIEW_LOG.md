@@ -4616,3 +4616,32 @@ No temporary files, no `.cursor/ralph/` sentinel, and this run did not start or 
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the confirm post was not clicked in a browser. Slice committed `b35253f` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O4 (Orders CSV), only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed O3 commits — 7 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`, ahead 2; working tree clean. Unpushed range `origin/PlanNameCatalogue..HEAD` = `b35253f` (O3 slice, 24 files) + `53d07fd` (review record). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (unchanged: up to 100 sequential `OrderService` writes). `*Bench*` search still empty.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:25) |
+| Lint | PASS | Same build, `-warnaserror`, 0 warnings. No shell scripts in the range. `dotnet format` is not enforced. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,992 tests, 0 failed (Domain 116, Application 577, Web 396, Mobile 466, Api 437) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs | PASS | `Index.cshtml:159` form has no `nb-no-print`; the toolbar at `:164` does; the table partial stays inside the form. `RenderTests.cs:194-198` asserts that split. F1 from the slice review remains fixed |
+| 2 Edge cases | PASS | `BulkOrderRules.Normalize` still counts duplicates toward 100 and returns before any write; terminal and same-status skips are unchanged |
+| 3 Security | PASS | Web `CanEditOrders` and `OrderEditor.CanEdit` both call `PaymentRules.CanManage` (`Owner` or `Manager`, `PaymentRules.cs:79`). Diff secrets scan hit only the test double `Email:Password` = `not-a-real-password` in `OrderBulkApiTests`. Web JSON uses `JsonSerializerDefaults.Web` (camelCase) |
+| 4 Senior | PASS | `order.bulk_changed` still has display "Changed several orders" and sits under the `order.` group (`AuditActions.cs:24`, `:107`, `:190`). No migration |
+| 5 UI | PASS | Print fix still in the committed view. Confirm remains a second post. A live browser click was not run |
+
+### Findings
+- None new. Slice-review dismissals and the two P3 notes stand.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 2 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the confirm post was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: O4 (Orders CSV), only when the user asks.
