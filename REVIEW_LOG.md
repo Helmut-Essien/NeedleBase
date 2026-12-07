@@ -4750,3 +4750,32 @@ Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the dashboard was not clicked in a browser. Slice committed `ffa7869` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: reports R1–R6, only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed M1–M2 commits — 7 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`, ahead 2; working tree clean. Unpushed range `origin/PlanNameCatalogue..HEAD` = `ffa7869` (M1–M2 slice) + `5d998cd` (review record). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (unchanged: one dashboard summary runs several capped queries plus the existing who-owes aggregate). `*Bench*` search still empty. No code change in this re-verify.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:18.03). Ended 2026-12-07T10:51:30Z |
+| Lint | PASS | Same build, `-warnaserror`, 0 warnings. No shell scripts in the range. `dotnet format` is not enforced. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,005 tests, 0 failed (Domain 116, Application 577, Web 403, Mobile 466, Api 443) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs | PASS | `TakeAsync` orders columns, then `Take(ListCap)`, then maps in memory (`DashboardService.cs:155-171`). `OwnWork` is only the due-today and overdue queries (`:97-101`, `:142-153`). Fittings use the open query (`:109-110`). Ready runs only when `officeTools` and `canManage` (`:107-116`) |
+| 2 Edge cases | PASS | Starter gets null fittings and ready (`:105-106`, `:135-136`). Cap is `ListCap` 5 (`:23`, `:169`). A blank tailor id matches nothing (`:150-151`). Reversed fitting dates are 400 (`OrdersController.cs:181-183`). The orders page drops a reversed pair (`Index.cshtml.cs:389-394`). `FilteredOrders` applies the fitting window (`OrderService.cs:245-252`) |
+| 3 Security | PASS | Diff scan of `origin/PlanNameCatalogue..HEAD` matched only the fixture name "Yaw Secret". See-all URLs are fixed `/Orders` paths plus an invariant date (`Index.cshtml.cs:59-62`, `:111-115`). `SubscriptionWriteGuard.cs:23` allows GET, so a lapsed shop can still load the summary. No migration in the range |
+| 4 Senior | PASS | `GET api/dashboard/summary` is unchanged as a route (`DashboardController.cs:21-24`). `FittingFrom` and `FittingTo` are the last optional fields on `OrderQuery`. No new POST |
+| 5 UI | PASS | `.nb-morning` is one column, two from 768px, three from 1200px (`site.css:537-544`). Empty copy and the Workshop note are in `Index.cshtml.cs:40-57` and `Index.cshtml:69-73`. A live browser click was not run |
+
+### Findings
+- None new. Slice-review dismissals and the four P3 notes stand (Ready see-all is not oldest-modified; the overdue count stays shop-wide for a tailor; a tailor's two columns sit in the three-column grid; a failed who-owes result is an empty list).
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the dashboard was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: reports R1–R6, only when the user asks.
