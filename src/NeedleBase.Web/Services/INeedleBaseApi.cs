@@ -132,6 +132,9 @@ public interface INeedleBaseApi
     /// <summary>Owner/Manager on Workshop+: one month's money and orders (<c>yyyy-MM</c>, blank = this month).</summary>
     Task<ApiResult<MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken cancellationToken = default);
 
+    /// <summary>Owner/Manager on Workshop+: money, orders and garments for an Accra date range (<c>yyyy-MM-dd</c>).</summary>
+    Task<ApiResult<RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken cancellationToken = default);
+
     /// <summary>Expenses (Owner/Manager on a plan with reports): a page plus totals over the whole filter.</summary>
     Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseListResponse>> GetExpensesAsync(
         NeedleBase.Application.Contracts.Expenses.ExpenseListQuery query, CancellationToken cancellationToken = default);

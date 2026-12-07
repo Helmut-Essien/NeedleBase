@@ -109,3 +109,126 @@ public sealed record MonthlyReportDto(
     /// <summary>True when nothing happened in the month (no payments, no orders created, no expenses).</summary>
     public bool IsEmpty => PaymentCount == 0 && OrdersTaken == 0 && OrdersCancelled == 0 && ExpenseCount == 0;
 }
+
+/// <summary>Totals for a date range (and for the same-length period before it).</summary>
+public sealed record RangeTotalsDto(
+    decimal MoneyIn,
+    decimal Spent,
+    int PaymentCount,
+    int ExpenseCount,
+    int OrdersTaken,
+    decimal OrdersTakenValue,
+    decimal StillOwed)
+{
+    public decimal Profit => MoneyIn - Spent;
+    public bool IsLoss => Profit < 0;
+    public string MoneyInDisplay => Money.Format(MoneyIn);
+    public string SpentDisplay => Money.Format(Spent);
+    public string ProfitLabel => IsLoss ? "Loss" : "Profit";
+    public string ProfitDisplay => Money.Format(Math.Abs(Profit));
+    public string StillOwedDisplay => Money.Format(StillOwed);
+    public string OrdersTakenValueDisplay => Money.Format(OrdersTakenValue);
+}
+
+/// <summary>One calendar month inside a range. Money and orders cover only the days of that month that are in the range.</summary>
+public sealed record RangeMonthRowDto(
+    string Month,
+    string Label,
+    decimal MoneyIn,
+    decimal Spent,
+    int OrdersTaken,
+    decimal StillOwed,
+    IReadOnlyList<MethodTotalDto> ByMethod,
+    IReadOnlyList<CategoryTotalDto> SpentByCategory)
+{
+    public decimal Profit => MoneyIn - Spent;
+    public bool IsLoss => Profit < 0;
+    public string MoneyInDisplay => Money.Format(MoneyIn);
+    public string SpentDisplay => Money.Format(Spent);
+    public string ProfitLabel => IsLoss ? "Loss" : "Profit";
+    public string ProfitDisplay => Money.Format(Math.Abs(Profit));
+    public string StillOwedDisplay => Money.Format(StillOwed);
+}
+
+/// <summary>Pieces and value of one garment type, from orders taken in the range (cancelled excluded).</summary>
+public sealed record GarmentStatDto(string Template, int Pieces, decimal Value)
+{
+    public string Name => Domain.Enums.GarmentTemplate.DisplayName(Template);
+    public decimal AveragePrice => Pieces == 0 ? 0m : decimal.Round(Value / Pieces, 2, MidpointRounding.AwayFromZero);
+    public string ValueDisplay => Money.Format(Value);
+    public string AveragePriceDisplay => Money.Format(AveragePrice);
+}
+
+/// <summary>
+/// Orders in the range. <see cref="Collected"/> and <see cref="AverageDaysToCollected"/> stay null until orders
+/// record when they were collected (<c>CollectedAtUtc</c>, staff plan).
+/// </summary>
+public sealed record OrderStatsDto(int Taken, decimal TakenValue, int Cancelled, int? Collected, decimal? AverageDaysToCollected)
+{
+    public decimal AverageOrderValue => Taken == 0 ? 0m : decimal.Round(TakenValue / Taken, 2, MidpointRounding.AwayFromZero);
+    public string AverageOrderValueDisplay => Money.Format(AverageOrderValue);
+}
+
+/// <summary>
+/// Any-period report (web-reports R2). Same money rules as the monthly report. Still owed is the balance at the
+/// end of the period (and at each month end), not "still owed today on orders taken in the month".
+/// </summary>
+public sealed record RangeReportDto(
+    DateOnly From,
+    DateOnly To,
+    string Label,
+    RangeTotalsDto Totals,
+    IReadOnlyList<RangeMonthRowDto> Months,
+    IReadOnlyList<MethodTotalDto> ByMethod,
+    IReadOnlyList<CategoryTotalDto> SpentByCategory,
+    IReadOnlyList<GarmentStatDto> Garments,
+    OrderStatsDto Orders,
+    RangeTotalsDto? PreviousPeriod)
+{
+    public bool IsEmpty => Totals.PaymentCount == 0 && Totals.OrdersTaken == 0 && Orders.Cancelled == 0 && Totals.ExpenseCount == 0;
+    public bool HasExpenses => Totals.ExpenseCount > 0;
+    public string ProfitNote => HasExpenses
+        ? NeedleBase.Application.Reports.ReportRules.RangeProfitNote
+        : NeedleBase.Application.Reports.ReportRules.RangeNoExpensesNote;
+
+    public string MoneyChangeDisplay => Change(Totals.MoneyIn, PreviousPeriod?.MoneyIn, money: true);
+    public string SpentChangeDisplay => Change(Totals.Spent, PreviousPeriod?.Spent, money: true);
+    public string ProfitChangeDisplay => Change(Totals.Profit, PreviousPeriod?.Profit, money: true);
+    public string OwedChangeDisplay => Change(Totals.StillOwed, PreviousPeriod?.StillOwed, money: true);
+    public string OrdersChangeDisplay => Change(Totals.OrdersTaken, PreviousPeriod?.OrdersTaken, money: false);
+
+    /// <summary>"GH₵ 20.00 more than the previous 3 months", "… less than …", or "Same as the previous period".</summary>
+    public string Change(decimal current, decimal? previous, bool money)
+    {
+        if (previous is not { } before)
+        {
+            return string.Empty;
+        }
+
+        var diff = current - before;
+        if (diff == 0)
+        {
+            return "Same as the previous period";
+        }
+
+        var n = Math.Max(1, Months.Count);
+        var unit = n == 1 ? "month" : "months";
+        var amount = money
+            ? Money.Format(Math.Abs(diff))
+            : Math.Abs(diff).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        return diff > 0
+            ? $"{amount} more than the previous {n} {unit}"
+            : $"{amount} less than the previous {n} {unit}";
+    }
+
+    /// <summary>This method's share of money in, or "0%" when nothing came in.</summary>
+    public string ShareDisplay(MethodTotalDto method)
+    {
+        if (Totals.MoneyIn <= 0)
+        {
+            return "0%";
+        }
+
+        return (method.Amount / Totals.MoneyIn).ToString("0%", System.Globalization.CultureInfo.GetCultureInfo("en-GH"));
+    }
+}

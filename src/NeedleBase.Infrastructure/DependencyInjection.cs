@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<Licensing.LicenseService>();
         services.AddScoped<Licensing.BusinessExportService>();
         services.AddScoped<Reports.MonthlyReportService>();
+        services.AddScoped<Reports.RangeReportService>();
         services.AddHostedService<Licensing.LicenseRecheckWorker>();
 
         var connectionString = DatabaseConnection.Build(configuration);

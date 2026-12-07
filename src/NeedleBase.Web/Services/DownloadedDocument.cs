@@ -14,6 +14,7 @@ public sealed record DownloadedDocument(byte[] Bytes, string FileName, string Co
         {
             "text/csv" => DocumentFiles.CsvContentType,
             "application/pdf" => DocumentFiles.PdfContentType,
+            "application/zip" => DocumentFiles.ZipContentType,
             _ => "application/octet-stream",
         };
     }

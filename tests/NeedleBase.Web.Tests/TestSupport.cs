@@ -148,6 +148,10 @@ public sealed class FakeApi : INeedleBaseApi
     public Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseDto>> VoidExpenseAsync(string id, NeedleBase.Application.Contracts.Expenses.VoidExpenseRequest r, CancellationToken c = default)
     { Calls.Enqueue("void-expense:" + id); return Task.FromResult(VoidExpense(id, r)); }
     public Task<ApiResult<NeedleBase.Application.Contracts.Reports.MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken c = default) { Calls.Enqueue("report:" + month); return Task.FromResult(MonthlyReport(month)); }
+    public Func<string, string, ApiResult<NeedleBase.Application.Contracts.Reports.RangeReportDto>> RangeReport { get; set; } =
+        (from, to) => ApiResult<NeedleBase.Application.Contracts.Reports.RangeReportDto>.Ok(Data.Range(from, to));
+    public Task<ApiResult<NeedleBase.Application.Contracts.Reports.RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken c = default)
+    { Calls.Enqueue("range:" + from + ":" + to); return Task.FromResult(RangeReport(from, to)); }
     // Web create forms (WC1): write calls, captured for assertions.
     public ConcurrentQueue<CreateCustomerRequest> CreatedCustomers { get; } = new();
     public ConcurrentQueue<CreateOrderRequest> CreatedOrders { get; } = new();
@@ -235,6 +239,21 @@ public static class Data
                 new(200m, "Cash", new DateTimeOffset(2026, 11, 12, 10, 0, 0, TimeSpan.Zero)),
                 new(150m, "Cash", new DateTimeOffset(2026, 10, 5, 10, 0, 0, TimeSpan.Zero))
             ]);
+
+    /// <summary>A range with one order, one payment, one expense and a Slit &amp; kaba line, dated on <paramref name="from"/>.</summary>
+    public static NeedleBase.Application.Contracts.Reports.RangeReportDto Range(string from, string to)
+    {
+        var start = DateOnly.ParseExact(from, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var end = DateOnly.ParseExact(to, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var at = new DateTimeOffset(start.Year, start.Month, start.Day, 9, 0, 0, TimeSpan.Zero);
+        return NeedleBase.Application.Reports.RangeReportCalculator.Build(
+            start,
+            end,
+            [new("New", 300m, at, 100m, "o1")],
+            [new(100m, "Cash", at, false, "o1")],
+            [new(40m, "Materials", start, false)],
+            [new("slit_and_kaba", 2, 150m, at, "New")]);
+    }
 
     public static NeedleBase.Application.Contracts.Expenses.ExpenseDto Expense(string id, decimal amount = 120m, string category = "Materials",
         string? orderId = null, string? orderRef = null) =>

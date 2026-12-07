@@ -44,6 +44,16 @@ public static class ReportRules
     /// <summary>Shown with the profit figure when the month has no expenses.</summary>
     public const string NoExpensesNote = "No expenses recorded this month, so profit equals money in.";
 
+    /// <summary>Profit note for a date range that has expenses.</summary>
+    public const string RangeProfitNote =
+        "Profit is money in minus the expenses you recorded for this period. Money still owed and costs you haven't recorded aren't counted.";
+
+    /// <summary>Profit note for a date range with no expenses.</summary>
+    public const string RangeNoExpensesNote = "No expenses recorded in this period, so profit equals money in.";
+
+    /// <summary>Shown under the range figures. Records are not a tax return (Terms 4.8).</summary>
+    public const string RecordsNote = "These are your shop's records, not a tax return.";
+
     public static string ProfitNoteFor(bool hasExpenses) => hasExpenses ? ProfitNote : NoExpensesNote;
 
     public static readonly DateOnly EarliestMonth = new(2020, 1, 1);
@@ -147,14 +157,17 @@ public static class ReportRules
         $"{from.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GH"))} to {to.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GH"))}";
 }
 
-/// <summary>An order created in the report window. <see cref="PaidToDate"/> = all its non-voided payments, any date.</summary>
-public sealed record ReportOrderRow(string Status, decimal TotalAmount, DateTimeOffset CreatedAtUtc, decimal PaidToDate);
+/// <summary>An order created in the report window. <see cref="PaidToDate"/> = all its non-voided payments, any date. <see cref="Id"/> links payments for "still owed at month end".</summary>
+public sealed record ReportOrderRow(string Status, decimal TotalAmount, DateTimeOffset CreatedAtUtc, decimal PaidToDate, string? Id = null);
 
-/// <summary>A non-voided payment recorded in the report window.</summary>
-public sealed record ReportPaymentRow(decimal Amount, string Method, DateTimeOffset RecordedAtUtc);
+/// <summary>A payment. Voided rows are ignored by the totals; the accountant pack still lists them.</summary>
+public sealed record ReportPaymentRow(decimal Amount, string Method, DateTimeOffset RecordedAtUtc, bool IsVoided = false, string? OrderId = null);
 
 /// <summary>An expense dated in the report window (Accra date paid). Voided rows are ignored by the calculator.</summary>
 public sealed record ReportExpenseRow(decimal Amount, string Category, DateOnly SpentOn, bool IsVoided);
+
+/// <summary>One garment line. Counted only when its order was created in the range and is not cancelled.</summary>
+public sealed record ReportLineRow(string GarmentTemplate, int Quantity, decimal UnitPrice, DateTimeOffset OrderCreatedAtUtc, string OrderStatus);
 
 /// <summary>
 /// Pure month maths shared by the Api (Postgres rows) and the phone (SQLite rows), so both show the same numbers.
@@ -177,44 +190,27 @@ public static class MonthlyReportCalculator
             .Select(i => month.AddMonths(i - (ReportRules.TrendMonths - 1)))
             .ToList();
 
-        var orderList = orders.Select(o => (Month: ReportRules.MonthOf(o.CreatedAtUtc), Row: o)).ToList();
-        var paymentList = payments.Select(p => (Month: ReportRules.MonthOf(p.RecordedAtUtc), Row: p)).ToList();
-        var expenseList = (expenses ?? [])
-            .Where(e => !e.IsVoided)
-            .Select(e => (Month: ReportRules.FirstOfMonth(e.SpentOn), Row: e))
-            .ToList();
+        var orderList = orders.ToList();
+        var paymentList = payments.ToList();
+        var expenseList = (expenses ?? []).ToList();
 
+        // Each trend month is one call of the range core, so a full month cannot drift from the range report.
         var trend = months.Select(m =>
         {
-            var takenInMonth = orderList.Where(o => o.Month == m && o.Row.Status != OrderStatus.Cancelled).Select(o => o.Row).ToList();
+            var slice = RangeReportCalculator.Of(m, LastDay(m), orderList, paymentList, expenseList);
             return new MonthTrendDto(
                 ReportRules.Key(m),
                 ReportRules.Label(m),
-                paymentList.Where(p => p.Month == m).Sum(p => p.Row.Amount),
-                takenInMonth.Count,
-                takenInMonth.Sum(o => o.TotalAmount),
-                expenseList.Where(e => e.Month == m).Sum(e => e.Row.Amount));
+                slice.MoneyIn,
+                slice.OrdersTaken,
+                slice.OrdersTakenValue,
+                slice.Spent);
         }).ToList();
 
-        var monthExpenses = expenseList.Where(e => e.Month == month).Select(e => e.Row).ToList();
-        var byCategory = monthExpenses
-            .GroupBy(e => ExpenseCategory.IsValid(e.Category) ? e.Category : ExpenseCategory.Other)
-            .Select(g => new CategoryTotalDto(g.Key, g.Sum(e => e.Amount), g.Count()))
-            .OrderByDescending(t => t.Total)
-            .ThenBy(t => CategoryOrder(t.Category))
-            .ToList();
-
-        var monthPayments = paymentList.Where(p => p.Month == month).Select(p => p.Row).ToList();
-        var monthOrders = orderList.Where(o => o.Month == month).Select(o => o.Row).ToList();
+        var chosen = RangeReportCalculator.Of(month, LastDay(month), orderList, paymentList, expenseList);
+        var monthOrders = orderList.Where(o => ReportRules.MonthOf(o.CreatedAtUtc) == month).ToList();
         var taken = monthOrders.Where(o => o.Status != OrderStatus.Cancelled).ToList();
         var owing = taken.Select(o => o.TotalAmount - o.PaidToDate).Where(left => left > 0).ToList();
-
-        var byMethod = monthPayments
-            .GroupBy(p => PaymentMethod.IsValid(p.Method) ? p.Method : PaymentMethod.Other)
-            .Select(g => new MethodTotalDto(g.Key, g.Sum(p => p.Amount), g.Count()))
-            .OrderBy(t => MethodOrder(t.Method))
-            .ToList();
-
         var byStatus = OrderStatus.All
             .Select(s => new StatusCountDto(s, monthOrders.Count(o => o.Status == s)))
             .ToList();
@@ -225,39 +221,23 @@ public static class MonthlyReportCalculator
             IsCurrentMonth: month == current,
             PreviousMonth: month > ReportRules.EarliestMonth ? ReportRules.Key(month.AddMonths(-1)) : null,
             NextMonth: month < current ? ReportRules.Key(month.AddMonths(1)) : null,
-            MoneyReceived: trend[^1].MoneyReceived,
-            PaymentCount: monthPayments.Count,
+            MoneyReceived: chosen.MoneyIn,
+            PaymentCount: chosen.PaymentCount,
             PreviousMoneyReceived: trend.Count >= 2 ? trend[^2].MoneyReceived : 0m,
-            ByMethod: byMethod,
-            OrdersTaken: taken.Count,
-            OrdersTakenValue: taken.Sum(o => o.TotalAmount),
+            ByMethod: chosen.ByMethod,
+            OrdersTaken: chosen.OrdersTaken,
+            OrdersTakenValue: chosen.OrdersTakenValue,
             StillOwed: owing.Sum(),
             OrdersStillOwing: owing.Count,
-            OrdersCancelled: monthOrders.Count(o => o.Status == OrderStatus.Cancelled),
+            OrdersCancelled: chosen.Cancelled,
             OrdersByStatus: byStatus,
             Trend: trend,
-            Spent: trend[^1].Spent,
-            ExpenseCount: monthExpenses.Count,
+            Spent: chosen.Spent,
+            ExpenseCount: chosen.ExpenseCount,
             PreviousSpent: trend.Count >= 2 ? trend[^2].Spent : 0m,
-            SpentByCategory: byCategory);
+            SpentByCategory: chosen.ByCategory);
     }
 
-    private static int CategoryOrder(string category)
-    {
-        var i = ExpenseCategory.All.ToList().IndexOf(category);
-        return i < 0 ? ExpenseCategory.All.Count : i;
-    }
-
-    private static int MethodOrder(string method)
-    {
-        for (var i = 0; i < PaymentMethod.All.Count; i++)
-        {
-            if (PaymentMethod.All[i] == method)
-            {
-                return i;
-            }
-        }
-
-        return PaymentMethod.All.Count;
-    }
+    private static DateOnly LastDay(DateOnly month) =>
+        new(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
 }

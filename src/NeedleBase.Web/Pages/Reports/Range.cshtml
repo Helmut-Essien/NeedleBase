@@ -1,0 +1,180 @@
+@page
+@model NeedleBase.Web.Pages.Reports.RangeModel
+@using System.Globalization
+@using NeedleBase.Application.Reports
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = "Reports";
+}
+<h1 class="nb-page-title">Reports</h1>
+<partial name="_ReportTabs" model="@("range")" />
+<p class="nb-meta">Any period, up to 24 months (Accra time).</p>
+<partial name="_PageState" model="Model" />
+
+@if (Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.Reports(User.Role())" />
+}
+
+@if (Model.RangeError is { } rangeError)
+{
+    <p class="alert alert-danger" role="alert">@rangeError</p>
+}
+
+<form method="get" class="nb-section d-flex flex-wrap align-items-end gap-2" role="search">
+    <div>
+        <label class="form-label" for="preset">Period</label>
+        <select class="form-select" id="preset" name="preset">
+            @foreach (var option in ReportPresets.All)
+            {
+                if (Model.Preset == option.Value)
+                {
+                    <option value="@option.Value" selected>@option.Label</option>
+                }
+                else
+                {
+                    <option value="@option.Value">@option.Label</option>
+                }
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label" for="from">From</label>
+        <input class="form-control" type="date" id="from" name="from" value="@Model.From" />
+    </div>
+    <div>
+        <label class="form-label" for="to">To</label>
+        <input class="form-control" type="date" id="to" name="to" value="@Model.To" />
+    </div>
+    <button class="btn nb-btn-outline" type="submit">Show</button>
+</form>
+
+@if (Model.Report is { } r)
+{
+    var maxMethod = Math.Max(1m, r.ByMethod.Count == 0 ? 1m : r.ByMethod.Max(m => m.Amount));
+    var maxGarment = Math.Max(1m, r.Garments.Count == 0 ? 1m : r.Garments.Max(g => g.Value));
+    <p class="nb-section-title">@r.Label</p>
+
+    <section aria-labelledby="range-money-heading" class="nb-section">
+        <h2 id="range-money-heading" class="visually-hidden">Money</h2>
+        <div class="nb-range-tiles">
+            <div class="nb-stat nb-money-card"><span class="nb-stat__label">Money in</span><span class="nb-stat__value nb-money">@r.Totals.MoneyInDisplay</span><span class="nb-meta">@r.MoneyChangeDisplay</span></div>
+            <div class="nb-stat nb-money-card"><span class="nb-stat__label">Spent</span><span class="nb-stat__value nb-money">@r.Totals.SpentDisplay</span><span class="nb-meta">@r.SpentChangeDisplay</span></div>
+            <div class="nb-stat nb-money-card"><span class="nb-stat__label">@r.Totals.ProfitLabel</span><span class="nb-stat__value nb-money @(r.Totals.IsLoss ? "nb-loss" : "")">@r.Totals.ProfitDisplay</span><span class="nb-meta">@r.ProfitChangeDisplay</span></div>
+            <div class="nb-stat nb-money-card"><span class="nb-stat__label">Still owed at the end</span><span class="nb-stat__value nb-money">@r.Totals.StillOwedDisplay</span><span class="nb-meta">@r.OwedChangeDisplay</span></div>
+            <div class="nb-stat nb-money-card"><span class="nb-stat__label">Orders taken</span><span class="nb-stat__value">@r.Orders.Taken</span><span class="nb-meta">@r.OrdersChangeDisplay</span></div>
+        </div>
+        <p class="nb-meta mt-2">@r.ProfitNote @ReportRules.RecordsNote</p>
+    </section>
+
+    @if (r.IsEmpty)
+    {
+        <div class="nb-empty"><strong>No payments, expenses or orders in this period.</strong></div>
+    }
+
+    @if (Model.Chart is { } chart)
+    {
+        <div class="nb-range-charts">
+            <section class="nb-card" aria-labelledby="chart-heading">
+                <h2 id="chart-heading" class="nb-section-title">Money in and spent</h2>
+                <svg class="nb-range-chart" viewBox="@chart.ViewBox" preserveAspectRatio="none" role="img" aria-labelledby="chart-heading" focusable="false">
+                    @foreach (var bar in chart.Bars)
+                    {
+                        <rect class="is-in" x="@bar.MoneyX" y="@bar.MoneyY" width="16" height="@bar.MoneyH"><title>@bar.Label money in</title></rect>
+                        <rect class="is-spent" x="@bar.SpentX" y="@bar.SpentY" width="16" height="@bar.SpentH"><title>@bar.Label spent</title></rect>
+                    }
+                    <polyline class="is-profit" points="@chart.ProfitPoints" />
+                </svg>
+                <p class="nb-meta">Green is money in, amber is spent, the line is profit.</p>
+                <details open>
+                    <summary>See the numbers</summary>
+                    <div class="nb-range-scroll">
+                        <table class="table nb-table nb-table--cards">
+                            <caption class="visually-hidden">Money in, spent and profit each month</caption>
+                            <thead><tr><th scope="col">Month</th><th scope="col" class="text-end">Money in</th><th scope="col" class="text-end">Spent</th><th scope="col" class="text-end">Profit</th><th scope="col" class="text-end">Orders</th><th scope="col" class="text-end">Still owed</th></tr></thead>
+                            <tbody>
+                                @foreach (var month in r.Months)
+                                {
+                                    <tr>
+                                        <td data-label="Month">@month.Label</td>
+                                        <td data-label="Money in" class="text-end nb-money">@month.MoneyInDisplay</td>
+                                        <td data-label="Spent" class="text-end nb-money">@month.SpentDisplay</td>
+                                        <td data-label="Profit" class="text-end nb-money @(month.IsLoss ? "nb-loss" : "")">@(month.IsLoss ? "Loss " : "")@month.ProfitDisplay</td>
+                                        <td data-label="Orders" class="text-end">@month.OrdersTaken</td>
+                                        <td data-label="Still owed" class="text-end nb-money">@month.StillOwedDisplay</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+            <section class="nb-card" aria-labelledby="method-heading">
+                <h2 id="method-heading" class="nb-section-title">How customers paid</h2>
+                @if (r.ByMethod.Count == 0)
+                {
+                    <p class="nb-empty">No payments in this period.</p>
+                }
+                else
+                {
+                    <ul class="nb-status-list nb-report-list">
+                        @foreach (var method in r.ByMethod)
+                        {
+                            <li class="is-nonzero d-block">
+                                <span class="d-flex justify-content-between"><span>@method.MethodDisplay (@method.Count)</span><span class="nb-num nb-money">@method.AmountDisplay · @r.ShareDisplay(method)</span></span>
+                                <svg class="nb-report-bar" viewBox="0 0 @maxMethod.ToString(CultureInfo.InvariantCulture) 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect x="0" y="0" width="@method.Amount.ToString(CultureInfo.InvariantCulture)" height="1" /></svg>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+    }
+
+    <section class="nb-card nb-section" aria-labelledby="garments-heading">
+        <h2 id="garments-heading" class="nb-section-title">What sells</h2>
+        @if (r.Garments.Count == 0)
+        {
+            <p class="nb-empty">No garments in this period.</p>
+        }
+        else
+        {
+            <ul class="nb-status-list nb-report-list">
+                @foreach (var garment in r.Garments)
+                {
+                    <li class="is-nonzero d-block">
+                        <span class="d-flex justify-content-between"><span>@garment.Name (@garment.Pieces @(garment.Pieces == 1 ? "piece" : "pieces"))</span><span class="nb-num nb-money">@garment.ValueDisplay</span></span>
+                        <svg class="nb-report-bar" viewBox="0 0 @maxGarment.ToString(CultureInfo.InvariantCulture) 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect x="0" y="0" width="@garment.Value.ToString(CultureInfo.InvariantCulture)" height="1" /></svg>
+                    </li>
+                }
+            </ul>
+            <details open>
+                <summary>See the numbers</summary>
+                <div class="nb-range-scroll">
+                    <table class="table nb-table nb-table--cards">
+                        <caption class="visually-hidden">Garments sold in this period</caption>
+                        <thead><tr><th scope="col">Garment</th><th scope="col" class="text-end">Pieces</th><th scope="col" class="text-end">Value</th><th scope="col" class="text-end">Average price</th></tr></thead>
+                        <tbody>
+                            @foreach (var garment in r.Garments)
+                            {
+                                <tr>
+                                    <td data-label="Garment">@garment.Name</td>
+                                    <td data-label="Pieces" class="text-end">@garment.Pieces</td>
+                                    <td data-label="Value" class="text-end nb-money">@garment.ValueDisplay</td>
+                                    <td data-label="Average price" class="text-end nb-money">@garment.AveragePriceDisplay</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    </section>
+
+    <div class="nb-no-print d-flex flex-wrap gap-2 align-items-center">
+        <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
+        <a class="btn btn-sm nb-btn-outline" asp-page="/Reports/Range" asp-page-handler="Pdf" asp-route-from="@Model.ResolvedFrom" asp-route-to="@Model.ResolvedTo">Download PDF</a>
+        <a class="btn btn-sm nb-btn-outline" asp-page="/Reports/Range" asp-page-handler="Pack" asp-route-from="@Model.ResolvedFrom" asp-route-to="@Model.ResolvedTo">Accountant pack (ZIP)</a>
+    </div>
+    <p class="nb-meta">A PDF summary and spreadsheet files of payments, expenses and orders for this period, to send to your accountant.</p>
+}

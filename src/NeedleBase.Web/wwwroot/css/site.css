@@ -888,6 +888,22 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 .nb-report-bar { display: block; width: 100%; height: 6px; margin-top: 4px; }
 .nb-report-bar rect { fill: var(--nb-brand-primary); }
 .nb-report-bar--spent rect { fill: var(--nb-warning); }
+/* Any period (web-reports R3–R4): tiles in a row from 1200, charts side by side from 768, tables scroll under 768. */
+.nb-range-tiles { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.nb-range-charts { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+.nb-range-scroll { overflow-x: auto; }
+.nb-range-scroll th:first-child, .nb-range-scroll td:first-child { position: sticky; left: 0; background: var(--nb-base); }
+.nb-range-chart { display: block; width: 100%; height: 11rem; }
+.nb-range-chart .is-in { fill: var(--nb-brand-primary); }
+.nb-range-chart .is-spent { fill: var(--nb-warning); }
+.nb-range-chart .is-profit { fill: none; stroke: var(--nb-brand-primary-dark); stroke-width: 2; vector-effect: non-scaling-stroke; }
+@media (min-width: 768px) {
+  .nb-range-tiles { grid-template-columns: 1fr 1fr; }
+  .nb-range-charts { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1200px) {
+  .nb-range-tiles { grid-template-columns: repeat(5, 1fr); }
+}
 
 /* New order form (web-plan WC3): form + summary side by side on wide screens, sticky summary. */
 .nb-order-grid { display: grid; gap: 1rem; align-items: start; }

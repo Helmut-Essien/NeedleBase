@@ -81,6 +81,9 @@ public static class AuditActions
     /// <summary>A PDF document (statement, report, job sheet) was downloaded.</summary>
     public const string PdfDownloaded = "document.pdf_downloaded";
 
+    /// <summary>A date-range report PDF or accountant pack was downloaded (web-reports R5).</summary>
+    public const string ReportDownloaded = "document.report_downloaded";
+
     /// <summary>Security events (sign-in, tokens): Owner only in the activity log.</summary>
     public static bool IsSecurity(string action) => action.StartsWith("auth.", StringComparison.Ordinal);
 
@@ -153,6 +156,7 @@ public static class AuditActions
         ReminderOpened => "Payment reminder opened",
         CsvDownloaded => "Downloaded a CSV file",
         PdfDownloaded => "Downloaded a PDF",
+        ReportDownloaded => "Downloaded a report",
         _ => action
     };
 

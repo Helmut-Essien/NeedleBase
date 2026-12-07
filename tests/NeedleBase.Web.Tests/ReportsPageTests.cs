@@ -7,6 +7,7 @@ using NeedleBase.Application.Reports;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Web.Services;
 using ReportsIndex = NeedleBase.Web.Pages.Reports.IndexModel;
+using ReportsRange = NeedleBase.Web.Pages.Reports.RangeModel;
 
 namespace NeedleBase.Web.Tests;
 
@@ -71,6 +72,69 @@ public class ReportsPageModelTests
         var expired = Pages.With(new ReportsIndex(new FakeApi { MonthlyReport = _ => Data.Problem<MonthlyReportDto>(HttpStatusCode.Unauthorized) }), BusinessRole.Owner);
         Assert.IsType<LocalRedirectResult>(await expired.OnGetAsync(default));
     }
+
+    [Fact]
+    public async Task Last_quarter_preset_asks_for_those_dates()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new ReportsRange(api) { Preset = ReportPresets.LastQuarter }, BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        Assert.True(ReportPresets.TryResolve(
+            ReportPresets.LastQuarter,
+            NeedleBase.Application.Common.BusinessTime.Today(DateTimeOffset.UtcNow),
+            out var from,
+            out var to));
+        var fromText = from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var toText = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"range:{fromText}:{toText}", api.Calls);
+        Assert.NotNull(page.Chart);
+    }
+
+    [Fact]
+    public async Task Bad_dates_make_no_call()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new ReportsRange(api) { From = "2026-12-10", To = "2026-12-01" }, BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        Assert.Empty(api.Calls);
+        Assert.Equal(ReportRules.RangeInvalidMessage, page.RangeError);
+        Assert.Null(page.Report);
+    }
+
+    [Fact]
+    public async Task Tailor_makes_no_range_call()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new ReportsRange(api), BusinessRole.Tailor);
+        await page.OnGetAsync(default);
+        Assert.Empty(api.Calls);
+        Assert.Equal(ReportRules.ForbiddenMessage, page.PageError);
+    }
+
+    [Fact]
+    public async Task Starter_range_shows_upgrade()
+    {
+        var api = new FakeApi
+        {
+            RangeReport = (_, _) => Data.Problem<RangeReportDto>(HttpStatusCode.Forbidden, ReportRules.NotAllowedCode, ReportRules.NotAllowedMessage)
+        };
+        var page = Pages.With(new ReportsRange(api), BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        Assert.True(page.NeedsUpgrade);
+        Assert.Null(page.PageError);
+        Assert.Null(page.Report);
+    }
+
+    [Fact]
+    public async Task Pdf_and_pack_request_the_documents()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new ReportsRange(api) { From = "2026-11-01", To = "2026-11-30" }, BusinessRole.Owner);
+        Assert.IsType<FileContentResult>(await page.OnGetPdfAsync(default));
+        Assert.IsType<FileContentResult>(await page.OnGetPackAsync(default));
+        Assert.Contains("document:api/reports/range.pdf?from=2026-11-01&to=2026-11-30", api.Calls);
+        Assert.Contains("document:api/reports/accountant-pack?from=2026-11-01&to=2026-11-30", api.Calls);
+    }
 }
 
 public class ReportsProfitTests
@@ -128,6 +192,47 @@ public class ReportsRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains(
             $"max=\"{ReportRules.Key(ReportRules.FirstOfMonth(NeedleBase.Application.Common.BusinessTime.Today(DateTimeOffset.UtcNow)))}\"",
             html);
+        Assert.Contains(">Month</a>", html);
+        Assert.Contains(">Any period</a>", html);
+    }
+
+    [Fact]
+    public async Task Any_period_shows_the_chart_the_garment_and_the_pack_link()
+    {
+        var (status, html) = await GetAsync("/Reports/Range", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("nb-range-chart", html);
+        Assert.Contains("preserveAspectRatio=\"none\"", html);
+        Assert.Contains("is-profit\" points=\"8,", html);
+        Assert.Contains("See the numbers", html);
+        Assert.Contains("What sells", html);
+        Assert.Contains("Slit & kaba", html);
+        Assert.Contains("Accountant pack (ZIP)", html);
+        Assert.Contains("Download PDF", html);
+        Assert.DoesNotContain("No payments, expenses or orders in this period.", html);
+        Assert.DoesNotContain("style=\"", html);
+    }
+
+    [Fact]
+    public async Task Empty_period_says_so()
+    {
+        var before = _factory.Api.RangeReport;
+        try
+        {
+            _factory.Api.RangeReport = (from, to) =>
+            {
+                var start = DateOnly.Parse(from);
+                var end = DateOnly.Parse(to);
+                return ApiResult<RangeReportDto>.Ok(RangeReportCalculator.Build(start, end, [], []));
+            };
+            var (status, html) = await GetAsync("/Reports/Range", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Contains("No payments, expenses or orders in this period.", html);
+        }
+        finally
+        {
+            _factory.Api.RangeReport = before;
+        }
     }
 
     [Fact]

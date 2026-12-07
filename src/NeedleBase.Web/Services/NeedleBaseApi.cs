@@ -338,6 +338,12 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         return SendAsync<MonthlyReportDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
+    public Task<ApiResult<RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken cancellationToken = default)
+    {
+        var url = "api/reports/range?from=" + Uri.EscapeDataString(from) + "&to=" + Uri.EscapeDataString(to);
+        return SendAsync<RangeReportDto>(HttpMethod.Get, url, null, cancellationToken);
+    }
+
     public Task<ApiResult<ExpenseListResponse>> GetExpensesAsync(ExpenseListQuery query, CancellationToken cancellationToken = default)
     {
         var url = new StringBuilder("api/expenses?page=").Append(Math.Max(1, query.Page))
