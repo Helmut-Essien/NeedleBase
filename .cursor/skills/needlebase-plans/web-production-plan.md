@@ -1,6 +1,6 @@
 # Production on the web: calendar, workload, job sheets and shop display
 
-**Status: plan written 1 Dec 2026, not started.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can now also create orders and record payments, online-only (§5A, chunks WC1–WC7, built right after Owes); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 6th group. Orders created on the web appear on the board, calendar and workload like phone orders; the calendar and board get a "New order" button (WC3) for Owner/Manager and whoever the API lets create orders. Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+**Status: P1–P5 built 7 Dec 2026. Shop display (P6) is not started.** Phone production is unchanged. Calendar, workload and job sheets need Workshop `OfficeTools` (a Starter shop sees the upsell). Board pieces, the fitting and overdue badges, the person filter and Show more are on every paid plan. Batch job sheets are a GET so a lapsed shop can still print. `Orders (BusinessId, FittingDate)` was added (`FittingDateIndex`); the existing `(BusinessId, DueDate)` index was left as it is. J10 has automated coverage and is not a Chrome pass; the shop-display steps are not built. **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can now also create orders and record payments, online-only (§5A, chunks WC1–WC7, built right after Owes); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 6th group. Orders created on the web appear on the board, calendar and workload like phone orders; the calendar and board get a "New order" button (WC3). Part of [web-plan.md](web-plan.md). Do not start P6 until the user asks.
 
 Why: the web Production page is a status board (one column per active status, earliest due first, 25 per column, "Assigned to me" for Tailors). Owners planning the week need to see *when* work is due, *who* has too much, and to hand a printed job sheet to the person at the machine.
 
@@ -21,9 +21,9 @@ Why: the web Production page is a status board (one column per active status, ea
 ## 2. Data and API
 
 - Extend `GET api/orders` (from [web-plan.md §5](web-plan.md)) with `dueFrom/dueTo`, `fittingFrom/fittingTo`, `assignedTo` (exists, plus `unassigned`), `includeLines=pieces` (returns `Pieces`).
-- `GET api/production/calendar?from&to` → days with order summaries (due and fitting entries), ≤ 62 days, Tailor sees own only. Index `Orders (BusinessId, DueDate) WHERE Status not in (Collected, Cancelled)`, `Orders (BusinessId, FittingDate)`.
+- `GET api/production/calendar?from&to` → days with order summaries (due and fitting entries), ≤ 62 days, Tailor sees own only. Indexes: the existing `Orders (BusinessId, DueDate)`, plus `Orders (BusinessId, FittingDate)` added 7 Dec 2026 (`FittingDateIndex`). A filtered DueDate index was not added.
 - `GET api/production/workload?from&days=7` → rows per active staff member + Unassigned: per-day counts/pieces, overdue count. Owner/Manager.
-- `GET api/orders/{id}/job-sheet.pdf` and `POST api/orders/job-sheets.pdf` (ids ≤ 50) — Workshop+ (`OFFICE_TOOLS_NOT_ALLOWED`); Tailor allowed for own orders. Measurements read through the existing order detail mapping (respects measurement units).
+- `GET api/orders/{id}/job-sheet`, `GET api/orders/{id}/job-sheet.pdf` and `GET api/orders/job-sheets.pdf?id=` (ids ≤ 50), plus `GET api/production/job-sheets.pdf?from&to` for this week's sheets. Built as GET, not POST, so a lapsed shop can still print (`SubscriptionWriteGuard` blocks POST). Workshop+ (`OFFICE_TOOLS_NOT_ALLOWED`); a Tailor only gets orders assigned to them (anyone else's id is 404). Measurements use the same labels as the order screen. The job-sheet type has no phone and no money fields.
 - Shop display: `POST api/production/display-tokens` (Owner/Manager, Production) → token (random 32 bytes, hashed in DB, `DisplayToken` table: BusinessId, Name, CreatedBy, CreatedAt, LastUsedAt, RevokedAt); `GET api/production/display?token=` returns board data only. Rate-limited; revoked or plan-lapsed → 401 and the screen shows "This display has been switched off."
 - Read-only shops: calendar/workload/job sheets viewable/printable; display tokens keep working read-only.
 
@@ -54,19 +54,19 @@ Why: the web Production page is a status board (one column per active status, ea
 
 ## 6. Chunks
 
-1. **P1 Order filters for dates/pieces** (S) — shared with web-plan O1.
-2. **P2 Board improvements** (S): badges, pieces, per-column paging, assignee filter.
-3. **P3 Calendar** (M): API + month/week/agenda views.
-4. **P4 Workload** (M): API + table + weekly email link.
-5. **P5 Job sheets** (S–M, needs D1): print page + PDF single/batch.
-6. **P6 Shop display** (M, Production, last): tokens, display page, revoke UI in Settings.
-7. **P7 Docs + J10** (S).
+1. **P1 Order filters for dates/pieces** (S) — shared with web-plan O1. **Built 7 Dec 2026** (`assignedTo=unassigned`, `includeLines=pieces`).
+2. **P2 Board improvements** (S): badges, pieces, per-column paging, assignee filter. **Built 7 Dec 2026** (25 per column, Show more loads 50, then See all).
+3. **P3 Calendar** (M): API + month/week/agenda views. **Built 7 Dec 2026.**
+4. **P4 Workload** (M): API + table + weekly email link. **Built 7 Dec 2026.**
+5. **P5 Job sheets** (S–M, needs D1): print page + PDF single/batch. **Built 7 Dec 2026.**
+6. **P6 Shop display** (M, Production, last): tokens, display page, revoke UI in Settings. **Not started.**
+7. **P7 Docs + J10** (S). Status lines updated 7 Dec 2026. J10 is automated coverage, not a Chrome pass.
 
 *Likely files:* `Api/Controllers/ProductionController.cs`, `Application/Production/*`, `Web/Pages/Production/Calendar|Workload|Display.cshtml`, `Web/Pages/Orders/JobSheet.cshtml`, `Infrastructure/Persistence` (DisplayToken + indexes migration), `Application/Email/EmailTemplates.cs` (link only).
 
 ## 7. Journey J10 — Plan next week
 
-Ama (Owner, Workshop) → Production → Calendar → week view shows due and fitting entries → Workload shows Kofi "Busy" on Wednesday → Orders filtered to Kofi's Wednesday orders → bulk assign two to Akua → Workload updates → select this week's orders → Job sheets PDF (measurements, no money) → print preview. Kofi (Tailor) sees only his orders on the calendar and can print his job sheets. Production key: create a shop display, open it in a second browser (no login), it refreshes; revoke → "switched off". **Pass:** counts match the board, no money or phone on job sheets/display.
+Ama (Owner, Workshop) → Production → Calendar → week view shows due and fitting entries → Workload shows Kofi "Busy" on Wednesday → Orders filtered to Kofi's Wednesday orders → bulk assign two to Akua → Workload updates → select this week's orders → Job sheets PDF (measurements, no money) → print preview. Kofi (Tailor) sees only his orders on the calendar and can print his job sheets. Production key: create a shop display, open it in a second browser (no login), it refreshes; revoke → "switched off". **Pass:** counts match the board, no money or phone on job sheets/display. **P1–P5 automated 7 Dec 2026** (`ProductionPlannerTests`, `ProductionApiTests`, `ProductionPageTests`, `RenderTests`). Not a Chrome pass: the calendar was not clicked, print preview was not opened, and the PDF was not opened in a viewer. The shop-display steps are not built.
 
 ## 8. Legal/privacy
 

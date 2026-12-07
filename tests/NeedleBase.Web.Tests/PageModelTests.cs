@@ -1,4 +1,6 @@
 using NeedleBase.Application.Common;
+using NeedleBase.Application.Licensing;
+using NeedleBase.Application.Production;
 using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -350,6 +352,7 @@ public class ProductionPageTests
         Assert.True(page.MineOnly);
         Assert.Equal(5, api.OrderQueries.Count);
         Assert.All(api.OrderQueries, q => Assert.Equal(("me", OrderListSort.Due, Production.ColumnSize), (q.AssignedTo, q.Sort, q.PageSize)));
+        Assert.All(api.OrderQueries, q => Assert.True(q.IncludePieces));
         Assert.Equal(Production.Columns.OrderBy(s => s), api.OrderQueries.Select(q => q.Status!).OrderBy(s => s));
     }
 
@@ -390,6 +393,78 @@ public class ProductionPageTests
         await page.OnGetAsync(default);
         Assert.True(page.IsOffline);
         Assert.Empty(page.Board);
+    }
+
+    [Fact]
+    public async Task Show_more_loads_fifty_for_that_column_only()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new Production(api) { More = "Sewing", Show = "all" }, BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        Assert.Contains(api.OrderQueries, q => q.Status == "Sewing" && q.PageSize == Production.ShowMoreSize);
+        Assert.Contains(api.OrderQueries, q => q.Status == "New" && q.PageSize == Production.ColumnSize);
+    }
+
+    [Fact]
+    public async Task Unassigned_filter_asks_for_unassigned()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new Production(api) { Who = OrderListQuery.UnassignedAssignee, Show = "all" }, BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        Assert.All(api.OrderQueries, q => Assert.Equal(OrderListQuery.UnassignedAssignee, q.AssignedTo));
+    }
+
+    [Fact]
+    public async Task Starter_calendar_is_an_upsell()
+    {
+        var api = new FakeApi
+        {
+            Calendar = (_, _, _) => Data.Problem<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>(
+                HttpStatusCode.Forbidden, OfficeToolsRules.NotAllowedCode)
+        };
+        var page = Pages.With(new NeedleBase.Web.Pages.Production.CalendarModel(api), BusinessRole.Owner);
+        await page.OnGetAsync(default);
+        Assert.True(page.NeedsUpgrade);
+        Assert.False(page.Loaded);
+    }
+
+    [Fact]
+    public async Task Tailor_workload_makes_no_call()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new NeedleBase.Web.Pages.Production.WorkloadModel(api), BusinessRole.Tailor);
+        await page.OnGetAsync(default);
+        Assert.DoesNotContain(api.Calls, c => c == "workload");
+        Assert.Equal(ProductionRules.WorkloadForbiddenMessage, page.PageError);
+    }
+
+    [Fact]
+    public async Task Empty_week_is_not_the_message_for_a_plan_refusal()
+    {
+        var empty = new FakeApi
+        {
+            Document = _ => Data.Problem<DownloadedDocument>(HttpStatusCode.NotFound, OrderErrorMessages.OrderNotFound, ProductionRules.NoSheetsMessage)
+        };
+        var page = Pages.With(new NeedleBase.Web.Pages.Production.CalendarModel(empty), BusinessRole.Owner);
+        var result = Assert.IsType<RedirectToPageResult>(await page.OnGetSheetsAsync("2026-12-07", "2026-12-13", default));
+        Assert.Equal("none", result.RouteValues!["sheets"]);
+
+        var denied = new FakeApi
+        {
+            Document = _ => Data.Problem<DownloadedDocument>(HttpStatusCode.Forbidden, OfficeToolsRules.NotAllowedCode)
+        };
+        var upsell = Pages.With(new NeedleBase.Web.Pages.Production.CalendarModel(denied), BusinessRole.Owner);
+        var refused = Assert.IsType<RedirectToPageResult>(await upsell.OnGetSheetsAsync("2026-12-07", "2026-12-13", default));
+        Assert.False(refused.RouteValues?.TryGetValue("sheets", out var sheets) == true && Equals(sheets, "none"));
+    }
+
+    [Fact]
+    public async Task Job_sheet_pdf_with_a_traversal_id_does_not_call_the_api()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new NeedleBase.Web.Pages.Orders.JobSheetModel(api), BusinessRole.Owner);
+        Assert.IsType<RedirectToPageResult>(await page.OnGetPdfAsync("..", default));
+        Assert.DoesNotContain(api.Calls, c => c.StartsWith("document:", StringComparison.Ordinal));
     }
 }
 

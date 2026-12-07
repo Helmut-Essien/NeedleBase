@@ -905,6 +905,21 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
   .nb-range-tiles { grid-template-columns: repeat(5, 1fr); }
 }
 
+/* Production calendar, workload and job sheets (web-production P3–P5). */
+.nb-cal { width: 100%; border-collapse: collapse; }
+.nb-cal th, .nb-cal td { vertical-align: top; border: 1px solid var(--nb-edge); padding: 0.35rem; min-width: 6.5rem; }
+.nb-cal__entry { display: block; margin: 0 0 0.35rem; color: var(--nb-charcoal); text-decoration: none; }
+.nb-cal__entry:hover { text-decoration: underline; }
+.nb-cal-grid { display: none; }
+.nb-cal-agenda { display: block; }
+@media (min-width: 1024px) {
+  .nb-cal-month .nb-cal-grid { display: table; }
+  .nb-cal-month .nb-cal-agenda { display: none; }
+}
+.nb-busy { background: #fde8e8; font-weight: 600; }
+.nb-job { max-width: 40rem; }
+.nb-job__notes { min-height: 10rem; border: 1px solid var(--nb-edge); border-radius: var(--nb-radius); margin-top: 0.5rem; }
+
 /* New order form (web-plan WC3): form + summary side by side on wide screens, sticky summary. */
 .nb-order-grid { display: grid; gap: 1rem; align-items: start; }
 @media (min-width: 1024px) {

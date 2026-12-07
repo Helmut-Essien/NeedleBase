@@ -1,0 +1,127 @@
+@page
+@model NeedleBase.Web.Pages.Production.CalendarModel
+@using NeedleBase.Web.Services
+@using NeedleBase.Application.Contracts.Orders
+@using NeedleBase.Domain.Enums
+@{
+    ViewData["Title"] = "Calendar";
+}
+<partial name="_ProductionNav" model="@("calendar")" />
+<div class="nb-title-row mb-3">
+    <h1 class="nb-page-title mb-0 me-auto">Calendar</h1>
+    @if (!Model.NeedsUpgrade)
+    {
+        <a class="btn btn-sm nb-btn-primary" asp-page="/Orders/New">New order</a>
+    }
+</div>
+
+@if (Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.Production(User.Role())" />
+}
+else
+{
+    <p class="nb-meta">Due, Fitting, Overdue</p>
+    @if (Model.Sheets == "none")
+    {
+        <p class="nb-empty" role="status">Nothing is due this week.</p>
+    }
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3 nb-no-print">
+        <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Calendar" asp-route-view="@Model.View" asp-route-cursor="@Model.Previous" asp-route-who="@Model.Who">Previous</a>
+        <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Calendar" asp-route-view="@Model.View" asp-route-cursor="@Model.TodayText" asp-route-who="@Model.Who">Today</a>
+        <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Calendar" asp-route-view="@Model.View" asp-route-cursor="@Model.Next" asp-route-who="@Model.Who">Next</a>
+        <nav class="nb-segmented" aria-label="Month or week">
+            <a class="btn btn-sm" asp-page="/Production/Calendar" asp-route-view="month" asp-route-cursor="@Model.CursorText" asp-route-who="@Model.Who" aria-current="@(!Model.Week ? "page" : null)">Month</a>
+            <a class="btn btn-sm" asp-page="/Production/Calendar" asp-route-view="week" asp-route-cursor="@Model.CursorText" asp-route-who="@Model.Who" aria-current="@(Model.Week ? "page" : null)">Week</a>
+        </nav>
+        @if (Model.Loaded)
+        {
+            <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Calendar" asp-page-handler="Sheets" asp-route-from="@Model.WeekFrom" asp-route-to="@Model.WeekTo" asp-route-view="@Model.View" asp-route-cursor="@Model.CursorText" asp-route-who="@Model.Who">This week's job sheets</a>
+        }
+    </div>
+    @if (Model.OwnOrdersOnly)
+    {
+        <p class="nb-meta">Showing your orders.</p>
+    }
+    else if (Model.Loaded)
+    {
+        <form method="get" class="nb-filters mb-3" aria-label="Whose orders">
+            <input type="hidden" name="view" value="@Model.View" />
+            <input type="hidden" name="cursor" value="@Model.CursorText" />
+            <label for="who">Show</label>
+            <select id="who" name="who" class="form-select w-auto">
+                <option value="">Everyone</option>
+                <option value="me" selected="@(Model.Who == "me")">Me</option>
+                <option value="@OrderListQuery.UnassignedAssignee" selected="@(Model.Who == OrderListQuery.UnassignedAssignee)">Unassigned</option>
+                @foreach (var person in Model.Staff)
+                {
+                    <option value="@person.UserId" selected="@(Model.Who == person.UserId)">@person.Name</option>
+                }
+            </select>
+            <button type="submit" class="btn btn-sm nb-btn-outline">Show</button>
+        </form>
+    }
+    <partial name="_PageState" model="Model" />
+    @if (Model.Loaded && Model.Calendar is { } calendar)
+    {
+        <h2 class="h5">@Model.RangeLabel</h2>
+        <div class="@(Model.Week ? "nb-cal-week" : "nb-cal-month")">
+            <table class="nb-cal nb-cal-grid">
+                <caption class="visually-hidden">@Model.RangeLabel. Due, fitting and overdue.</caption>
+                <thead>
+                    <tr>
+                        @foreach (var name in new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" })
+                        {
+                            <th scope="col">@name</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var week in Model.MonthWeeks)
+                    {
+                        <tr>
+                            @foreach (var cell in week)
+                            {
+                                <td>
+                                    @if (cell.Date is { } day)
+                                    {
+                                        var shown = cell.Entries.Take(CalendarModel.MonthCellCap).ToList();
+                                        var extra = cell.Entries.Count - shown.Count;
+                                        <strong>@day.Day</strong>
+                                        @foreach (var entry in shown)
+                                        {
+                                            <partial name="_CalendarEntry" model="entry" />
+                                        }
+                                        @if (extra > 0)
+                                        {
+                                            <a class="small" asp-page="/Production/Calendar" asp-route-view="week" asp-route-cursor="@day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" asp-route-who="@Model.Who">+@extra more</a>
+                                        }
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="nb-cal-agenda">
+                @foreach (var day in calendar.Days)
+                {
+                    <section class="mb-3">
+                        <h3 class="h6">@day.Date.ToString("dddd d MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GH"))</h3>
+                        @if (day.Entries.Count == 0)
+                        {
+                            <p class="nb-meta mb-0">Nothing due.</p>
+                        }
+                        else
+                        {
+                            foreach (var entry in day.Entries)
+                            {
+                                <partial name="_CalendarEntry" model="entry" />
+                            }
+                        }
+                    </section>
+                }
+            </div>
+        </div>
+    }
+}

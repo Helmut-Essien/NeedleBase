@@ -68,6 +68,11 @@ public sealed class NeedleBaseApi : INeedleBaseApi
             Append(url, "overdue", "true");
         }
 
+        if (query.IncludePieces)
+        {
+            Append(url, "includeLines", "pieces");
+        }
+
         return SendAsync<PaginatedResponse<OrderListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
@@ -337,6 +342,25 @@ public sealed class NeedleBaseApi : INeedleBaseApi
 
         return SendAsync<MonthlyReportDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>> GetProductionCalendarAsync(
+        string from, string to, string? who, CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/production/calendar?from=").Append(Uri.EscapeDataString(from))
+            .Append("&to=").Append(Uri.EscapeDataString(to));
+        Append(url, "who", who);
+        return SendAsync<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>> GetProductionWorkloadAsync(
+        string from, int days, CancellationToken cancellationToken = default) =>
+        SendAsync<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>(
+            HttpMethod.Get, $"api/production/workload?from={Uri.EscapeDataString(from)}&days={days}", null, cancellationToken);
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> GetJobSheetAsync(
+        string orderId, CancellationToken cancellationToken = default) =>
+        SendAsync<NeedleBase.Application.Contracts.Production.JobSheetDto>(
+            HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(orderId)}/job-sheet", null, cancellationToken);
 
     public Task<ApiResult<RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken cancellationToken = default)
     {

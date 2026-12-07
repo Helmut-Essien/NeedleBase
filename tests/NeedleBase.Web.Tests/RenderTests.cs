@@ -388,6 +388,77 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
+    public async Task Board_shows_pieces_and_fitting()
+    {
+        var previous = _factory.Api.Orders;
+        _factory.Api.Orders = _ => ApiResult<PaginatedResponse<OrderListItemDto>>.Ok(Data.Page<OrderListItemDto>(
+            [Data.Item("o1", "Sewing") with { Pieces = 2, FittingDate = new DateOnly(2026, 12, 8) }]));
+        try
+        {
+            var (_, html) = await GetAsync("/Production?show=all", BusinessRole.Owner);
+            Assert.Contains("2 pieces", html);
+            Assert.Contains("Fitting 08 Dec 2026", html);
+            Assert.Contains("New order", html);
+        }
+        finally
+        {
+            _factory.Api.Orders = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Calendar_upsell_workload_and_job_sheet()
+    {
+        var previous = _factory.Api.Calendar;
+        _factory.Api.Calendar = (_, _, _) => Data.Problem<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>(
+            HttpStatusCode.Forbidden, NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedCode);
+        try
+        {
+            var (_, upsell) = await GetAsync("/Production/Calendar", BusinessRole.Owner);
+            Assert.Contains("Calendar, workload and job sheets come with the Workshop plan.", upsell);
+        }
+        finally
+        {
+            _factory.Api.Calendar = previous;
+        }
+
+        var (_, legend) = await GetAsync("/Production/Calendar", BusinessRole.Owner);
+        Assert.Contains("Due, Fitting, Overdue", legend);
+        Assert.Contains("This week's job sheets", legend);
+
+        var previousWorkload = _factory.Api.Workload;
+        var start = new DateOnly(2026, 12, 7);
+        _factory.Api.Workload = (_, days) => ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>.Ok(
+            new(start, days, 5,
+            [
+                new("u1", "Kofi", [new(start, 2, 6, true)], 0, 0)
+            ]));
+        try
+        {
+            var (_, workload) = await GetAsync("/Production/Workload?from=2026-12-07", BusinessRole.Owner);
+            Assert.Contains("Busy", workload);
+            Assert.Contains("Kofi", workload);
+        }
+        finally
+        {
+            _factory.Api.Workload = previousWorkload;
+        }
+
+        var (_, tailor) = await GetAsync("/Production/Workload", BusinessRole.Tailor);
+        Assert.Contains("Only the owner or a manager can see the workload.", tailor);
+
+        var (_, sheet) = await GetAsync("/Orders/JobSheet/o1", BusinessRole.Owner);
+        var text = WebUtility.HtmlDecode(sheet);
+        Assert.Contains("Job sheet · Order #ABCD1234", text);
+        Assert.Contains("Customer: Efua", text);
+        Assert.Contains("Bust: 92 cm", text);
+        Assert.Contains("Measurements (cm)", text);
+        Assert.DoesNotContain("GH₵", text);
+        Assert.DoesNotContain("+233", text);
+        Assert.DoesNotContain("245550123", text);
+    }
+
+    [Fact]
     public async Task Customer_names_are_html_encoded()
     {
         _factory.Api.Orders = _ => ApiResult<PaginatedResponse<OrderListItemDto>>.Ok(Data.Page<OrderListItemDto>(

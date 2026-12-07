@@ -1,0 +1,89 @@
+@page
+@model NeedleBase.Web.Pages.Production.WorkloadModel
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = "Next week's workload";
+}
+<partial name="_ProductionNav" model="@("workload")" />
+<div class="nb-title-row mb-3">
+    <h1 class="nb-page-title mb-0 me-auto">Next week's workload</h1>
+</div>
+
+@if (Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.Production(User.Role())" />
+}
+else
+{
+    <partial name="_PageState" model="Model" />
+    @if (Model.PageError is null)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3 nb-no-print">
+            <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Workload" asp-route-from="@Model.Previous">Previous</a>
+            <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Workload" asp-route-from="@Model.TodayText">Today</a>
+            <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Workload" asp-route-from="@Model.Next">Next</a>
+            @if (Model.Loaded)
+            {
+                <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Workload" asp-page-handler="Sheets" asp-route-from="@Model.FromText">This week's job sheets</a>
+            }
+        </div>
+        @if (Model.Sheets == "none")
+        {
+            <p class="nb-empty" role="status">Nothing is due this week.</p>
+        }
+    }
+    @if (Model.Loaded && Model.Workload is { } workload)
+    {
+        @if (Model.NothingDue)
+        {
+            <p class="nb-empty">Nothing due this week.</p>
+        }
+        else
+        {
+            <div class="nb-range-scroll">
+                <table class="nb-table">
+                    <caption class="visually-hidden">Orders and pieces due each day. Busy means more than @workload.ComfortPieces pieces.</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Person</th>
+                            @foreach (var day in workload.Rows[0].Cells)
+                            {
+                                <th scope="col">@WorkloadModel.DayHeading(day.Date)</th>
+                            }
+                            <th scope="col">Overdue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in workload.Rows)
+                        {
+                            <tr>
+                                <th scope="row">@row.Name</th>
+                                @foreach (var cell in row.Cells)
+                                {
+                                    <td class="@(cell.Busy ? "nb-busy" : null)">
+                                        <a asp-page="/Orders/Index" asp-route-assigned="@WorkloadModel.Assigned(row.UserId)" asp-route-dueFrom="@cell.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" asp-route-dueTo="@cell.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@cell.Text</a>
+                                    </td>
+                                }
+                                <td>
+                                    <a asp-page="/Orders/Index" asp-route-assigned="@WorkloadModel.Assigned(row.UserId)" asp-route-overdue="true">@row.OverdueOrders @(row.OverdueOrders == 1 ? "order" : "orders") · @row.OverduePieces @(row.OverduePieces == 1 ? "piece" : "pieces")</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Total</th>
+                            @for (var i = 0; i < workload.Rows[0].Cells.Count; i++)
+                            {
+                                var orders = workload.Rows.Sum(r => r.Cells[i].Orders);
+                                var pieces = workload.Rows.Sum(r => r.Cells[i].Pieces);
+                                <td>@orders @(orders == 1 ? "order" : "orders") · @pieces @(pieces == 1 ? "piece" : "pieces")</td>
+                            }
+                            <td>@workload.Rows.Sum(r => r.OverdueOrders) orders</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    }
+}

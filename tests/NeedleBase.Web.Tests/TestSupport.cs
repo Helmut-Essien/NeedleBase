@@ -199,6 +199,43 @@ public sealed class FakeApi : INeedleBaseApi
     { Calls.Enqueue("void-payment:" + paymentId); return Task.FromResult(VoidPayment(paymentId, r)); }
     public AuditQuery? LastActivityQuery { get; private set; }
     public Task<ApiResult<PaginatedResponse<AuditEventDto>>> ListActivityAsync(AuditQuery q, CancellationToken c = default) { Calls.Enqueue("activity"); LastActivityQuery = q; return Task.FromResult(Activity(q)); }
+
+    public Func<string, string, string?, ApiResult<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>> Calendar { get; set; } =
+        (from, to, _) =>
+        {
+            var start = DateOnly.ParseExact(from, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var end = DateOnly.ParseExact(to, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var days = new List<NeedleBase.Application.Contracts.Production.ProductionCalendarDayDto>();
+            for (var day = start; day <= end; day = day.AddDays(1))
+            {
+                days.Add(new(day, []));
+            }
+
+            return ApiResult<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>.Ok(new(start, end, start, days));
+        };
+
+    public Func<string, int, ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>> Workload { get; set; } =
+        (from, days) =>
+        {
+            var start = DateOnly.ParseExact(from, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var cells = Enumerable.Range(0, days).Select(i => new NeedleBase.Application.Contracts.Production.ProductionWorkloadCellDto(start.AddDays(i), 0, 0, false)).ToList();
+            return ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>.Ok(
+                new(start, days, 5, [new(null, "Unassigned", cells, 0, 0)]));
+        };
+
+    public Func<string, ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> JobSheet { get; set; } =
+        id => ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>.Ok(
+            new(id, "ABCD1234", "Efua", "Due 07 Dec 2026", "Fitting 08 Dec 2026", null,
+                [new("Dress", 1, "cm", null, ["Bust: 92 cm"])]));
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>> GetProductionCalendarAsync(string from, string to, string? who, CancellationToken c = default)
+    { Calls.Enqueue("calendar"); return Task.FromResult(Calendar(from, to, who)); }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>> GetProductionWorkloadAsync(string from, int days, CancellationToken c = default)
+    { Calls.Enqueue("workload"); return Task.FromResult(Workload(from, days)); }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> GetJobSheetAsync(string orderId, CancellationToken c = default)
+    { Calls.Enqueue("job-sheet"); return Task.FromResult(JobSheet(orderId)); }
 }
 
 public static class Data

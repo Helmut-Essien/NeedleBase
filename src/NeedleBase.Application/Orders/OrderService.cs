@@ -82,12 +82,26 @@ public sealed class OrderService : IOrderService
                 x.CustomerName,
                 x.Order.Status,
                 x.Order.DueDate,
+                x.Order.FittingDate,
                 x.Order.TotalAmount,
                 x.Order.DateModifiedUtc,
                 x.Order.AssignedToUserId
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        Dictionary<string, int>? pieces = null;
+        if (listQuery.IncludePieces && rows.Count > 0)
+        {
+            var ids = rows.Select(x => x.Id).ToList();
+            var sums = await _db.OrderLines.AsNoTracking()
+                .Where(l => ids.Contains(l.OrderId))
+                .GroupBy(l => l.OrderId)
+                .Select(g => new { g.Key, Qty = g.Sum(l => l.Quantity) })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            pieces = sums.ToDictionary(x => x.Key, x => x.Qty, StringComparer.Ordinal);
+        }
 
         var items = rows.Select(x => new OrderListItemDto(
             x.Id,
@@ -99,7 +113,9 @@ public sealed class OrderService : IOrderService
             x.TotalAmount,
             x.DateModifiedUtc,
             OrderStatus.IsOverdue(x.Status, x.DueDate, today),
-            x.AssignedToUserId)).ToList();
+            x.AssignedToUserId,
+            FittingDate: x.FittingDate,
+            Pieces: pieces is null ? null : pieces.GetValueOrDefault(x.Id))).ToList();
 
         return PaginatedResponse<OrderListItemDto>.Create(items, total, page, pageSize);
     }
@@ -211,13 +227,20 @@ public sealed class OrderService : IOrderService
 
         if (!string.IsNullOrWhiteSpace(assignedTo))
         {
-            var assignee = assignedTo.Trim().Equals("me", StringComparison.OrdinalIgnoreCase)
-                ? _currentUser.UserId
-                : assignedTo.Trim();
-            // No caller id ("me" without a user) must match nothing, not orders stored with an empty assignee.
-            query = string.IsNullOrEmpty(assignee)
-                ? query.Where(_ => false)
-                : query.Where(x => x.Order.AssignedToUserId == assignee);
+            if (assignedTo.Trim().Equals(OrderListQuery.UnassignedAssignee, StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(x => x.Order.AssignedToUserId == null || x.Order.AssignedToUserId == string.Empty);
+            }
+            else
+            {
+                var assignee = assignedTo.Trim().Equals("me", StringComparison.OrdinalIgnoreCase)
+                    ? _currentUser.UserId
+                    : assignedTo.Trim();
+                // No caller id ("me" without a user) must match nothing, not orders stored with an empty assignee.
+                query = string.IsNullOrEmpty(assignee)
+                    ? query.Where(_ => false)
+                    : query.Where(x => x.Order.AssignedToUserId == assignee);
+            }
         }
 
         if (listQuery.DueFrom is { } dueFrom)

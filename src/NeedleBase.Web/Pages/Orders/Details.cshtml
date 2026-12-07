@@ -15,10 +15,13 @@
         <partial name="_StatusChip" model="(o.Status, o.IsOverdue)" />
     </div>
     <p class="nb-meta">@o.CustomerName · @NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(o.CustomerPhone) · <a asp-page="/Customers/Index" asp-route-search="@o.CustomerPhone">View customer</a></p>
-    @if (Model.CanEdit)
-    {
-        <p><a class="btn nb-btn-outline" asp-page="/Orders/Edit" asp-route-id="@o.Id">Edit order</a></p>
-    }
+    <p class="d-flex flex-wrap gap-2">
+        @if (Model.CanEdit)
+        {
+            <a class="btn nb-btn-outline" asp-page="/Orders/Edit" asp-route-id="@o.Id">Edit order</a>
+        }
+        <a class="btn nb-btn-outline" asp-page="/Orders/JobSheet" asp-route-id="@o.Id">Job sheet</a>
+    </p>
 
     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
     {

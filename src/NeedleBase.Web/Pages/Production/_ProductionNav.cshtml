@@ -1,0 +1,10 @@
+@model string
+@using NeedleBase.Web.Services
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Production">
+    <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Index" aria-current="@(Model == "board" ? "page" : null)">Board</a>
+    <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Calendar" aria-current="@(Model == "calendar" ? "page" : null)">Calendar</a>
+    @if (User.CanSeePayments())
+    {
+        <a class="btn btn-sm nb-btn-outline" asp-page="/Production/Workload" aria-current="@(Model == "workload" ? "page" : null)">Next week's workload</a>
+    }
+</nav>

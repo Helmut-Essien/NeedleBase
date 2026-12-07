@@ -590,6 +590,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasIndex(x => x.BusinessId);
             e.HasIndex(x => new { x.BusinessId, x.Status });
             e.HasIndex(x => new { x.BusinessId, x.DueDate });
+            e.HasIndex(x => new { x.BusinessId, x.FittingDate });
             e.HasIndex(x => new { x.BusinessId, x.DisplayRef }).IsUnique();
             e.HasIndex(x => new { x.BusinessId, x.CustomerId });
             e.HasIndex(x => new { x.BusinessId, x.Status, x.CustomerId }); // who-owes-me grouping (OW1)

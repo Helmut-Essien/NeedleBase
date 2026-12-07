@@ -135,6 +135,18 @@ public interface INeedleBaseApi
     /// <summary>Owner/Manager on Workshop+: money, orders and garments for an Accra date range (<c>yyyy-MM-dd</c>).</summary>
     Task<ApiResult<RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken cancellationToken = default);
 
+    /// <summary>Workshop+: calendar days of due dates, fittings and overdue (Accra, at most 62 days).</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>> GetProductionCalendarAsync(
+        string from, string to, string? who, CancellationToken cancellationToken = default);
+
+    /// <summary>Owner/Manager on Workshop+: staff rows for the next few days.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>> GetProductionWorkloadAsync(
+        string from, int days, CancellationToken cancellationToken = default);
+
+    /// <summary>Workshop+: one order's job sheet. No phone and no money.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> GetJobSheetAsync(
+        string orderId, CancellationToken cancellationToken = default);
+
     /// <summary>Expenses (Owner/Manager on a plan with reports): a page plus totals over the whole filter.</summary>
     Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseListResponse>> GetExpensesAsync(
         NeedleBase.Application.Contracts.Expenses.ExpenseListQuery query, CancellationToken cancellationToken = default);
@@ -166,4 +178,5 @@ public sealed record OrderQuery(
     bool HasBalance = false,
     bool Overdue = false,
     string? FittingFrom = null,
-    string? FittingTo = null);
+    string? FittingTo = null,
+    bool IncludePieces = false);

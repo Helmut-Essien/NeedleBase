@@ -12,6 +12,7 @@ using NeedleBase.Domain.Enums;
 using NeedleBase.Infrastructure.Auth;
 using NeedleBase.Application.Customers;
 using NeedleBase.Application.Orders;
+using NeedleBase.Application.Production;
 using NeedleBase.Infrastructure.Health;
 using NeedleBase.Infrastructure.Identity;
 using NeedleBase.Infrastructure.Persistence;
@@ -86,6 +87,7 @@ public static class DependencyInjection
         services.AddScoped<Licensing.BusinessExportService>();
         services.AddScoped<Reports.MonthlyReportService>();
         services.AddScoped<Reports.RangeReportService>();
+        services.AddScoped<IProductionService, ProductionService>();
         services.AddHostedService<Licensing.LicenseRecheckWorker>();
 
         var connectionString = DatabaseConnection.Build(configuration);

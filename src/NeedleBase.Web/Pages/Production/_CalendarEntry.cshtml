@@ -1,0 +1,8 @@
+@model NeedleBase.Application.Contracts.Production.ProductionCalendarEntryDto
+@using NeedleBase.Application.Production
+@using NeedleBase.Domain.Enums
+<a class="nb-cal__entry" asp-page="/Orders/Details" asp-route-id="@Model.OrderId" aria-label="@Model.Label">
+    <span class="nb-meta">@(Model.Kind == NeedleBase.Application.Production.ProductionRules.Fitting ? "Fitting" : Model.Kind == NeedleBase.Application.Production.ProductionRules.Overdue ? "Overdue" : "Due")</span>
+    #@Model.DisplayRef · @Model.CustomerFirstName
+    <span class="nb-meta">@OrderStatus.DisplayName(Model.Status)@(Model.AssigneeInitials is null ? "" : " · " + Model.AssigneeInitials)</span>
+</a>

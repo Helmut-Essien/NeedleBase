@@ -126,7 +126,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | New order, New/Edit customer, Record payment, Void payment, Cancel order (online-only) | [web-plan.md](../needlebase-plans/web-plan.md) §5A.2–§5A.3 |
 | Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, fittings today, ready but not collected, top owing) | web-plan §5–§6 |
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
-| Production calendar, workload, job sheets, shop display | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
+| Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | Customer details, Regulars / Not seen lately, Import wizard | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Team overview | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |

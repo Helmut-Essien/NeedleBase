@@ -57,10 +57,24 @@ public sealed class OrdersController : ControllerBase
         [FromQuery] decimal? maxTotal = null,
         [FromQuery] bool? hasBalance = null,
         [FromQuery] bool? overdue = null,
+        [FromQuery] string? includeLines = null,
         CancellationToken cancellationToken = default)
     {
+        var includePieces = false;
+        if (!string.IsNullOrWhiteSpace(includeLines))
+        {
+            if (!includeLines.Trim().Equals("pieces", StringComparison.OrdinalIgnoreCase))
+            {
+                ModelState.AddModelError(nameof(includeLines), "includeLines must be pieces.");
+            }
+            else
+            {
+                includePieces = true;
+            }
+        }
+
         if (BindListQuery(page, pageSize, search, status, sort, assignedTo, dueFrom, dueTo, createdFrom, createdTo,
-                fittingFrom, fittingTo, minTotal, maxTotal, hasBalance, overdue) is not { } query)
+                fittingFrom, fittingTo, minTotal, maxTotal, hasBalance, overdue, includePieces) is not { } query)
         {
             return ValidationProblem(ModelState);
         }
@@ -160,7 +174,8 @@ public sealed class OrdersController : ControllerBase
         decimal? minTotal,
         decimal? maxTotal,
         bool? hasBalance,
-        bool? overdue)
+        bool? overdue,
+        bool includePieces = false)
     {
         var dueFromDay = ParseFilterDate(nameof(dueFrom), dueFrom);
         var dueToDay = ParseFilterDate(nameof(dueTo), dueTo);
@@ -220,7 +235,8 @@ public sealed class OrdersController : ControllerBase
             MinTotal = minTotal,
             MaxTotal = maxTotal,
             HasBalance = hasBalance ?? false,
-            Overdue = overdue ?? false
+            Overdue = overdue ?? false,
+            IncludePieces = includePieces
         };
     }
 
