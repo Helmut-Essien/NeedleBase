@@ -4645,3 +4645,40 @@ Postgres on port 5435 was already up (`needlebase-postgres-1`, up 2 hours); this
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the confirm post was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: O4 (Orders CSV), only when the user asks.
+
+## Ralph Balanced — O4 slice (orders CSV) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `4f99374` at start; working tree was the uncommitted O4 slice (14 modified + 2 untracked, then the review fixes). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (one download reads up to 10,000 orders plus payment sums). No benchmark project (`*Bench*` search empty), so the perf gate is N/A.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:16) |
+| Lint | PASS | No separate formatter (`dotnet format` is not enforced). The enforced warning gate is `-warnaserror` on that build: 0 warnings. No shell scripts in the slice. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,998 tests, 0 failed (Domain 116, Application 577, Web 400, Mobile 466, Api 439) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS after F1 | Read `OrderService.OrdersCsvAsync`, API CSV test | F1 balance | Columns for a paid-in-full order already added up |
+| 2 Edge cases | PASS after F2, F3 | Read `DownloadedDocument.IsSafeApiPath`; two full-suite runs | F2 search `..`; F3 10,000-row insert | Cap, formula guard, tailor money columns, and a bad date are covered by `OrderCsvApiTests` |
+| 3 Security | PASS | `git diff` secrets scan; read `SubscriptionWriteGuard`, `FilterQuery.Path` | — | No secret hits. GET is allowed while read-only. Redirect stays on `/Orders` |
+| 4 Senior | PASS | Read controller route, DI, audit throttle assertion | — | Additive `GET /api/orders.csv`, no migration. `export.csv_downloaded` is throttled |
+| 5 UI | PASS | Read `Index.cshtml`, `print.css` | — | Download sits beside Print inside `nb-no-print`. The orders form does not have that class. A live browser click was not run |
+
+### Findings
+- **Fixed F1 (P2, High):** a cancelled order with money still unpaid was written as Balance `0.00`, so Total, Paid and Balance did not add up (`OrderService.cs:157` now uses total minus non-voided payments). `OrderCsvApiTests` expects `90.00,40.00,50.00`. The "Has a balance" filter still skips cancelled orders.
+- **Fixed F2 (P2, High):** `DownloadedDocument.IsSafeApiPath` rejected any `..` in the whole string, so a search such as `a..b` threw before the download (`DownloadedDocument.cs:60` checks only the path before `?`). `DocumentDownloadTests` allows `api/orders.csv?search=a..b` and still rejects `api/../admin` and `api/%2e%2e/admin`. The page test requests `document:api/orders.csv?search=a..b`.
+- **Fixed F3 (P2, High):** the cap test inserted 10,001 orders. Two full Api runs then failed tests that were not part of this slice (`WhatsApp_PhoneStatusChange_ViaSync_QueuesOnce_EvenWhenPushedAgain`: "order not in pull"; `FailingMessage_DoesNotHoldUpTheNext`: "good mail took 265 ms"). The same WhatsApp test passed on its own. The cap test now lowers `OrdersController.CsvMaxRows` to 2 (`OrdersController.cs:25`) and creates three orders. The following full suite passed (Api 439).
+- **Dismissed:** Print still shows the table. The download link is inside `<div class="nb-no-print">` at `Index.cshtml:128`. `<form id="order-bulk">` at line 160 has no `nb-no-print`. `print.css:14` hides `.nb-no-print` and `.btn`. The render test still asserts that split and passed.
+- **Dismissed:** `FilterQuery.Path` (`FilterQuery.cs:37`) always starts with the caller path and escapes query values, so the CSV failure redirect cannot leave `/Orders`.
+- **Dismissed:** a lapsed shop can download. `SubscriptionWriteGuard.cs:23` allows GET, and `OrderCsvApiTests` got 200 after lapse.
+- **Dismissed:** secrets scan of the slice diff printed `NO_SECRET_HITS`.
+- **Recorded (P3):** the website returns the file and does not show `DocumentFiles.TruncatedMessage` when the cap is hit. The Api sets `X-NeedleBase-Truncated`. Who owes me does the same.
+- **Recorded (P3):** Download CSV is only rendered when the current page has rows. The handler itself is not limited to that page.
+
+### Teardown
+No temporary files and no `.cursor/ralph/` sentinel. Postgres on port 5435 was already running; this run did not start or stop it. `git status --porcelain` after the slice commit `9398a73`: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the download was not clicked in a browser. Slice committed `9398a73` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: morning view M1–M2, only when the user asks.
