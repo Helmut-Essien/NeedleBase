@@ -4682,3 +4682,32 @@ No temporary files and no `.cursor/ralph/` sentinel. Postgres on port 5435 was a
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the download was not clicked in a browser. Slice committed `9398a73` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: morning view M1–M2, only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed O4 commits — 7 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`, ahead 2; working tree clean. Unpushed range `origin/PlanNameCatalogue..HEAD` = `9398a73` (O4 slice) + `db0914b` (review record). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (unchanged: one download reads up to 10,000 orders plus payment sums). `*Bench*` search still empty.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:16.76). Ended 2026-12-07T09:45:40Z |
+| Lint | PASS | Same build, `-warnaserror`, 0 warnings. No shell scripts in the range. `dotnet format` is not enforced. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,998 tests, 0 failed (Domain 116, Application 577, Web 400, Mobile 466, Api 439) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs | PASS | `OrderService.cs:115-123` checks Office tools before `FilteredOrders`. Balance at `:159` is total minus non-voided payments, including a cancelled order. F1 from the slice review remains fixed |
+| 2 Edge cases | PASS | `DownloadedDocument.cs:60-67` checks only the path before `?`, including after up to four unescapes (`:29-53`). `OrdersController.CsvMaxRows` at `:25` still defaults to 10,000; the cap test lowers it to 2. F2 and F3 remain fixed |
+| 3 Security | PASS | Diff scan of `origin/PlanNameCatalogue..HEAD` matched only the fixture name "Yaw Secret" and this log's earlier "NO_SECRET_HITS" sentence. `SubscriptionWriteGuard.cs:23` allows GET. `TokenService.cs:63` puts the role on `ClaimTypes.Role`. `FilterQuery.cs:37` starts from the caller path |
+| 4 Senior | PASS | `GET /api/orders.csv` stays an absolute route (`OrdersController.cs:73`). No migration. Audit action remains `export.csv_downloaded` |
+| 5 UI | PASS | Download CSV is inside `<div class="nb-no-print">` at `Index.cshtml:128`. `<form id="order-bulk">` at `:160` has no `nb-no-print`. `print.css:14` hides `.nb-no-print` and `.btn`. A live browser click was not run |
+
+### Findings
+- None new. Slice-review dismissals and the two P3 notes stand (the page does not show the truncation sentence; Download CSV is rendered when the current page has rows).
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the download was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: morning view M1–M2, only when the user asks.
