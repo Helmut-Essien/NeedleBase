@@ -88,6 +88,12 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<OrderDetailDto>> UpdateOrderStatusAsync(string id, UpdateOrderStatusRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<OrderDetailDto>(HttpMethod.Patch, $"api/orders/{Uri.EscapeDataString(id)}/status", request, cancellationToken);
 
+    public Task<ApiResult<BulkOrdersResult>> BulkSetStatusAsync(BulkOrderStatusRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<BulkOrdersResult>(HttpMethod.Post, "api/orders/bulk/status", request, cancellationToken);
+
+    public Task<ApiResult<BulkOrdersResult>> BulkSetAssigneeAsync(BulkOrderAssigneeRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<BulkOrdersResult>(HttpMethod.Post, "api/orders/bulk/assignee", request, cancellationToken);
+
     public Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default) =>
         SendAsync<OrderPaymentsDto>(HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(orderId)}/payments", null, cancellationToken);
 

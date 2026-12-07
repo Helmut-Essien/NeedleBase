@@ -1,0 +1,39 @@
+@model NeedleBase.Web.Pages.Orders.IndexModel
+@{
+    var rows = Model.Result!.Data;
+    var checks = Model.CanBulk && Model.ConfirmMessage is null;
+}
+<table class="table nb-table nb-table--cards @(Model.CanPrint ? "nb-print-clean" : null)" role="table">
+    <caption class="visually-hidden">Orders, @Model.SortLabel.ToLowerInvariant()</caption>
+    <thead role="rowgroup">
+        <tr role="row">
+            @if (checks)
+            {
+                <th role="columnheader" scope="col" class="nb-no-print"><span class="visually-hidden">Select</span></th>
+            }
+            <th role="columnheader" scope="col">Order</th>
+            <th role="columnheader" scope="col">Customer</th>
+            <th role="columnheader" scope="col">Status</th>
+            <th role="columnheader" scope="col" class="d-none d-lg-table-cell">Due</th>
+            <th role="columnheader" scope="col" class="text-end">Total</th>
+        </tr>
+    </thead>
+    <tbody role="rowgroup">
+        @foreach (var o in rows)
+        {
+            <tr role="row">
+                @if (checks)
+                {
+                    <td role="cell" data-label="Select" class="nb-no-print">
+                        <input class="form-check-input" type="checkbox" name="Ids" value="@o.Id" data-bulk-id checked="@(Model.Ids.Contains(o.Id) ? "checked" : null)" aria-label="Select order #@o.DisplayRef" />
+                    </td>
+                }
+                <td role="cell" data-label="Order"><a asp-page="/Orders/Details" asp-route-id="@o.Id"><strong>#@o.DisplayRef</strong></a></td>
+                <td role="cell" data-label="Customer">@o.CustomerName</td>
+                <td role="cell" data-label="Status"><partial name="_StatusChip" model="(o.Status, o.IsOverdue)" /></td>
+                <td role="cell" data-label="Due" class="d-none d-lg-table-cell">@o.DueDateDisplay</td>
+                <td role="cell" data-label="Total" class="text-end nb-money">@o.TotalDisplay</td>
+            </tr>
+        }
+    </tbody>
+</table>

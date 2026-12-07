@@ -6,6 +6,14 @@
     ViewData["Title"] = "Orders";
 }
 <h1 class="nb-page-title">Orders</h1>
+@if (Model.FlashMessage is { } flash)
+{
+    <div class="alert alert-success" role="status">@flash</div>
+}
+@if (Model.BulkError is { } bulkError)
+{
+    <div class="alert alert-danger" role="alert">@bulkError</div>
+}
 @if (Model.CanCreate)
 {
     <p><a class="btn nb-btn-primary" asp-page="/Orders/New">New order</a></p>
@@ -127,24 +135,62 @@
                 <partial name="_ShowUpsell" model="UpsellModel.OfficeTools(User.Role())" />
             }
         </div>
-        <table class="table nb-table nb-table--cards @(Model.CanPrint ? "nb-print-clean" : null)" role="table">
-            <caption class="visually-hidden">Orders, @Model.SortLabel.ToLowerInvariant()</caption>
-            <thead role="rowgroup">
-                <tr role="row"><th role="columnheader" scope="col">Order</th><th role="columnheader" scope="col">Customer</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col" class="d-none d-lg-table-cell">Due</th><th role="columnheader" scope="col" class="text-end">Total</th></tr>
-            </thead>
-            <tbody role="rowgroup">
-                @foreach (var o in r.Data)
+        @if (Model.ConfirmMessage is { } confirm)
+        {
+            <form method="post" id="order-bulk-confirm" class="nb-card nb-no-print" asp-page="/Orders/Index" asp-page-handler="@(Model.ConfirmKind == "assign" ? "BulkAssignee" : "BulkStatus")" asp-all-route-data="Model.FilterRoute()">
+                @foreach (var id in Model.Ids)
                 {
-                    <tr role="row">
-                        <td role="cell" data-label="Order"><a asp-page="/Orders/Details" asp-route-id="@o.Id"><strong>#@o.DisplayRef</strong></a></td>
-                        <td role="cell" data-label="Customer">@o.CustomerName</td>
-                        <td role="cell" data-label="Status"><partial name="_StatusChip" model="(o.Status, o.IsOverdue)" /></td>
-                        <td role="cell" data-label="Due" class="d-none d-lg-table-cell">@o.DueDateDisplay</td>
-                        <td role="cell" data-label="Total" class="text-end nb-money">@o.TotalDisplay</td>
-                    </tr>
+                    <input type="hidden" name="Ids" value="@id" />
                 }
-            </tbody>
-        </table>
+                <input type="hidden" name="BulkStatus" value="@Model.BulkStatus" />
+                <input type="hidden" name="BulkAssignee" value="@Model.BulkAssignee" />
+                <input type="hidden" name="ConfirmBulk" value="true" />
+                @foreach (var pair in Model.FilterRoute())
+                {
+                    <input type="hidden" name="@pair.Key" value="@pair.Value" />
+                }
+                <p>@confirm</p>
+                <button type="submit" class="btn nb-btn-primary" data-nb-once-submit>@(Model.ConfirmKind == "assign" ? "Assign" : "Change status")</button>
+                <a class="btn nb-btn-outline" href="@Model.ReturnUrl()">Back</a>
+            </form>
+        }
+        @if (Model.CanBulk && Model.ConfirmMessage is null)
+        {
+            <form method="post" id="order-bulk" asp-page="/Orders/Index" asp-all-route-data="Model.FilterRoute()">
+                @foreach (var pair in Model.FilterRoute())
+                {
+                    <input type="hidden" name="@pair.Key" value="@pair.Value" />
+                }
+                <div class="d-flex flex-wrap align-items-center gap-2 nb-section nb-no-print">
+                    <span class="nb-meta mb-0" data-bulk-count>Select orders</span>
+                    <label class="visually-hidden" for="bulk-status">Change status to</label>
+                    <select id="bulk-status" name="BulkStatus" class="form-select w-auto">
+                        <option value="">Change status to…</option>
+                        @foreach (var status in NeedleBase.Domain.Enums.OrderStatus.All)
+                        {
+                            <option value="@status">@NeedleBase.Domain.Enums.OrderStatus.DisplayName(status)</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-sm nb-btn-primary" asp-page-handler="BulkStatus" data-nb-once-submit>Change status</button>
+                    <label class="visually-hidden" for="bulk-assignee">Assign to</label>
+                    <select id="bulk-assignee" name="BulkAssignee" class="form-select w-auto">
+                        <option value="">No one</option>
+                        @foreach (var member in Model.Staff)
+                        {
+                            <option value="@member.UserId">@member.Name</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-sm nb-btn-outline" asp-page-handler="BulkAssignee" data-nb-once-submit>Assign</button>
+                    <button type="reset" class="btn btn-sm nb-btn-outline">Clear</button>
+                </div>
+                <partial name="_OrdersTable" model="Model" />
+            </form>
+            <script src="~/js/order-bulk.js" asp-append-version="true" defer></script>
+        }
+        else
+        {
+            <partial name="_OrdersTable" model="Model" />
+        }
         <partial name="_Pager" model="Model.Pager" />
     }
 }

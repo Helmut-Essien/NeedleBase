@@ -32,6 +32,12 @@ public interface INeedleBaseApi
     Task<ApiResult<OrderDetailDto>> UpdateOrderAssigneeAsync(string id, UpdateOrderAssigneeRequest request, CancellationToken cancellationToken = default);
     Task<ApiResult<OrderDetailDto>> UpdateOrderStatusAsync(string id, UpdateOrderStatusRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Bulk status change (web-plan O3). Owner/Manager and Workshop office tools.</summary>
+    Task<ApiResult<BulkOrdersResult>> BulkSetStatusAsync(BulkOrderStatusRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Bulk assign or clear (web-plan O3). Blank <c>AssignedToUserId</c> clears the assignee.</summary>
+    Task<ApiResult<BulkOrdersResult>> BulkSetAssigneeAsync(BulkOrderAssigneeRequest request, CancellationToken cancellationToken = default);
+
     Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default);
 
     Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);

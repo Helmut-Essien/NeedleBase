@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IMeasurementService, MeasurementService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IBulkOrderService, BulkOrderService>();
         services.AddScoped<NeedleBase.Application.Dashboard.IDashboardService, NeedleBase.Application.Dashboard.DashboardService>();
         services.AddScoped<NeedleBase.Application.Payments.IPaymentService, NeedleBase.Application.Payments.PaymentService>();
         services.AddScoped<NeedleBase.Application.Owed.IOwedService, NeedleBase.Application.Owed.OwedService>();

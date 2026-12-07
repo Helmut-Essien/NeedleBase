@@ -75,6 +75,22 @@ public sealed class FakeApi : INeedleBaseApi
     public Task<ApiResult<OrderDetailDto>> UpdateOrderAsync(string id, UpdateOrderRequest r, CancellationToken c = default) { Calls.Enqueue("edit"); LastEdit = r; return Task.FromResult(UpdateOrder?.Invoke(id, r) ?? ApiResult<OrderDetailDto>.Offline()); }
     public Task<ApiResult<OrderDetailDto>> UpdateOrderAssigneeAsync(string id, UpdateOrderAssigneeRequest r, CancellationToken c = default) { Calls.Enqueue("assign"); LastAssign = r; return Task.FromResult(UpdateAssignee(id, r)); }
     public Task<ApiResult<OrderDetailDto>> UpdateOrderStatusAsync(string id, UpdateOrderStatusRequest r, CancellationToken c = default) { Calls.Enqueue("status"); LastUpdate = r; return Task.FromResult(UpdateStatus(id, r)); }
+    public BulkOrderStatusRequest? LastBulkStatus { get; private set; }
+    public BulkOrderAssigneeRequest? LastBulkAssignee { get; private set; }
+    public Func<BulkOrderStatusRequest, ApiResult<BulkOrdersResult>>? BulkStatus { get; set; }
+    public Func<BulkOrderAssigneeRequest, ApiResult<BulkOrdersResult>>? BulkAssignee { get; set; }
+    public Task<ApiResult<BulkOrdersResult>> BulkSetStatusAsync(BulkOrderStatusRequest r, CancellationToken c = default)
+    {
+        Calls.Enqueue("bulk-status");
+        LastBulkStatus = r;
+        return Task.FromResult(BulkStatus?.Invoke(r) ?? throw new InvalidOperationException("BulkStatus not stubbed"));
+    }
+    public Task<ApiResult<BulkOrdersResult>> BulkSetAssigneeAsync(BulkOrderAssigneeRequest r, CancellationToken c = default)
+    {
+        Calls.Enqueue("bulk-assignee");
+        LastBulkAssignee = r;
+        return Task.FromResult(BulkAssignee?.Invoke(r) ?? throw new InvalidOperationException("BulkAssignee not stubbed"));
+    }
     public Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string id, CancellationToken c = default) { Calls.Enqueue("orderPayments"); return Task.FromResult(OrderPayments()); }
     public Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? s, int p, int ps, CancellationToken c = default) { Calls.Enqueue("customers"); return Task.FromResult(Customers()); }
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int p, int ps, CancellationToken c = default) { Calls.Enqueue("payments"); return Task.FromResult(Payments()); }

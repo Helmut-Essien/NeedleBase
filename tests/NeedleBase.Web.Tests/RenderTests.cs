@@ -181,9 +181,27 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("name=\"sort\"", html);
         Assert.Contains("Apply filters", html);
 
-        // Tailors never see the money filter.
+        // Workshop office tools (the render shop is unlimited): tick boxes and a bulk bar, with its own token.
+        Assert.Contains("id=\"order-bulk\"", html);
+        Assert.Contains("Change status", html);
+        Assert.Contains("data-bulk-id", html);
+        Assert.Contains("/js/order-bulk", html);
+        var bulkStart = html.IndexOf("id=\"order-bulk\"", StringComparison.Ordinal);
+        var bulkEnd = html.IndexOf("</form>", bulkStart, StringComparison.Ordinal);
+        Assert.Contains("__RequestVerificationToken", html[bulkStart..bulkEnd]);
+        // The table sits inside this form. nb-no-print on the form would hide it when printing
+        // (print.css sets .nb-no-print { display: none }). Only the toolbar opts out.
+        var formTagEnd = html.IndexOf('>', bulkStart);
+        Assert.DoesNotContain("nb-no-print", html[bulkStart..formTagEnd]);
+        Assert.Contains("nb-print-clean", html[bulkStart..bulkEnd]);
+        var bar = html.IndexOf("data-bulk-count", bulkStart, StringComparison.Ordinal);
+        Assert.Contains("nb-no-print", html[formTagEnd..bar]);
+
+        // Tailors never see the money filter or the bulk bar.
         var (_, tailorHtml) = await GetAsync("/Orders", BusinessRole.Tailor);
         Assert.DoesNotContain("name=\"hasBalance\"", tailorHtml);
+        Assert.DoesNotContain("id=\"order-bulk\"", tailorHtml);
+        Assert.DoesNotContain("data-bulk-id", tailorHtml);
     }
 
     [Fact]

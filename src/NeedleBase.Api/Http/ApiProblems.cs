@@ -232,6 +232,15 @@ public static class ApiProblems
         Create(ctx, StatusCodes.Status404NotFound, "BUSINESS_MISSING", "Business not found",
             "We couldn't find your business. Please sign in again.");
 
+    /// <summary>403 when a Tailor (or anyone who is not Owner/Manager) tries a bulk order change (web-plan O3).</summary>
+    public static ObjectResult OrderBulkForbidden(HttpContext ctx) =>
+        Create(ctx, StatusCodes.Status403Forbidden, BulkOrderRules.ForbiddenCode,
+            "Not allowed", BulkOrderRules.ForbiddenMessage);
+
+    /// <summary>400 for an empty selection or more than 100 orders (web-plan O3).</summary>
+    public static ObjectResult BulkSelectionInvalid(HttpContext ctx, string detail) =>
+        Create(ctx, StatusCodes.Status400BadRequest, OrderErrorMessages.Validation, "Check the selection", detail);
+
     /// <summary>403 when the shop's plan lacks Workshop office extras (web-plan D3).</summary>
     public static ObjectResult OfficeToolsNotAllowed(HttpContext ctx, string? role = null) =>
         Create(ctx, StatusCodes.Status403Forbidden,

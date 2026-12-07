@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Api.Http;
@@ -15,10 +16,12 @@ namespace NeedleBase.Api.Controllers;
 public sealed class OrdersController : ControllerBase
 {
     private readonly IOrderService _orders;
+    private readonly IBulkOrderService _bulk;
 
-    public OrdersController(IOrderService orders)
+    public OrdersController(IOrderService orders, IBulkOrderService bulk)
     {
         _orders = orders;
+        _bulk = bulk;
     }
 
     [HttpGet]
@@ -173,6 +176,58 @@ public sealed class OrdersController : ControllerBase
     {
         var result = await _orders.UpdateStatusAsync(id, request, cancellationToken);
         return result.IsSuccess ? Ok(result.Order) : ApiProblems.ForOrder(HttpContext, result.Error);
+    }
+
+    /// <summary>
+    /// Owner/Manager, Workshop office tools: set the status of up to 100 orders.
+    /// Each changed order follows the single-order rules (including customer email). Collected, cancelled,
+    /// and already-at-that-status orders are skipped. Unknown ids (including another shop's) are not found.
+    /// </summary>
+    [HttpPost("bulk/status")]
+    [ProducesResponseType(typeof(BulkOrdersResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<BulkOrdersResult>> BulkStatus(
+        [FromBody] BulkOrderStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _bulk.SetStatusAsync(request, cancellationToken);
+        return MapBulk(result);
+    }
+
+    /// <summary>
+    /// Owner/Manager, Workshop office tools: assign or clear the assignee on up to 100 orders.
+    /// Same per-order rules as a single assign, including the assignment email when the person changes.
+    /// </summary>
+    [HttpPost("bulk/assignee")]
+    [ProducesResponseType(typeof(BulkOrdersResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<BulkOrdersResult>> BulkAssignee(
+        [FromBody] BulkOrderAssigneeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _bulk.SetAssigneeAsync(request, cancellationToken);
+        return MapBulk(result);
+    }
+
+    private ActionResult<BulkOrdersResult> MapBulk(BulkOrderCall result)
+    {
+        if (result.IsSuccess)
+        {
+            return Ok(result.Result);
+        }
+
+        var role = User.FindFirstValue(ClaimTypes.Role);
+        return result.Error switch
+        {
+            BulkOrderError.Forbidden => ApiProblems.OrderBulkForbidden(HttpContext),
+            BulkOrderError.OfficeToolsNotAllowed => ApiProblems.OfficeToolsNotAllowed(HttpContext, role),
+            BulkOrderError.StatusInvalid => ApiProblems.ForOrder(HttpContext, OrderError.StatusInvalid),
+            BulkOrderError.AssigneeInvalid => ApiProblems.ForOrder(HttpContext, OrderError.AssigneeInvalid),
+            BulkOrderError.TooMany => ApiProblems.BulkSelectionInvalid(HttpContext, BulkOrderRules.TooManyMessage),
+            _ => ApiProblems.BulkSelectionInvalid(HttpContext, BulkOrderRules.EmptyMessage)
+        };
     }
 
     [HttpDelete("{id}")]

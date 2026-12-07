@@ -19,6 +19,9 @@ public static class AuditActions
     public const string OrderUpdated = "order.updated";
     public const string OrderStatusChanged = "order.status_changed";
     public const string OrderAssigned = "order.assigned";
+
+    /// <summary>One summary after a bulk status or assign (web-plan O3). Each order still has its own row.</summary>
+    public const string OrderBulkChanged = "order.bulk_changed";
     public const string OrderLinesChanged = "order.lines_changed";
     public const string OrderDeleted = "order.deleted";
     public const string OrderRestored = "order.restored";
@@ -101,6 +104,7 @@ public static class AuditActions
         OrderUpdated => "Order edited",
         OrderStatusChanged => "Status changed",
         OrderAssigned => "Order assigned",
+        OrderBulkChanged => "Changed several orders",
         OrderLinesChanged => "Order items changed",
         OrderDeleted => "Order deleted",
         OrderRestored => "Order restored",
