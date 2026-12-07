@@ -162,18 +162,25 @@ internal static class ReceiptPdf
         var y = TableHeader(page, c, top + 14);
         foreach (var g in garments)
         {
-            if (y + RowH > FooterTop - 8)
+            var nameWidth = QtyRight - Left - 34;
+            var lines = WrapWords(c.Regular, 9.5, g.Garment, nameWidth);
+            var height = 5 + lines.Count * 12;
+            if (y + height > FooterTop - 8 && y > 80)
             {
                 page = c.NewPage();
                 y = TableHeader(page, c, ContinuationHeader(page, c) + 8);
             }
 
             var baseline = y + 13;
-            page.Text(c.Regular, 9.5, Left, baseline, Fit(c.Regular, 9.5, g.Garment, QtyRight - Left - 34), Ink);
+            for (var n = 0; n < lines.Count; n++)
+            {
+                page.Text(c.Regular, 9.5, Left, baseline + n * 12, lines[n], Ink);
+            }
+
             page.TextRight(c.Regular, 9.5, QtyRight, baseline, g.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture), Ink);
             page.TextRight(c.Regular, 9.5, PriceRight, baseline, g.UnitPriceText, Muted);
             page.TextRight(c.Regular, 9.5, TotalRight, baseline, g.LineTotalText, Ink);
-            y += RowH;
+            y += height;
             page.Line(Left, y, Right, y, RuleLight, 0.5);
         }
 
@@ -240,13 +247,51 @@ internal static class ReceiptPdf
         {
             var p = pages[i];
             p.Line(Left, FooterTop, Right, FooterTop, Rule);
-            p.Text(c.Regular, 8.5, Left, FooterTop + 16, Fit(c.Regular, 8.5, $"Thank you — {c.M.BusinessName.Trim()}", ContentW * 0.6), Muted);
-            p.TextRight(c.Regular, 7, Right, FooterTop + 16, "Receipt made with NeedleBase", Faint);
+            p.Text(c.Regular, 8.5, Left, FooterTop + 14, Fit(c.Regular, 8.5, $"Thank you — {c.M.BusinessName.Trim()}", ContentW), Muted);
+            p.Text(c.Regular, 7, Left, FooterTop + 28, "HelmutCode Solutions", Faint);
+            p.TextRight(c.Regular, 7, Right, FooterTop + 28, "https://helmutcode.com", Faint);
             if (pages.Count > 1)
             {
-                p.Text(c.Regular, 7.5, Left, FooterTop + 30, $"Page {i + 1} of {pages.Count}", Faint);
+                p.Text(c.Regular, 7.5, Left, FooterTop + 40, $"Page {i + 1} of {pages.Count}", Faint);
             }
         }
+    }
+
+    /// <summary>Words stay whole. A single word wider than the cell is shortened.</summary>
+    private static List<string> WrapWords(PdfFontUse font, double size, string text, double maxWidth)
+    {
+        var words = (text ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return [string.Empty];
+        }
+
+        var lines = new List<string>();
+        var current = string.Empty;
+        foreach (var word in words)
+        {
+            var piece = font.Measure(word, size) <= maxWidth ? word : Fit(font, size, word, maxWidth);
+            if (current.Length == 0)
+            {
+                current = piece;
+                continue;
+            }
+
+            var candidate = current + " " + piece;
+            if (font.Measure(candidate, size) <= maxWidth)
+            {
+                current = candidate;
+            }
+            else
+            {
+                lines.Add(current);
+                current = piece;
+            }
+        }
+
+        lines.Add(current);
+        return lines;
     }
 
     /// <summary>Shortens text with "…" so it fits the width.</summary>

@@ -109,7 +109,7 @@ When designing or implementing UI:
 
 | Need | File |
 |------|------|
-| Tokens ↔ Colors.xaml/site.css, contrast, components | [design-system.md](design-system.md) |
+| Tokens ↔ Colors.xaml/site.css, contrast, components. Desktop layout (7 Dec 2026) is in the code. Printed pages and PDFs are plain documents: no licence banner, no status pills, table text wraps | [design-system.md](design-system.md) |
 | Formatting (GH₵, dates, +233), microcopy, feedback surfaces, states, status colours, API errors, a11y, low-end perf | [content-and-states.md](content-and-states.md) |
 | MAUI patterns & gotchas | [maui-patterns.md](maui-patterns.md) |
 | Field errors | [validation.md](validation.md) |

@@ -243,10 +243,10 @@ public static class Data
     public static readonly DateTimeOffset Modified = new(2026, 10, 20, 9, 30, 0, TimeSpan.Zero);
 
     public static DashboardSummaryDto Summary(bool withMoney) =>
-        new(3, 1, 2, 0, [new StatusCountDto("New", 3)],
+        new(3, 1, 2, [new StatusCountDto("New", 3)],
             withMoney ? new DashboardMoneyDto(250m, 2, 0m, 50m) : null,
             new DateOnly(2026, 10, 22),
-            [], [], [],
+            [], [],
             withMoney ? [] : null,
             withMoney ? TopOwing() : null,
             true);

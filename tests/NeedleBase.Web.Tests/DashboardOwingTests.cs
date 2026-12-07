@@ -71,7 +71,7 @@ public class DashboardOwingModelTests
         Assert.Equal("/Orders?status=open&dueFrom=2026-10-22&dueTo=2026-10-22", owner.DueTodayUrl);
         Assert.Null(owner.MorningUpsell);
 
-        var starter = summary with { OfficeTools = false, FittingsToday = null, ReadyNotCollected = null, Money = null, TopOwing = null };
+        var starter = summary with { OfficeTools = false, ReadyNotCollected = null, Money = null, TopOwing = null };
         var tailor = Pages.With(new DashboardPage(new FakeApi
         {
             Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(starter)
@@ -79,9 +79,7 @@ public class DashboardOwingModelTests
         await tailor.OnGetAsync(default);
         Assert.Equal("/Orders?status=open&dueFrom=2026-10-22&dueTo=2026-10-22&assigned=me", tailor.DueTodayUrl);
         Assert.Equal("/Orders?overdue=true&assigned=me", tailor.OverdueUrl);
-        Assert.DoesNotContain("assigned=me", tailor.FittingsTodayUrl);
-        Assert.NotNull(tailor.MorningUpsell);
-        Assert.DoesNotContain("ready to collect", tailor.MorningUpsell!.Body);
+        Assert.Null(tailor.MorningUpsell);
     }
 }
 
@@ -112,13 +110,20 @@ public class DashboardOwingRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("Collected, not paid", html);
         Assert.Contains("See all who owes me", html);
         Assert.Contains("/Money/Owed?customer=Efua%20Mensah", html);
+        Assert.Contains("New order", html);
+        Assert.Contains("href=\"/Orders/New\"", html);
+        Assert.DoesNotContain("Active orders", html);
+        Assert.DoesNotContain("Due in 7 days", html);
+        var hero = html.IndexOf("nb-hero", StringComparison.Ordinal);
+        var morning = html.IndexOf("nb-morning", StringComparison.Ordinal);
+        Assert.True(hero >= 0 && morning > hero);
     }
 
     [Fact]
     public async Task Starter_dashboard_shows_the_workshop_note()
     {
         _factory.Api.Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(
-            Data.Summary(true) with { OfficeTools = false, FittingsToday = null, ReadyNotCollected = null });
+            Data.Summary(true) with { OfficeTools = false, ReadyNotCollected = null });
         var (status, html) = await GetAsync("/Dashboard", BusinessRole.Owner);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("come with the Workshop plan", html);
@@ -136,7 +141,7 @@ public class DashboardOwingRenderTests : IClassFixture<RenderTests.WebFactory>
             Data.Summary(true) with { TopOwing = [] });
         var (_, html) = await GetAsync("/Dashboard", BusinessRole.Manager);
         Assert.Contains("No one owes you money right now.", html);
-        Assert.Contains("No fittings today.", html);
+        Assert.DoesNotContain("Fittings", html);
         Assert.Contains("Nothing is waiting to be collected.", html);
     }
 
@@ -147,5 +152,11 @@ public class DashboardOwingRenderTests : IClassFixture<RenderTests.WebFactory>
         var (status, html) = await GetAsync("/Dashboard", BusinessRole.Tailor);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.DoesNotContain("Top owing", html);
+        Assert.Contains("New order", html);
+        Assert.Contains("Due today", html);
+        Assert.Contains("By status", html);
+        Assert.DoesNotContain("nb-hero", html);
+        Assert.DoesNotContain("Active orders", html);
+        Assert.DoesNotContain("Due in 7 days", html);
     }
 }

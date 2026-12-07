@@ -48,7 +48,7 @@ public class StatementPdfTests
         Assert.Contains("GH₵ 200.00", text);
         Assert.Contains("Balance owed GH₵ 200.00", text);
         Assert.Contains("Thank you — Ama Stitches", text);
-        Assert.Contains("Made with NeedleBase", text);
+        Assert.Contains("HelmutCode Solutions · https://helmutcode.com", text);
         Assert.Contains("Page 1 of 1", text);
         Assert.Equal(1, NeedleBase.TestSupport.PdfText.PageCount(bytes));
     }

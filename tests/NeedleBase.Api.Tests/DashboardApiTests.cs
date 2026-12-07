@@ -53,7 +53,6 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal(3, s.ActiveOrders);
         Assert.Equal(1, s.Overdue);
         Assert.Equal(1, s.DueNext7Days); // cancelled one excluded
-        Assert.Equal(1, s.FittingsNext7Days);
         Assert.Equal(today, s.Today);
         Assert.Equal(OrderStatus.All, s.ByStatus.Select(b => b.Status));
         Assert.Equal(2, s.ByStatus.Single(b => b.Status == OrderStatus.New).Count);
@@ -76,7 +75,6 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Null(s.Money);
         Assert.Null(s.TopOwing);
         Assert.Null(s.ReadyNotCollected);
-        Assert.NotNull(s.FittingsToday);
         Assert.Empty(s.DueToday);
         Assert.Equal(1, s.ActiveOrders);
         using var raw = await SendAsync(HttpMethod.Get, "/api/dashboard/summary", tailor);
@@ -337,9 +335,7 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal("Unassigned", s.DueToday[1].AssigneeDisplay);
         Assert.DoesNotContain(s.DueToday, o => o.CustomerName is "Zzz Due" or "Collected Today" or "Yaw Secret");
         Assert.Equal(["Older Overdue", "Old Overdue"], s.OverdueList.Select(o => o.CustomerName));
-        Assert.Equal(["Fit Today"], s.FittingsToday!.Select(o => o.CustomerName));
         Assert.Equal([readyOld, readyNew], s.ReadyNotCollected!.Select(o => o.Id));
-        Assert.DoesNotContain(s.FittingsToday!, o => o.CustomerName == "Yaw Secret");
 
         var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
         var mine = await SummaryAsync(tailor);
@@ -347,7 +343,6 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal(["Older Overdue"], mine.OverdueList.Select(o => o.CustomerName));
         Assert.Null(mine.ReadyNotCollected);
         Assert.Null(mine.TopOwing);
-        Assert.NotNull(mine.FittingsToday);
         _ = first;
     }
 
@@ -365,7 +360,6 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         var starter = await SummaryAsync(token);
         Assert.False(starter.OfficeTools);
         Assert.Equal(["Due Starter"], starter.DueToday.Select(o => o.CustomerName));
-        Assert.Null(starter.FittingsToday);
         Assert.Null(starter.ReadyNotCollected);
         Assert.NotNull(starter.TopOwing);
         Assert.Contains(starter.TopOwing!, c => c.Name == "Due Starter");
@@ -373,13 +367,11 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         await SetPlanAsync(businessId, PlanCodes.Workshop);
         var workshop = await SummaryAsync(token);
         Assert.True(workshop.OfficeTools);
-        Assert.Equal(["Fit Starter"], workshop.FittingsToday!.Select(o => o.CustomerName));
         Assert.Equal([ready], workshop.ReadyNotCollected!.Select(o => o.Id));
 
         await LapseAsync(businessId);
         var lapsed = await SummaryAsync(token);
         Assert.True(lapsed.OfficeTools);
-        Assert.Equal(["Fit Starter"], lapsed.FittingsToday!.Select(o => o.CustomerName));
         Assert.Equal([ready], lapsed.ReadyNotCollected!.Select(o => o.Id));
     }
 

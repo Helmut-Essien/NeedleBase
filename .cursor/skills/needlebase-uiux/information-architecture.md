@@ -105,7 +105,7 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 
 | Nav item | Purpose |
 |----------|---------|
-| **Dashboard** | Active/overdue, deadlines, balances, recent payments, workload by status, activity, quick actions |
+| **Dashboard** | Morning lists (due today, overdue, ready to collect), Left to collect full width, by status. No fittings. The summary cards come off ([web-screens.md § Dashboard](web-screens.md#dashboard-decided-7-dec-2026)). `site.css` still shows the cards |
 | **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes). No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders. Web customer detail page built (WC2) |
 | **Measurements** | Cross-customer measurement work + templates; deep link from customer |
 | **Orders** | Filterable table; detail; bulk useful actions |
@@ -126,7 +126,7 @@ From [web-plan.md](../needlebase-plans/web-plan.md). **Built and planned mix** �
 | **New order** (`/Orders/New`), **New/Edit customer** (`/Customers/New`, `/Customers/Edit/{id}`), **Record payment**, void payment, cancel order — **built (WC1–WC7; journey J8b run 2 Dec 2026)** | Buttons on Orders, Customers, Order details, Who owes me, customer page | Payments: Owner/Manager; orders/customers per API role rules (to verify vs phone) | Every paid plan | [web-plan.md §5A](../needlebase-plans/web-plan.md) |
 | **Customer details** (`/Customers/Details/{id}`), Regulars / Not seen lately (`/Customers/Insights`), **Import** (`/Customers/Import`) | Customers | Details: all (money for Owner/Manager); insights + import Owner/Manager | Details + import Starter+; insights `OfficeTools` | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Orders filters, bulk status/assign, Orders CSV | Orders | Bulk Owner/Manager | Filters Starter+; bulk/CSV `OfficeTools` | web-plan §5 |
-| Morning view (Dashboard: due today, overdue, fittings today, ready not collected, top owing) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; full `OfficeTools` | web-plan §6 |
+| Morning view (Dashboard: due today, overdue, ready not collected, top owing; fittings removed 7 Dec 2026) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; ready list `OfficeTools` | web-plan §6 |
 | **Reports — Any period** tab, charts, report PDF, accountant pack | Reports | Owner/Manager | `CanReports` (Workshop+) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | **Production calendar** (`/Production/Calendar`), **Workload** (`/Production/Workload`), job sheets, board improvements | Production | Workload Owner/Manager | Board basics Starter; calendar/workload/job sheets `OfficeTools` | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | **Shop display** (token link on a TV) | Settings → Shop display | Owner creates/revokes | `ShopDisplay` (Production), built last | web-production-plan |
@@ -135,11 +135,13 @@ From [web-plan.md](../needlebase-plans/web-plan.md). **Built and planned mix** �
 
 ### Web responsive nav
 
-| Breakpoint | Behaviour |
+The sidebar breakpoint stays 768px. `.nb-main` fills the area beside the sidebar, with 2rem side padding from 1200px, and column counts for the morning lists, the board and the report tiles follow that column (in `site.css`). See [design-system.md § Desktop layout](design-system.md#desktop-layout-decided-7-dec-2026).
+
+| Width | Behaviour |
 |------------|-----------|
-| ≥1200px | Persistent left sidebar (272px), full tables |
-| 768–1199px | Persistent sidebar (240px), tighter padding, 2-column metric grid |
-| <768px | Top app bar + collapsible off-canvas drawer (hamburger) + stacked cards instead of wide tables (no bottom nav on web; bottom nav is the mobile app's) |
+| `.nb-main` content from 75rem | Sidebar 17rem. Two morning columns. Board up to five columns, each at least 14rem. Report tiles in one row. Main column fills the rest of the window, 2rem padding each side |
+| `.nb-main` content under 75rem, window at least 768px | Sidebar 15rem until the window is 1200px, then 17rem. Two morning columns. Board in three columns. Report tiles two across |
+| Window under 768px | Top app bar + off-canvas drawer. Stacked lists. Tables become cards. No bottom nav on the web |
 
 **Current code:** web `_Layout` has the left sidebar from `md` (768) up (Dashboard, Production, Orders, Customers, Payments, Activity) and below 768 a top app bar whose hamburger opens the same sidebar as an off-canvas drawer (see web-screens.md § App shell); footer links Terms/Privacy. Remaining sidebar items are planned.
 

@@ -14,7 +14,8 @@
             <th role="columnheader" scope="col">Order</th>
             <th role="columnheader" scope="col">Customer</th>
             <th role="columnheader" scope="col">Status</th>
-            <th role="columnheader" scope="col" class="d-none d-lg-table-cell">Due</th>
+            <th role="columnheader" scope="col" class="d-none d-md-table-cell d-print-table-cell">Due</th>
+            <th role="columnheader" scope="col" class="d-none d-xl-table-cell d-print-table-cell">Assigned</th>
             <th role="columnheader" scope="col" class="text-end">Total</th>
         </tr>
     </thead>
@@ -31,7 +32,8 @@
                 <td role="cell" data-label="Order"><a asp-page="/Orders/Details" asp-route-id="@o.Id"><strong>#@o.DisplayRef</strong></a></td>
                 <td role="cell" data-label="Customer">@o.CustomerName</td>
                 <td role="cell" data-label="Status"><partial name="_StatusChip" model="(o.Status, o.IsOverdue)" /></td>
-                <td role="cell" data-label="Due" class="d-none d-lg-table-cell">@o.DueDateDisplay</td>
+                <td role="cell" data-label="Due" class="d-none d-md-table-cell d-print-table-cell">@o.DueDateDisplay</td>
+                <td role="cell" data-label="Assigned" class="d-none d-xl-table-cell d-print-table-cell">@Model.AssigneeLabel(o.AssignedToUserId)</td>
                 <td role="cell" data-label="Total" class="text-end nb-money">@o.TotalDisplay</td>
             </tr>
         }

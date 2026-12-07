@@ -4,15 +4,22 @@ Oversight and management tool. Persistent sidebar, denser data, keyboard-friendl
 
 **Built today [code]:** Razor Pages `Account/Login`, `Account/Register`, `Account/Logout`, `Account/Delete` (signed-in form; signed-out instructions to email or WhatsApp), `Account/ForgotPassword` + `Account/ResetPassword` (S7b; the Login link shows only when email is configured), `Index` (marketing landing), `Terms`, `Privacy`, `Error`, plus `Production`, `Orders/Index`, `Orders/Details` (status change is the only web write), `Payments`, `Customers`, `Staff`, `Activity`, `Settings/License`, `Settings/WhatsApp`, with `_AuthLayout` (auth card 448px, system font, no CDN) and `_Layout` (left `.nb-sidebar` from md 768 up; below md a top bar with a collapsible menu; skip link; footer Terms, Privacy and Delete account). Shared partials: `_PageState` (error + Try again), `_StatusChip`, `_Pager`, `_ActivityItem`, `_NavLinks`, `_PasswordToggleButton`. Sections below still marked **[planned]** are not built.
 
-## Responsive rules [rec]
+## Desktop layout (decided 7 Dec 2026)
 
-| Width | Layout |
-|-------|--------|
-| <768 | Top app bar + collapsible off-canvas drawer nav; **tables become cards** (one card per row: primary line, secondary line, trailing status/amount, tap → detail); filters in an offcanvas; sticky primary action at the bottom |
-| 768–1199 | Persistent 240px sidebar (labels kept); tables keep 4–5 key columns (hide secondary columns with `d-none d-lg-table-cell`) |
-| ≥1200 | Full sidebar + full tables; optional split detail |
+Surfaces, the main-column width, the column counts, the filter field sizes and the dashboard markup are in the code (white cards on `#EEF2EF`; `.nb-main` fills the area beside the sidebar; board and report tiles follow that column; from 768px only search grows; Left to collect spans the dashboard). The measurements are in [design-system.md § Desktop layout](design-system.md#desktop-layout-decided-7-dec-2026). Under 768px nothing changes: top app bar, off-canvas drawer, tables become cards (one card per row, `data-label` on each line).
 
-Many owners will open the web app **on a phone**, so the <768 layout is a first-class case. Money columns right-aligned, tabular figures. Page `max-width` 1200–1440.
+Column counts follow the width of `.nb-main`, beside the sidebar. They do not follow the window. A 1280px window keeps two morning columns and three board columns.
+
+| `.nb-main` | Layout |
+|---|---|
+| Under 75rem inside `.nb-main` | Two columns of morning lists. Production board in three columns. Report tiles two across |
+| From 75rem inside `.nb-main` | Same two list columns. Board up to five columns, each at least 14rem. Report tiles in one row |
+
+`.nb-main` fills the area beside the sidebar, with 2rem padding on both sides from 1200px (in `site.css`). Cards, tables and filter panels are white on the `#EEF2EF` page, with one small shadow. Search grows; dates, totals and the status group stay about 11rem; Apply stays at the end of the row.
+
+A print or PDF is a plain document: shop name, title, date and the figures. Status is words, not a pill. The licence banner and upgrade notes stay off the page. Table text wraps. See [design-system.md § Documents and print](design-system.md#documents-and-print-7-dec-2026).
+
+Many owners will open the web app **on a phone**, so the layout under 768px stays a first-class case. Money columns are right-aligned, with tabular figures.
 
 Sample business: **Ama Stitches**, Accra. Currency **GH₵**.
 
@@ -32,19 +39,18 @@ Narrow (<768): sidebar becomes a collapsible drawer; tables → stacked cards.
 
 ---
 
-## Dashboard
+## Dashboard [decided 7 Dec 2026]
 
-Operational focus (no vanity metrics):
+The morning lists are the page. There is no second row of 7-day counts.
 
-- Active & overdue orders  
-- Upcoming fittings/deliveries (calendar strip)  
-- Outstanding balances  
-- Recent payments  
-- Production workload by status (counts + link to board)  
-- Recent activity  
-- Quick actions: New order, Add customer, Record payment  
+- **Left to collect** spans the top for an owner or manager, and opens Payments. Recorded today and the last 7 days sit with it, still full width, not inside a narrow column.
+- Under that, two columns: due today and overdue; ready to collect. There is no fittings list. A tailor has no money block and no ready list, so due today, overdue and by status are the whole page. They do not sit in a three-column grid with an empty track.
+- **By status** stays, with the bar and the counts.
+- **Top owing** and **Recent payments** stay for an owner or manager.
+- **New order** is on this page.
+- The summary cards (Active, Overdue, Due in 7 days) come off. Active and Overdue may stay as two numbers only if each opens the list it names. Due in 7 days duplicates the lists. Fittings are already off the page (7 Dec 2026): the phone has no fitting-date field.
 
-SyncChip always visible in top bar.
+Built 7 Dec 2026 in `Dashboard/Index.cshtml`. New order is beside the title. Left to collect, recorded today and the last 7 days sit above the lists. The morning grid is two columns from 768px. The Active, Overdue and Due in 7 days cards are gone. There is no SyncChip on the web. The web is online-only.
 
 ---
 
@@ -63,7 +69,7 @@ SyncChip always visible in top bar.
 
 | View | Behaviour |
 |------|-----------|
-| Table | Filters: status, due date, customer, staff; sort; pagination |
+| Table | Search, assignee and sort stay on the bar. Dates, totals, status and balance sit under More filters, open when one is set. Due from 768px, assignee from 1200px. New order, Print and Download CSV sit beside the title ([Desktop layout](#desktop-layout-decided-7-dec-2026)) |
 | Detail | Full order; status; assignment; payment ledger; measurement snapshot read-only with edit link |
 | Bulk | Where useful (e.g. assign, status) — confirm first; no silent financial bulk |
 
@@ -73,7 +79,7 @@ Status chips: colour + text + icon.
 
 ## Production board
 
-- Columns by status: New | Cutting | Sewing | Fitting | Ready (| Collected optional archived)  
+- Columns by status: New | Cutting | Sewing | Fitting | Ready (| Collected optional archived). Three columns until `.nb-main` is 75rem, then up to five, each at least 14rem ([Desktop layout](#desktop-layout-decided-7-dec-2026)).
 - Cards: ref, customer, garment summary, due, assignee avatar  
 - Drag or explicit Move + Assign  
 - Toggle: Board | Calendar (fitting/delivery)  
@@ -124,7 +130,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 |--------|----------------------------|
 | Who owes me + customer statement + dashboard Top owing (all built) | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) §5–§6 |
 | New order, New/Edit customer, Record payment, Void payment, Cancel order (online-only) | [web-plan.md](../needlebase-plans/web-plan.md) §5A.2–§5A.3 |
-| Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, fittings today, ready but not collected, top owing) | web-plan §5–§6 |
+| Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, ready but not collected, top owing; full-width money hero and New order the same day) | web-plan §5–§6 |
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | Customer details, Regulars / Not seen lately, Import wizard | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
@@ -161,9 +167,10 @@ Reference: box mockup `/workspace/mockup/dashboard.html` (v4) and `/workspace/we
 |------|--------------|
 | Layout | Soft sidebar: logo, inset business tile, inset nav tray with 24px outlined icons, raised user card (initials avatar + Sign out); mobile drawer as above |
 | Login/Register | `_AuthLayout`: raised soft card on the same surface, inset inputs, filled green submit |
-| Dashboard | 4 raised metric cards with inset icon chips (Active, Overdue → warning colour, Due 7d, Fittings 7d); Money grid 1.4fr/1fr/1fr with the **Left to collect** hero (green left bar, 40px green figure, "View payments →"); Due next list or inset empty state; By status card with inset segmented bar (SVG, CSP-safe) + dot rows (non-zero rows inset, bold green count); Recent payments with inset icon chips (owner/manager only) |
-| Production | Segmented control (Everyone / Assigned to me); raised columns with inset wells holding raised cards; overdue = warning left border |
-| Orders / Customers / Payments | Raised filter panel with inset inputs; raised table; <768 each row is a raised card with `data-label` captions |
+| Dashboard | [Dashboard](#dashboard-decided-7-dec-2026): New order, full-width Left to collect, two columns of work lists. The October summary cards are gone |
+| Production | Segmented control (Everyone / Assigned to me); columns with inset wells holding cards; overdue = warning left border. Column count follows [Desktop layout](#desktop-layout-decided-7-dec-2026), not a 1200px window |
+| Orders | Title row: New order, Print, Download CSV. Search, assignee and sort on the bar; the rest under More filters. Due and assignee columns on a wide table. Cards under 768px |
+| Customers / Payments | White filter panel, inset inputs, white table. Search flexes; other fields stay about 11rem. Under 768px each row is a card with `data-label` captions |
 | Order details | Back link, title + status chip; 1.4fr/1fr grid of raised cards (Details + View customer, Garments as `.nb-line` cards with inset `.nb-measure` snapshot · Status form, Payments incl. voided struck-through, History); Edit order button (Owner/Manager) |
 | Order edit | Same grid: Garments card with one `.nb-edit-line` fieldset per garment + Add a garment; Details card (due date, notes), Total card (current total, already paid); filled Save + outline Cancel |
 | Activity | Filter panel; raised list; `<details>` opens as an inset well |

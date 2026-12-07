@@ -130,8 +130,8 @@ Currency format (GHS): `GHS 150.00` or `GH₵150.00` — pick one and stay consi
 |---------|---------|
 | Mobile screen horizontal | 16 |
 | Mobile card padding | 16 |
-| Web content max width | 1200–1440 content area |
-| Web page padding | 24–32 |
+| Web content width | `.nb-main` fills the area beside the sidebar (7 Dec 2026). See [Desktop layout](#desktop-layout-decided-7-dec-2026) |
+| Web page padding | 2rem each side from 1200px. 768–1199px stays 1.5rem. Under 768px stays 1rem |
 | Form field gap | 12–16 |
 | Section gap | 24 |
 
@@ -244,6 +244,16 @@ No cards in marketing-style heroes if any; product UI cards only when they group
 
 Clean printable layout: business name, customer, order ref, line items, paid/outstanding, method, date, and VOIDED / ORDER CANCELLED banners. No sync caveat on anything the customer gets: "Recorded on this device" is a staff badge on the phone's receipt screen only (see content-and-states.md "Receipts and customer emails").
 
+### Documents and print (7 Dec 2026)
+
+A printed page and a downloaded PDF are documents for the shop or the customer. They are black text on white, with the shop name, the document title and the printed date. Tables use plain rules. Status is the words ("Ready to collect", "Overdue"), not a pill, a coloured chip or a dot.
+
+Leave off the page: the licence banner (expiry, plan, renew, "Open the Licence page"), upgrade notes, buttons, filters, the sidebar, the footer links, the "Showing 1–20 of 60" line, and success or error banners.
+
+The footer of a printed page and a downloaded PDF is "HelmutCode Solutions" and https://helmutcode.com. The browser's own address line (such as localhost:5272/Orders) is not on the page: the print sheet has no page margin, and the edge comes from padding on the body. Page numbers stay on a downloaded PDF. A receipt still says "Thank you — {shop}" above that line.
+
+Table cells wrap. A long name or status uses another line so the words are all there. Columns stay on the page. Money stays right-aligned and may wrap. A single word that is wider than its cell may end with "…". Browser print follows this in `print.css`. Office PDF tables (`A4Document`) and the garment names on a receipt wrap the same way. A very long shop name on a receipt header may still be shortened on one line.
+
 ---
 
 ## Motion
@@ -270,10 +280,10 @@ Approved 22 Oct 2026 (mockup v4). Web only; the MAUI app keeps the flat tokens a
 
 | Token (`--nb-*`) | Value | Use |
 |---|---|---|
-| `base` | `#EEF2EF` | Page **and** card surface (soft UI = one surface) |
+| `base` | `#EEF2EF` | Page, inputs, auth card and wells. Cards, tables, filter panels and board columns are `#FFFFFF` |
 | `hi` / `lo` | `#FFFFFF` / `#C9D1CC` | Light / dark shadow |
 | `edge` | `rgba(32,42,50,.08)` | Hairline on every raised element (shapes stay visible without relying on shadow) |
-| `raise` | `-6px -6px 14px hi, 6px 6px 14px lo` (mobile 4/10) | Cards, tables, filter panel |
+| `raise` | `-6px -6px 14px hi, 6px 6px 14px lo` (mobile 4/10) | Lists, legal pages and the error detail box. Cards, tables, filters and board columns use `--nb-shadow-card`. Keep `raise-sm` on buttons, the user card and board cards |
 | `raise-sm` | 3px/8px | Buttons, user card, board cards |
 | `inset` | `inset 3px 3px 6px lo, inset -3px -3px 6px hi` | Nav tray, inputs, empty states, icon chips, bar tracks, open `<details>` |
 | `radius` | 18 (cards), 12–14 (controls), 99 (chips) | |
@@ -283,12 +293,41 @@ Type: Roboto/system 14/20; h1 32/40 w400; section titles 14 w500 `t2`; figures t
 
 Material behaviours: state layer `::after` currentColor .08 hover / .12 focus / .16 active; `:active` scale .98; focus ring `2px solid #247A2B`, offset 3. Primary button = filled `#247A2B` (never `#2E9E36` behind white text: 3.4:1). Outline button = raised; pressed = inset. Chips: tinted bg + dark text ≥5.8:1 with a dot. `prefers-reduced-motion` removes transitions.
 
-Rules: never put text on shadows alone; keep blurs small (≤14px) for paint cost; no inline `style` (CSP) — use classes or SVG attributes (status bar); no gradients beyond the flat surface.
+Rules: never put text on shadows alone; keep blurs small (≤14px) for paint cost; no inline `style` (CSP) — use classes or SVG attributes (status bar); no gradients beyond the flat surface. Cards, tables and filter panels use `shadow.card` instead of `--nb-raise`. See Desktop layout.
+
+### Desktop layout (decided 7 Dec 2026)
+
+Surfaces, the main-column width, the column counts, the filter field sizes and the dashboard markup are in the code (7 Dec 2026). The layout under 768px stays as built: drawer, stacked lists, tables as cards.
+
+`.nb-main` fills the area beside the sidebar. Morning lists stay two columns. The board and the report tiles follow the main column.
+
+**Surfaces (in `site.css`, 7 Dec 2026).** The page stays `--nb-base` `#EEF2EF`. These are white `#FFFFFF`: `.nb-card`, `.nb-stat`, `.nb-hero`, `.nb-table`, `.nb-filters`, `.nb-board__col`. Their shadow is `--nb-shadow-card` (`0 1px 2px rgba(32,42,50,0.06)`) plus the hairline `--nb-edge`. `--nb-raise` stays on lists, legal pages and the error detail box. `--nb-inset` stays on the nav tray, inputs, empty wells and icon chips. The auth card stays on `--nb-base`. A hovered stat or money hero uses a slightly deeper card shadow. The status-bar gaps are white, matching the card they sit on. Phone table rows keep the page colour and `--nb-raise`. Text tokens stay as they are; they already pass on white.
+
+**Width (in `site.css`, 7 Dec 2026).** `.nb-main` has no max-width. It fills the area beside the sidebar, so a wide monitor has no empty band on the right. From 1200px the horizontal padding is 2rem on both sides, and the footer uses the same side padding. From 768px to 1199px the side padding stays 1.5rem. Under 768px it stays 1rem. The earlier 90rem cap was removed the same day: a left-aligned cap left the spare width as an empty band.
+
+**Columns (in `site.css`, 7 Dec 2026).** `.nb-main` is a container named `nb-main`. Morning lists are one column under 768px and two from 768px up. The board is one column under 768px and three from there. Report tiles are one column under 768px and two from there. Once the main column's content box is `75rem` (five columns of `14rem` plus the four `1.25rem` gaps), the board uses up to five columns at `minmax(14rem, 1fr)` and the report tiles sit in one row. A browser without container queries uses a `1440px` window rule for those two grids. They do not switch at a `1200px` window.
+
+**Filters (in `site.css`, 7 Dec 2026).** From 768px, only a search or words field grows (`name="search"` or `name="q"`). Dates, totals, the status group and the other fields stay at about 11rem. Apply sits at the end of the row. Under 768px the fields still share the row, as before. A filter that is one Bootstrap `.row` (Who owes me, the statement dates) still fills the panel.
+
+**Orders list (in `Orders/Index.cshtml`, 7 Dec 2026).** New order sits beside the title. Print and Download CSV sit there too when the list has rows. The filter bar shows search, who the order is assigned to, and sort. Dates, totals, status and the balance ticks sit under More filters, which starts open when one of them is set. Status ticks wrap across the row. The table shows the due date from 768px and who it is assigned to from 1200px. A phone still shows those as lines on the card.
+
+**Dashboard (in `Dashboard/Index.cshtml`, 7 Dec 2026).** **New order** sits beside the title. "Left to collect" is full width above the lists for an owner or manager, with recorded today and the last 7 days beside it, and it opens Payments. It is not inside `.nb-morning`. Under it, two columns: due today, overdue and due next on the left; ready to collect (or the Workshop note) and by status on the right. Top owing and recent payments fill the next row for an owner or manager. A tailor has no money block and no ready list, so the grid is due today and overdue beside by status. The Active, Overdue and Due in 7 days cards are gone. The overdue list's "See all" opens `/Orders?overdue=true`. There is no fittings count and no "Fittings today" list.
+
+### Implementing the desktop layout
+
+One slice, after the fittings removal. `site.css` plus the dashboard markup. No new API. The phone, the calendar, job sheets, the optional fitting date on New order, and the weekly email stay as they are.
+
+1. **Surfaces. Done 7 Dec 2026.** Page stays `#EEF2EF`. `.nb-card`, `.nb-stat`, `.nb-hero`, `.nb-table`, `.nb-filters` and `.nb-board__col` are white with `--nb-shadow-card` and the hairline. `--nb-inset` stays on the nav tray, inputs, empty wells and icon chips. The auth card stays on `#EEF2EF`.
+2. **Width. Done 7 Dec 2026.** `.nb-main` fills the area beside the sidebar. There is no max-width. From 1200px the horizontal padding is `2rem` on both sides. The 768–1199px side padding stays `1.5rem`. Under 768px it stays `1rem`.
+3. **Columns. Done 7 Dec 2026.** The `1200px` switches on `.nb-morning`, `.nb-board` and `.nb-range-tiles` are gone. Morning lists are two columns from 768px up. A container query on `.nb-main` switches the board to five columns of at least `14rem`, and the report tiles to one row, at `75rem`. The fallback is a `1440px` window rule.
+4. **Filters. Done 7 Dec 2026.** From 768px only the search or words field grows. Dates, totals and the status group stay about `11rem`. Apply stays at the end of the row. Under 768px the fields still share the row.
+5. **Dashboard markup. Done 7 Dec 2026.** The money hero sits above `.nb-morning` and spans the page. The morning grid is two columns: work lists, then ready to collect and by status. **New order** is beside the title. The Active, Overdue and Due in 7 days cards are gone. The overdue list opens `/Orders?overdue=true`.
+6. **Check.** Render tests for the dashboard (no fittings copy, hero not inside a morning column, New order present). Then look at Dashboard, Orders and Payments at 1280px and at a wide window. The phone layout under 768px stays.
 
 ### Web v4 hardening (audit 23 Oct 2026)
 
 - **Logo:** `images/needlebase-logo-clear.png` (transparent, trimmed, 480px) in the sidebar (104px), app bar (68px) and auth card (200px) — the only web logo file (the old boxed `needlebase-logo.png` was removed; it's in git history). Favicon (`favicon.ico`, 16/32/48) and `images/apple-touch-icon.png` (180px, white padding) are cut from its NB mark and linked from both layouts. No web manifest. No `mix-blend-mode` tricks.
 - **Forced colours (Windows high contrast):** shadows disappear, so every raised element and inset well gets a `CanvasText` border; active nav/segment = `Highlight` border; status dots/bar keep their colours (`forced-color-adjust: none`).
-- **Print:** sidebar/app bar/filters/pager/buttons hidden, shadows removed, cards get a grey border.
+- **Print:** sidebar, app bar, filters, pager, buttons, the licence banner and upgrade notes are hidden. Status prints as words. Table cells wrap. See [Documents and print](#documents-and-print-7-dec-2026).
 - **Long content:** money figures and names wrap (`overflow-wrap:anywhere`), hero figure uses `clamp()`, list rows wrap on phones, money cards stack below 420px.
 - **Tables as cards:** cards keep table semantics with explicit `role="table|rowgroup|row|columnheader|cell"` (CSS `display:block` would otherwise drop them).

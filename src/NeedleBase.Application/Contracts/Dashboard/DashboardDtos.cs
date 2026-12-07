@@ -42,21 +42,19 @@ public sealed record MorningOrderDto(
 
 /// <summary>
 /// Dashboard counts plus the morning lists (web-plan M1), computed by the server in aggregate queries
-/// (never download-all). Each list is at most five rows. <see cref="FittingsToday"/> and
-/// <see cref="ReadyNotCollected"/> are null when that block is not on this plan or role.
-/// <see cref="TopOwing"/> is null for Tailors.
+/// (never download-all). Each list is at most five rows. <see cref="ReadyNotCollected"/> is null when
+/// that block is not on this plan or role. <see cref="TopOwing"/> is null for Tailors. Fitting dates are
+/// not on the dashboard: the phone never asks for one.
 /// </summary>
 public sealed record DashboardSummaryDto(
     int ActiveOrders,
     int Overdue,
     int DueNext7Days,
-    int FittingsNext7Days,
     IReadOnlyList<StatusCountDto> ByStatus,
     DashboardMoneyDto? Money,
     DateOnly Today,
     IReadOnlyList<MorningOrderDto> DueToday,
     IReadOnlyList<MorningOrderDto> OverdueList,
-    IReadOnlyList<MorningOrderDto>? FittingsToday,
     IReadOnlyList<MorningOrderDto>? ReadyNotCollected,
     IReadOnlyList<TopOwingCustomerDto>? TopOwing,
     bool OfficeTools);

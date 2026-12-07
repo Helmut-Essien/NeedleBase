@@ -64,9 +64,6 @@ public sealed class DashboardService : IDashboardService
         var overdue = await open.CountAsync(o => o.DueDate != null && o.DueDate < today, cancellationToken).ConfigureAwait(false);
         var dueSoon = await open.CountAsync(o => o.DueDate != null && o.DueDate >= today && o.DueDate <= weekEnd, cancellationToken)
             .ConfigureAwait(false);
-        var fittings = await open.CountAsync(o => o.FittingDate != null && o.FittingDate >= today && o.FittingDate <= weekEnd, cancellationToken)
-            .ConfigureAwait(false);
-
         DashboardMoneyDto? money = null;
         if (canManage)
         {
@@ -100,20 +97,14 @@ public sealed class DashboardService : IDashboardService
         var overdueRows = await TakeAsync(
             own.Where(o => o.DueDate != null && o.DueDate < today), MorningSort.Due, cancellationToken).ConfigureAwait(false);
 
-        // Fittings today and ready-to-collect are the Workshop morning view. Starter gets null, not an empty list,
+        // Ready-to-collect is the Workshop morning view. Starter gets null, not an empty list,
         // so the page can show the plan note instead of "nothing today".
-        List<MorningSource>? fittingRows = null;
         List<MorningSource>? readyRows = null;
-        if (officeTools)
+        if (officeTools && canManage)
         {
-            fittingRows = await TakeAsync(
-                open.Where(o => o.FittingDate == today), MorningSort.Customer, cancellationToken).ConfigureAwait(false);
-            if (canManage)
-            {
-                // ReadyAtUtc arrives with the staff plan. Until then, oldest modified Ready order is "oldest ready".
-                readyRows = await TakeAsync(
-                    orders.Where(o => o.Status == OrderStatus.Ready), MorningSort.Modified, cancellationToken).ConfigureAwait(false);
-            }
+            // ReadyAtUtc arrives with the staff plan. Until then, oldest modified Ready order is "oldest ready".
+            readyRows = await TakeAsync(
+                orders.Where(o => o.Status == OrderStatus.Ready), MorningSort.Modified, cancellationToken).ConfigureAwait(false);
         }
 
         IReadOnlyList<TopOwingCustomerDto>? topOwing = null;
@@ -124,15 +115,14 @@ public sealed class DashboardService : IDashboardService
         }
 
         var names = await NamesAsync(
-            dueTodayRows.Concat(overdueRows).Concat(fittingRows ?? []).Concat(readyRows ?? []),
+            dueTodayRows.Concat(overdueRows).Concat(readyRows ?? []),
             cancellationToken).ConfigureAwait(false);
 
         var active = byStatus.Where(s => !OrderStatus.IsTerminal(s.Status)).Sum(s => s.Count);
         return new DashboardSummaryDto(
-            active, overdue, dueSoon, fittings, byStatus, money, today,
+            active, overdue, dueSoon, byStatus, money, today,
             Map(dueTodayRows, names, today),
             Map(overdueRows, names, today),
-            fittingRows is null ? null : Map(fittingRows, names, today),
             readyRows is null ? null : Map(readyRows, names, today),
             topOwing,
             officeTools);

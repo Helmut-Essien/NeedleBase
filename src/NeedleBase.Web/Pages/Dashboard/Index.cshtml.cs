@@ -38,13 +38,11 @@ public class IndexModel : AppPageModel
         ShowMoney ? Summary?.TopOwing ?? [] : [];
 
     public UpsellModel? MorningUpsell =>
-        Summary is { OfficeTools: false }
+        Summary is { OfficeTools: false } && User.CanSeePayments()
             ? new UpsellModel
             {
                 Title = "More on the Workshop plan",
-                Body = User.CanSeePayments()
-                    ? "Fittings today and orders that are ready to collect come with the Workshop plan."
-                    : "Fittings today come with the Workshop plan.",
+                Body = "Orders that are ready to collect come with the Workshop plan.",
                 ShowLicenseLink = User.IsOwner(),
                 LicenseCta = "See plans",
                 AskOwner = User.Role() == BusinessRole.Manager ? OfficeToolsRules.AskOwnerWorkshop : null
@@ -53,12 +51,10 @@ public class IndexModel : AppPageModel
 
     public MorningList DueTodayBlock => Block("Due today", "due-today-heading", DueToday, "Nothing due today.", DueTodayUrl);
     public MorningList OverdueBlock => Block("Overdue", "overdue-list-heading", OverdueList, "No overdue orders. Well done.", OverdueUrl);
-    public MorningList FittingsBlock => Block("Fittings today", "fittings-today-heading", Summary?.FittingsToday ?? [], "No fittings today.", FittingsTodayUrl);
     public MorningList ReadyBlock => Block("Ready but not collected", "ready-heading", Summary?.ReadyNotCollected ?? [], "Nothing is waiting to be collected.", ReadyUrl);
 
     public string DueTodayUrl => DayUrl("status=open&dueFrom={0}&dueTo={0}", ownWork: true);
     public string OverdueUrl => "/Orders?overdue=true" + (OwnWork ? "&assigned=me" : "");
-    public string FittingsTodayUrl => DayUrl("status=open&fittingFrom={0}&fittingTo={0}", ownWork: false);
     public string ReadyUrl => "/Orders?status=" + OrderStatus.Ready;
 
     private bool OwnWork => User.Role() == BusinessRole.Tailor;

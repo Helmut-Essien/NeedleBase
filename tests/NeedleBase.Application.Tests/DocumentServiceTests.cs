@@ -150,7 +150,8 @@ public class DocumentServiceTests
         Assert.Contains("GH₵ 450.00\n", text);
         Assert.Contains("Balance owed\n", text);
         Assert.Contains("Ɛfua", text);
-        Assert.Contains("Made with NeedleBase\n", text);
+        Assert.Contains("HelmutCode Solutions · https://helmutcode.com\n", text);
+        Assert.DoesNotContain("Made with NeedleBase", text);
         Assert.Contains("Page 1 of 1\n", text);
         Assert.DoesNotContain("\uFFFD", text);
         Assert.DoesNotContain("?", text);
@@ -207,6 +208,19 @@ public class DocumentServiceTests
         doc.Paragraph(string.Join(' ', Enumerable.Repeat("measurements", 60)));
         var text = PdfText.Extract(doc.Build());
         Assert.Contains("…\n", text);
+        var wrapped = new A4Document(Header());
+        const string name = "Akosua Boateng of the House of Fine Kente and Bridal Wear";
+        wrapped.Table(
+            [new DocumentColumn("Customer", 1), new DocumentColumn("Status", 1)],
+            [[name, "Ready to collect"]]);
+        var wrappedText = PdfText.Extract(wrapped.Build());
+        foreach (var word in name.Split(' '))
+        {
+            Assert.Contains(word, wrappedText);
+        }
+
+        Assert.Contains("Ready to collect", wrappedText);
+        Assert.DoesNotContain("…", wrappedText);
         var paragraphLines = text.Split('\n').Count(l => l.StartsWith("measurements", StringComparison.Ordinal));
         Assert.True(paragraphLines >= 4, $"paragraph should wrap, got {paragraphLines} lines");
     }

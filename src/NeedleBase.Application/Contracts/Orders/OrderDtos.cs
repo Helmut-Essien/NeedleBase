@@ -293,7 +293,7 @@ public sealed class OrderListQuery
 
     public DateOnly? CreatedTo { get; set; }
 
-    /// <summary>Fitting date on or after this Accra day (web-plan M1, so "Fittings today" can open the list).</summary>
+    /// <summary>Fitting date on or after this Accra day. Orders-list filter only; the dashboard does not show fittings.</summary>
     public DateOnly? FittingFrom { get; set; }
 
     public DateOnly? FittingTo { get; set; }

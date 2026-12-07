@@ -86,6 +86,20 @@ public class IndexModel : AppPageModel
     /// <summary>The balance filter is money: only Owner/Manager see it (the Api ignores it for Tailors anyway).</summary>
     public bool ShowBalanceFilter => User.CanSeePayments();
 
+    /// <summary>Dates, totals, status and the balance ticks. More filters starts open when one of them is set.</summary>
+    public bool MoreFilters =>
+        Status.Count > 0
+        || DueFrom is not null || DueTo is not null
+        || CreatedFrom is not null || CreatedTo is not null
+        || FittingFrom is not null || FittingTo is not null
+        || MinTotal is not null || MaxTotal is not null
+        || HasBalance || OverdueOnly;
+
+    public string AssigneeLabel(string? userId) =>
+        string.IsNullOrEmpty(userId)
+            ? "No one"
+            : Staff.FirstOrDefault(s => s.UserId == userId)?.Name ?? "Former team member";
+
     public static IReadOnlyList<(string Value, string Label)> StatusOptions { get; } =
         new[] { (OrderListSort.OpenFilter, "Active (not collected or cancelled)") }
             .Concat(OrderStatus.All.Select(s => (s, OrderStatus.DisplayName(s)))).ToList();

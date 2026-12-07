@@ -5,7 +5,20 @@
 @{
     ViewData["Title"] = "Orders";
 }
-<h1 class="nb-page-title">Orders</h1>
+<div class="nb-title-row mb-3">
+    <h1 class="nb-page-title mb-0 me-auto">Orders</h1>
+    @if (Model.Result is { Data.Count: > 0 } && Model.CanPrint)
+    {
+        <div class="nb-no-print d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
+            <a class="btn btn-sm nb-btn-outline" href="@Model.CsvUrl()">Download CSV</a>
+        </div>
+    }
+    @if (Model.CanCreate)
+    {
+        <a class="btn nb-btn-primary" asp-page="/Orders/New">New order</a>
+    }
+</div>
 @if (Model.FlashMessage is { } flash)
 {
     <div class="alert alert-success" role="status">@flash</div>
@@ -14,25 +27,11 @@
 {
     <div class="alert alert-danger" role="alert">@bulkError</div>
 }
-@if (Model.CanCreate)
-{
-    <p><a class="btn nb-btn-primary" asp-page="/Orders/New">New order</a></p>
-}
 <form method="get" class="nb-filters" aria-label="Filter orders">
     <div>
         <label for="search" class="form-label">Search</label>
         <input id="search" name="search" value="@Model.Search" class="form-control" maxlength="100" placeholder="Name, phone or order number" />
     </div>
-    <fieldset class="nb-filter-group">
-        <legend class="form-label">Status</legend>
-        @foreach (var (value, label) in NeedleBase.Web.Pages.Orders.IndexModel.StatusOptions)
-        {
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="status-@value" name="status" value="@value" checked="@(Model.Status.Contains(value) ? "checked" : null)" />
-                <label class="form-check-label" for="status-@value">@label</label>
-            </div>
-        }
-    </fieldset>
     <div>
         <label for="assigned" class="form-label">Assigned to</label>
         <select id="assigned" name="assigned" class="form-select">
@@ -44,52 +43,6 @@
             }
         </select>
     </div>
-    <div>
-        <label for="dueFrom" class="form-label">Due from</label>
-        <input id="dueFrom" name="dueFrom" type="date" value="@Model.DueFrom" class="form-control" />
-    </div>
-    <div>
-        <label for="dueTo" class="form-label">Due to</label>
-        <input id="dueTo" name="dueTo" type="date" value="@Model.DueTo" class="form-control" />
-    </div>
-    <div>
-        <label for="createdFrom" class="form-label">Created from</label>
-        <input id="createdFrom" name="createdFrom" type="date" value="@Model.CreatedFrom" class="form-control" />
-    </div>
-    <div>
-        <label for="createdTo" class="form-label">Created to</label>
-        <input id="createdTo" name="createdTo" type="date" value="@Model.CreatedTo" class="form-control" />
-    </div>
-    <div>
-        <label for="fittingFrom" class="form-label">Fitting from</label>
-        <input id="fittingFrom" name="fittingFrom" type="date" value="@Model.FittingFrom" class="form-control" />
-    </div>
-    <div>
-        <label for="fittingTo" class="form-label">Fitting to</label>
-        <input id="fittingTo" name="fittingTo" type="date" value="@Model.FittingTo" class="form-control" />
-    </div>
-    <div>
-        <label for="minTotal" class="form-label">Total from (GH₵)</label>
-        <input id="minTotal" name="minTotal" value="@Model.MinTotal" class="form-control" inputmode="decimal" placeholder="e.g. 100" />
-    </div>
-    <div>
-        <label for="maxTotal" class="form-label">Total to (GH₵)</label>
-        <input id="maxTotal" name="maxTotal" value="@Model.MaxTotal" class="form-control" inputmode="decimal" placeholder="e.g. 500" />
-    </div>
-    <fieldset class="nb-filter-group">
-        <legend class="form-label">More</legend>
-        @if (Model.ShowBalanceFilter)
-        {
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="hasBalance" name="hasBalance" value="true" checked="@(Model.HasBalance ? "checked" : null)" />
-                <label class="form-check-label" for="hasBalance">Has a balance</label>
-            </div>
-        }
-        <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="overdue" name="overdue" value="true" checked="@(Model.OverdueOnly ? "checked" : null)" />
-            <label class="form-check-label" for="overdue">Overdue only</label>
-        </div>
-    </fieldset>
     <div>
         <label for="sort" class="form-label">Sort by</label>
         <select id="sort" name="sort" class="form-select">
@@ -106,6 +59,69 @@
             <a class="btn nb-btn-outline" asp-page="/Orders/Index">Clear filters</a>
         }
     </div>
+    <details class="nb-filters__more" open="@(Model.MoreFilters ? "open" : null)">
+        <summary>More filters</summary>
+        <div class="nb-filters__grid">
+            <fieldset class="nb-filter-group nb-filter-span">
+                <legend class="form-label">Status</legend>
+                <div class="nb-filter-checks">
+                    @foreach (var (value, label) in NeedleBase.Web.Pages.Orders.IndexModel.StatusOptions)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="status-@value" name="status" value="@value" checked="@(Model.Status.Contains(value) ? "checked" : null)" />
+                            <label class="form-check-label" for="status-@value">@label</label>
+                        </div>
+                    }
+                </div>
+            </fieldset>
+            <div>
+                <label for="dueFrom" class="form-label">Due from</label>
+                <input id="dueFrom" name="dueFrom" type="date" value="@Model.DueFrom" class="form-control" />
+            </div>
+            <div>
+                <label for="dueTo" class="form-label">Due to</label>
+                <input id="dueTo" name="dueTo" type="date" value="@Model.DueTo" class="form-control" />
+            </div>
+            <div>
+                <label for="createdFrom" class="form-label">Created from</label>
+                <input id="createdFrom" name="createdFrom" type="date" value="@Model.CreatedFrom" class="form-control" />
+            </div>
+            <div>
+                <label for="createdTo" class="form-label">Created to</label>
+                <input id="createdTo" name="createdTo" type="date" value="@Model.CreatedTo" class="form-control" />
+            </div>
+            <div>
+                <label for="fittingFrom" class="form-label">Fitting from</label>
+                <input id="fittingFrom" name="fittingFrom" type="date" value="@Model.FittingFrom" class="form-control" />
+            </div>
+            <div>
+                <label for="fittingTo" class="form-label">Fitting to</label>
+                <input id="fittingTo" name="fittingTo" type="date" value="@Model.FittingTo" class="form-control" />
+            </div>
+            <div>
+                <label for="minTotal" class="form-label">Total from (GH₵)</label>
+                <input id="minTotal" name="minTotal" value="@Model.MinTotal" class="form-control" inputmode="decimal" placeholder="e.g. 100" />
+            </div>
+            <div>
+                <label for="maxTotal" class="form-label">Total to (GH₵)</label>
+                <input id="maxTotal" name="maxTotal" value="@Model.MaxTotal" class="form-control" inputmode="decimal" placeholder="e.g. 500" />
+            </div>
+            <fieldset class="nb-filter-group">
+                <legend class="form-label">Also</legend>
+                @if (Model.ShowBalanceFilter)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="hasBalance" name="hasBalance" value="true" checked="@(Model.HasBalance ? "checked" : null)" />
+                        <label class="form-check-label" for="hasBalance">Has a balance</label>
+                    </div>
+                }
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="overdue" name="overdue" value="true" checked="@(Model.OverdueOnly ? "checked" : null)" />
+                    <label class="form-check-label" for="overdue">Overdue only</label>
+                </div>
+            </fieldset>
+        </div>
+    </details>
 </form>
 <partial name="_PageState" model="Model" />
 
@@ -127,23 +143,18 @@
         }
         else
         {
-            <p class="nb-empty">No orders yet. Orders created in the NeedleBase app show here.</p>
+            <p class="nb-empty">No orders yet.</p>
         }
     }
     else
     {
-        <p class="nb-meta">@Model.ShowingText.</p>
-        <div class="nb-no-print nb-section">
-            @if (Model.CanPrint)
-            {
-                <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
-                <a class="btn btn-sm nb-btn-outline" href="@Model.CsvUrl()">Download CSV</a>
-            }
-            else
-            {
+        <p class="nb-meta nb-no-print">@Model.ShowingText.</p>
+        @if (!Model.CanPrint)
+        {
+            <div class="nb-no-print nb-section">
                 <partial name="_ShowUpsell" model="UpsellModel.OfficeTools(User.Role())" />
-            }
-        </div>
+            </div>
+        }
         @if (Model.ConfirmMessage is { } confirm)
         {
             <form method="post" id="order-bulk-confirm" class="nb-card nb-no-print" asp-page="/Orders/Index" asp-page-handler="@(Model.ConfirmKind == "assign" ? "BulkAssignee" : "BulkStatus")" asp-all-route-data="Model.FilterRoute()">

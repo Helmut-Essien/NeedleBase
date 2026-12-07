@@ -180,6 +180,11 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("name=\"overdue\"", html);
         Assert.Contains("name=\"sort\"", html);
         Assert.Contains("Apply filters", html);
+        Assert.Contains("More filters", html);
+        Assert.Contains("class=\"nb-filters__more\"", html);
+        Assert.DoesNotContain("class=\"nb-filters__more\" open", html);
+        Assert.Contains(">Assigned</th>", html);
+        Assert.Contains("New order", html);
         Assert.Contains("Download CSV", html);
         Assert.Contains("handler=Csv", html);
         Assert.True(html.IndexOf("handler=Csv", StringComparison.Ordinal) < html.IndexOf("id=\"order-bulk\"", StringComparison.Ordinal));
@@ -214,8 +219,9 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     {
         // Through the real pipeline: repeated status values, the overdue flag and a due date
         // in the URL must reach the Api query (a binding-name mismatch would drop them silently).
-        var (status, _) = await GetAsync("/Orders?status=New&status=Sewing&overdue=true&dueFrom=2026-12-01", BusinessRole.Owner);
+        var (status, html) = await GetAsync("/Orders?status=New&status=Sewing&overdue=true&dueFrom=2026-12-01", BusinessRole.Owner);
         Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("class=\"nb-filters__more\" open", html);
         var q = _factory.Api.OrderQueries.Last();
         Assert.Equal("New,Sewing", q.Status);
         Assert.True(q.Overdue);
