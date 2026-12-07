@@ -1,9 +1,12 @@
 name: Set up .NET 10 (+ maui-android)
-description: Installs the .NET 10 SDK into a cached folder, restores the NuGet cache and (optionally) the maui-android workload.
+description: Installs the .NET 10 SDK into a cached folder, restores the NuGet cache and (optionally) the maui-android workload and the Android SDK the app targets.
 inputs:
   maui:
     description: Install the maui-android workload (needed by anything that builds src/NeedleBase.Mobile).
     default: "true"
+  android-sdk:
+    description: Install the Android SDK components the Mobile project targets (API 36) into ANDROID_HOME. Requires maui true, and setup-java already on the job so JDK 17 is left as-is.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -67,3 +70,34 @@ runs:
         path: ~/.nuget/packages
         key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
         restore-keys: nuget-${{ runner.os }}-
+    # net10.0-android compiles against API 36. A runner image that only has an older platform fails
+    # the build with XA5207 (android.jar missing). Install that platform into the same SDK the later
+    # build and apksigner use. Do not install a second JDK: setup-java already provided Microsoft JDK 17.
+    - name: Install Android SDK dependencies
+      if: inputs.android-sdk == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! dotnet workload list | grep -q '^maui-android'; then
+          echo "::error::android-sdk requires the maui-android workload (set maui: true)."
+          exit 1
+        fi
+        sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+        if [[ -z "$sdk" ]]; then
+          sdk="${RUNNER_TEMP:-/tmp}/needlebase-android-sdk"
+          mkdir -p "$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+        fi
+        java_args=()
+        if [[ -n "${JAVA_HOME:-}" ]]; then
+          java_args+=(-p:JavaSdkDirectory="$JAVA_HOME")
+        fi
+        dotnet build src/NeedleBase.Mobile/NeedleBase.Mobile.csproj \
+          -t:InstallAndroidDependencies \
+          -f net10.0-android \
+          -p:AndroidSdkDirectory="$sdk" \
+          -p:AcceptAndroidSDKLicenses=true \
+          -p:AndroidInstallJavaDependencies=false \
+          -p:AndroidDependencyInstallationTimeout=20 \
+          "${java_args[@]}"

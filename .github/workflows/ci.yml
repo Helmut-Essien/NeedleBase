@@ -200,6 +200,8 @@ jobs:
           distribution: microsoft
           java-version: "17"
       - uses: ./.github/actions/setup-dotnet-maui
+        with:
+          android-sdk: "true"
       - name: Build tests (0 warnings allowed)
         run: dotnet build tests/NeedleBase.Mobile.Tests/NeedleBase.Mobile.Tests.csproj -c "$CONFIGURATION" --no-incremental -warnaserror
       - name: Test
