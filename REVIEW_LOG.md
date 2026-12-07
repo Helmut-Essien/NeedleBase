@@ -4779,3 +4779,41 @@ Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the dashboard was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: reports R1–R6, only when the user asks.
+
+## Ralph Balanced — R1–R6 slice (any-period reports) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `93078eb` at start; working tree was the uncommitted R1–R6 slice (23 modified + 9 untracked). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (`RangeReportService.LoadAsync` reads every order and payment up to the end date, then the calculator walks them in memory). No benchmark project (`find *Bench*` empty; no migration in the slice), so the perf gate is N/A. One P2 fix, then the gates.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:38.13). Ended 2026-12-07T11:30:51Z |
+| Lint | PASS | No separate formatter. `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. The enforced warning gate is `-warnaserror` on that build: 0 warnings. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,023 tests, 0 failed (Domain 116, Application 585, Web 410, Mobile 466, Api 446). Ended 2026-12-07T11:32:18Z |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `RangeReportService.cs`, `ReportsController.cs`, `RangeReportCalculator` via the new tests | — | One formula. Monthly still owed stays `PaidToDate`. Range still owed uses payment dates. Pack rows are filtered to the range after that read |
+| 2 Edge cases | PASS | Read `ReportRules.TryResolveRange`, `FilterDates.TryParse`, `RangeReportTests` | — | Reversed, over 24 months, and before 2020 fail closed. A payment one tick before the Accra day is excluded. Collected stays null |
+| 3 Security | PASS | `git diff` secrets scan; read `IsSafeApiPath`, `CsvCell` guard, tenant filters | — | The only `connectionString` hit is unchanged context in `DependencyInjection.cs` next to the new registration. Downloads use `yyyy-MM-dd` after `TryResolveRange` |
+| 4 Senior | PASS | Read indexes in `ApplicationDbContext.cs:596`, `:628`, `:653`, `:685` | — | No new migration. `GET` routes, so a lapsed shop can still download. Phone monthly path is unchanged |
+| 5 UI | PASS | Read `Range.cshtml:80`, `Range.cshtml.cs:163-169`, `site.css:892-906` | P2 chart scale, fixed | Tiles: 1 column, 2 from 768px, 5 from 1200px. Charts side by side from 768px. No inline style. A live browser click was not run |
+
+### Findings
+- **Fixed (P2):** the default chart is one month, view box `0 0 56 200`, and the SVG used the default meet rule inside a full-width 11rem box, so the drawing was about 49px wide. `preserveAspectRatio="none"` (`Range.cshtml:80`) stretches it to the card. The profit stroke uses `vector-effect: non-scaling-stroke` (`site.css:899`) so the line stays 2px. One point draws no line, so a single month spans `8,y` to `48,y` (`Range.cshtml.cs:163-169`). `Any_period_shows_the_chart_the_garment_and_the_pack_link` asserts both.
+- **Dismissed:** money, spent, orders, methods and categories for a full month come from `RangeReportCalculator.Of`, which `MonthlyReportCalculator.Build` calls. `RangeReportTests.One_full_month_matches_the_monthly_calculator` keeps the monthly still-owed figure (`PaidToDate`) and shows the range figure is the balance at 31 Oct. Existing `MonthlyReportTests` passed in the 585 Application tests.
+- **Dismissed:** garment lines are orders created in the range (`RangeReportService.cs:109-114`) with `order.BusinessId == businessId` plus the tenant filter. Cancelled orders are dropped in `RangeReportCalculator.Garments`. Payments have no recorded-by user, so that CSV column is blank (`AccountantPack.cs:51`).
+- **Dismissed:** `FilterDates.TryParse` accepts only `yyyy-MM-dd` (`FilterDates.cs:25-29`). The download audit stores that query text after the range has resolved (`ReportsController.cs:157-161`). The web download path is built from invariant `yyyy-MM-dd` (`Range.cshtml.cs:88-90`) and `DownloadedDocument.IsSafeApiPath` rejects `..`.
+- **Dismissed:** secrets scan of the slice diff matched only the pre-existing `var connectionString = DatabaseConnection.Build(configuration);` context line in `DependencyInjection.cs`. No new migration file. Indexes already present: Orders `(BusinessId, CreatedAtUtc)` at `ApplicationDbContext.cs:596`, OrderLines `(BusinessId, OrderId)` at `:628`, Payments `(BusinessId, RecordedAtUtc)` at `:653`, Expenses `(BusinessId, SpentOn)` at `:685`.
+- **Dismissed:** the period form is GET, so it has no antiforgery token. Starter uses the existing `UpsellModel.Reports`. A tailor returns before the API call (`Range.cshtml.cs:35-39`).
+- **Recorded (P3):** `DownloadedDocument.cs:9` still says only CSV and PDF are passed through. The switch at `:17` does pass `application/zip`.
+- **Recorded (P3):** a tailor still sees the period form. The forbidden sentence is above it, and no report is loaded.
+- **Recorded (P3):** the compare sentence uses `Months.Count` (`ReportDtos.cs` `Change`), so a 15-day range says "the previous 1 month" while the previous window is the same number of days.
+- **[UNVERIFIED]:** an accountant pack for a period with no orders and no payments builds `customerIds` as an empty list and calls `Contains`. That path was not given its own test. The pack test always has an order.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. Slice committed `27884e3`. `git status --porcelain` after that commit: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. The chart-scale P2 is fixed in `27884e3`. Notes: class B was not measured (no harness), journey J9 was not clicked in a browser, print preview was not opened, and the ZIP was not opened in a spreadsheet. This log committed separately. Not pushed. Next chunk: production P1–P5, only when the user asks.
