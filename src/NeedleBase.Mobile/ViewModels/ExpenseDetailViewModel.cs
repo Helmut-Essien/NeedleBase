@@ -35,7 +35,7 @@ public partial class ExpenseDetailViewModel : BaseViewModel, IQueryAttributable
     }
 
     public Func<string, string, string, string, Task<bool>> Confirm { get; set; } = (title, message, accept, cancel) =>
-        Shell.Current is null ? Task.FromResult(true) : Shell.Current.DisplayAlert(title, message, accept, cancel);
+        Shell.Current is null ? Task.FromResult(true) : Shell.Current.DisplayAlertAsync(title, message, accept, cancel);
 
     public Func<string, Task> Navigate { get; set; } = route => Shell.Current is null ? Task.CompletedTask : Shell.Current.GoToAsync(route);
 

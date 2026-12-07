@@ -14,10 +14,10 @@ public sealed class StaffPage : ContentPage
         _vm = vm;
         _auth = auth;
         BindingContext = vm;
-        vm.Confirm = (title, message) => DisplayAlert(title, message, "Yes", "No");
+        vm.Confirm = (title, message) => DisplayAlertAsync(title, message, "Yes", "No");
         vm.ChooseAction = async (title, actions) =>
         {
-            var choice = await DisplayActionSheet(title, "Cancel", null, actions);
+            var choice = await DisplayActionSheetAsync(title, "Cancel", null, actions);
             return choice == "Cancel" ? null : choice;
         };
         vm.ShareText = text => Share.Default.RequestAsync(new ShareTextRequest { Title = "Share invite", Text = text });

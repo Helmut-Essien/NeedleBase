@@ -205,7 +205,7 @@ jobs:
       - name: Test
         run: dotnet test tests/NeedleBase.Mobile.Tests/NeedleBase.Mobile.Tests.csproj -c "$CONFIGURATION" --no-build --logger "trx;LogFileName=Mobile.trx" --results-directory TestResults
       - name: Android Debug build (0 warnings allowed)
-        run: dotnet build src/NeedleBase.Mobile/NeedleBase.Mobile.csproj -f net9.0-android -c Debug -warnaserror
+        run: dotnet build src/NeedleBase.Mobile/NeedleBase.Mobile.csproj -f net10.0-android -c Debug -warnaserror
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

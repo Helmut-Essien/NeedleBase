@@ -13,7 +13,7 @@ public sealed class RecordExpensePage : ContentPage
     public RecordExpensePage(RecordExpenseViewModel vm)
     {
         BindingContext = vm;
-        vm.Confirm = (title, message, accept, cancel) => DisplayAlert(title, message, accept, cancel);
+        vm.Confirm = (title, message, accept, cancel) => DisplayAlertAsync(title, message, accept, cancel);
 
         var body = new VerticalStackLayout { Spacing = 4 };
         var back = new Button

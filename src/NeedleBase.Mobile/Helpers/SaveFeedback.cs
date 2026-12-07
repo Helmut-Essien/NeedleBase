@@ -59,7 +59,7 @@ public static class SaveFeedback
 
     /// <summary>Alerts shown here (replaceable in tests).</summary>
     public static Func<string, string, Task> Alert { get; set; } = (title, message) =>
-        Shell.Current is null ? Task.CompletedTask : Shell.Current.DisplayAlert(title, message, "OK");
+        Shell.Current is null ? Task.CompletedTask : Shell.Current.DisplayAlertAsync(title, message, "OK");
 
     public static Func<string, Task> Toast { get; set; } = text => AppToast.ShowAsync(text);
 

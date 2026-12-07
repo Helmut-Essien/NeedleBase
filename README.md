@@ -2,7 +2,7 @@
 
 NeedleBase is the operating system for tailors, seamstresses, dressmakers and fashion workshop owners. It is built for Ghanaian and West African workshops: register customers, take measurements, create orders, track production and collect payments — on a phone that works without reliable internet, with a website for owners and managers.
 
-**Stack:** .NET 9 · ASP.NET Core API · Razor Pages web · .NET MAUI (Android) + SQLite · Clean Architecture · ULID string IDs (NUlid)
+**Stack:** .NET 10 · ASP.NET Core API · Razor Pages web · .NET MAUI (Android) + SQLite · Clean Architecture · ULID string IDs (NUlid)
 
 **In this README:** [What it does](#what-it-does) · [Domain model](#domain-model) · [Implementation slices](#implementation-slices) · [Solution layout](#solution-layout) · [Local development](#local-development) · [Account deletion](#account-deletion) · [Legal and licensing](#legal-and-licensing) · [Pricing (decided; Free + upgrade built)](#pricing-decided-free--upgrade-built) · [Further documentation](#further-documentation)
 
@@ -157,15 +157,15 @@ Skills and architecture notes: [.cursor/skills/](.cursor/skills/).
 | Area | Package | Version target |
 |------|---------|----------------|
 | IDs | NUlid (`Ulid.NewUlid().ToString()`) | 1.7.3 |
-| API EF | Npgsql.EntityFrameworkCore.PostgreSQL | 9.0.4 |
-| Mobile EF | Microsoft.EntityFrameworkCore.Sqlite | 9.0.9 |
-| MVVM | CommunityToolkit.Mvvm / CommunityToolkit.Maui | 8.4.0 / 11.2.0 |
+| API EF | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 |
+| Mobile EF | Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 |
+| MVVM | CommunityToolkit.Mvvm / CommunityToolkit.Maui | 8.4.0 / 16.0.0 |
 
 Do **not** add Mediator, Redis, or other infrastructure “for later” without a measured need.
 
 ## Local development
 
-**Prerequisites:** .NET 9 SDK, Docker (for local Postgres), and for the phone app the `maui-android` workload:
+**Prerequisites:** .NET 10 SDK, Docker (for local Postgres), and for the phone app the `maui-android` workload:
 
 ```bash
 dotnet workload install maui-android
@@ -217,7 +217,7 @@ Mobile ping: `GET /api/test/ping`.
 Phone USB debug:
 
 1. Enable Developer options + USB debugging; connect the phone (`adb devices`).
-2. Status bar → **NeedleBase.Mobile** / `net9.0-android` / your phone. The USB launch pins no serial: preflight requires **exactly one** ready USB phone and **no** ready emulator (otherwise reverse and status-bar deploy can diverge). Stop extras or use **Api + Mobile Emulator**. Optional gitignored `.vscode/needlebase.local.env` can set `NEEDLEBASE_DEVICE` / other `NEEDLEBASE_*` for scripts and `ide-f5-verify.sh` (integrated-terminal `export` does **not** reach VS Code tasks). Only the emulator launch still pins `emulator-5554`.
+2. Status bar → **NeedleBase.Mobile** / `net10.0-android` / your phone. The USB launch pins no serial: preflight requires **exactly one** ready USB phone and **no** ready emulator (otherwise reverse and status-bar deploy can diverge). Stop extras or use **Api + Mobile Emulator**. Optional gitignored `.vscode/needlebase.local.env` can set `NEEDLEBASE_DEVICE` / other `NEEDLEBASE_*` for scripts and `ide-f5-verify.sh` (integrated-terminal `export` does **not** reach VS Code tasks). Only the emulator launch still pins `emulator-5554`.
 3. Run and Debug → **NeedleBase (Api + Mobile USB)** → Start Debugging (or **Api + Mobile Emulator** without a phone). Prefer the compounds: they run preflight (`adb reverse`). Standalone **Mobile (Android USB/Emulator)** keeps `preLaunchTask` = `maui: Build` (a MAUI requirement) and does **not** set reverse by itself.
 4. Optional check: `bash .vscode/ide-f5-verify.sh` (validates the launch.json contract and runs the real `api-mobile-preflight.sh` plus start/stay/stop on the phone).
 

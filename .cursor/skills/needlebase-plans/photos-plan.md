@@ -181,7 +181,7 @@ Bytes never travel through sync — only metadata.
 
 ### 5.1 Capture pipeline (platform code, `Mobile/Platforms/Android/Photos/`)
 
-1. **Pick or take:** MAUI `MediaPicker.CapturePhotoAsync` / `PickPhotoAsync`. Manifest today has only `INTERNET` and `ACCESS_NETWORK_STATE` and no `IMAGE_CAPTURE` query — add `<uses-permission android:name="android.permission.CAMERA" />` and a `<queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>` entry. **Do not** add `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`: Google Play's Photo and Video Permissions policy restricts them to apps whose core purpose is media; use the system photo picker (verify which picker the MAUI 9 `MediaPicker` uses on Android 13+ and older; on old Android without the picker, `ACTION_GET_CONTENT` needs no permission). minSdk is 21 (`SupportedOSPlatformVersion`).
+1. **Pick or take:** MAUI `MediaPicker.CapturePhotoAsync` / `PickPhotoAsync`. Manifest today has only `INTERNET` and `ACCESS_NETWORK_STATE` and no `IMAGE_CAPTURE` query — add `<uses-permission android:name="android.permission.CAMERA" />` and a `<queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>` entry. **Do not** add `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`: Google Play's Photo and Video Permissions policy restricts them to apps whose core purpose is media; use the system photo picker (verify which picker the MAUI `MediaPicker` uses on Android 13+ and older; on old Android without the picker, `ACTION_GET_CONTENT` needs no permission). minSdk is 24 (`SupportedOSPlatformVersion`).
 2. **Decode safely:** read bounds first, then decode with `inSampleSize` so a 48 MP photo never loads full-size (OOM on 2 GB phones).
 3. **Orientation:** read EXIF orientation (`AndroidX.ExifInterface`) and rotate the bitmap, because step 5 drops EXIF.
 4. **Resize:** long edge 1,280 px (full) and 320 px (thumb), bilinear filter.
@@ -189,7 +189,7 @@ Bytes never travel through sync — only metadata.
 6. Reject if full > 1 MB after encode (retry once at q65), or if the image is smaller than 200 px on the long edge ("This picture is too small to be useful.").
 7. Save to `FileSystem.AppDataDirectory/photos/{businessId}/{photoId}.jpg` and `{photoId}_t.jpg` (app-private; not in the gallery; `allowBackup=false` already keeps it out of device backups).
 
-Shared non-platform part (`Mobile.Data/Photos/PhotoProcessor` interface + rules) so the rules are unit-testable on net9.0.
+Shared non-platform part (`Mobile.Data/Photos/PhotoProcessor` interface + rules) so the rules are unit-testable on net10.0.
 
 ### 5.2 Local data
 

@@ -63,7 +63,7 @@ public class StartupConfigTests
         var options = NeedleBase.Web.Configuration.HostingSettings.ForwardedHeaders(config);
         Assert.Equal(1, options.ForwardLimit);
         Assert.Contains(options.KnownProxies, p => p.ToString() == "10.0.0.1");
-        Assert.Equal(3, options.KnownNetworks.Count); // + framework loopback
+        Assert.Equal(3, options.KnownIPNetworks.Count); // + framework loopback
         Assert.Null(NeedleBase.Web.Configuration.HostingSettings.KeysPath(config));
     }
 }

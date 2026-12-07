@@ -30,7 +30,7 @@ case "$mode" in
 esac
 
 if ! command -v dotnet >/dev/null 2>&1; then
-  echo "dotnet SDK not found on PATH (install the .NET 9 SDK)." >&2
+  echo "dotnet SDK not found on PATH (install the .NET 10 SDK)." >&2
   exit 127
 fi
 

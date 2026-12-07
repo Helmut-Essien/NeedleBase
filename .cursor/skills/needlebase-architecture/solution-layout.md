@@ -41,7 +41,7 @@ docker compose up -d                       # Postgres for Api + Api.Tests
 dotnet build NeedleBase.sln
 dotnet run --project src/NeedleBase.Api --launch-profile https
 dotnet run --project src/NeedleBase.Web --launch-profile https
-dotnet build src/NeedleBase.Mobile -f net9.0-android
+dotnet build src/NeedleBase.Mobile -f net10.0-android
 dotnet test
 ```
 

@@ -55,7 +55,7 @@ public sealed class AppStartupService
                 {
                     System.Diagnostics.Debug.WriteLine($"Local DB startup failed: {dbEx.Message}");
                     // Do not mask a database failure as a sign-in problem.
-                    await host.DisplayAlert(
+                    await host.DisplayAlertAsync(
                         "Couldn't prepare local data",
                         "NeedleBase could not set up storage on this device. Close and reopen the app if this keeps happening.",
                         "Retry");
@@ -81,7 +81,7 @@ public sealed class AppStartupService
 
                     if (await _authService.HasPendingFreeUpgradeAsync())
                     {
-                        await host.DisplayAlert(
+                        await host.DisplayAlertAsync(
                             "Couldn't finish going online",
                             "Your online shop was created, but moving Free records on this phone didn't finish. Tap Retry to try again.",
                             "Retry");
@@ -162,7 +162,7 @@ public sealed class AppStartupService
                 var hasSession = await _authService.HasStoredTokensAsync() || await _authService.IsFreeModeAsync();
                 if (!hasSession)
                 {
-                    await host.DisplayAlert(
+                    await host.DisplayAlertAsync(
                         "Couldn't start",
                         "The app could not finish starting. Try again.",
                         "Retry");
@@ -170,7 +170,7 @@ public sealed class AppStartupService
                 }
 
                 // Session exists — retry; do not treat as logged out.
-                await host.DisplayAlert(
+                await host.DisplayAlertAsync(
                     "Startup Error",
                     "The app could not finish starting. Your session is still saved.",
                     "Retry");

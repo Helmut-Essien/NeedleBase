@@ -86,13 +86,13 @@ public sealed class MorePage : ContentPage
             }
             else
             {
-                await DisplayAlert("Check for updates", result.Error ?? $"You have the newest NeedleBase ({AppInfo.Current.VersionString}).", "OK");
+                await DisplayAlertAsync("Check for updates", result.Error ?? $"You have the newest NeedleBase ({AppInfo.Current.VersionString}).", "OK");
             }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"More: update check failed: {ex.Message}");
-            await DisplayAlert("Check for updates", "Couldn't check for updates. Please try again later.", "OK");
+            await DisplayAlertAsync("Check for updates", "Couldn't check for updates. Please try again later.", "OK");
         }
         finally
         {
@@ -114,14 +114,14 @@ public sealed class MorePage : ContentPage
             var businessId = user?.BusinessId;
             if (string.IsNullOrWhiteSpace(businessId))
             {
-                await DisplayAlert("Save a copy", "Couldn't find this Free shop on the phone.", "OK");
+                await DisplayAlertAsync("Save a copy", "Couldn't find this Free shop on the phone.", "OK");
                 return;
             }
 
             var json = await _freeCopy.BuildCopyJsonAsync(businessId, user!.BusinessName);
             if (string.IsNullOrEmpty(json))
             {
-                await DisplayAlert("Save a copy", "Couldn't build the copy. Try again.", "OK");
+                await DisplayAlertAsync("Save a copy", "Couldn't build the copy. Try again.", "OK");
                 return;
             }
 
@@ -144,7 +144,7 @@ public sealed class MorePage : ContentPage
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"More: Save a copy failed: {ex.Message}");
-            await DisplayAlert("Save a copy", "Couldn't share the copy. Try again.", "OK");
+            await DisplayAlertAsync("Save a copy", "Couldn't share the copy. Try again.", "OK");
         }
         finally
         {
@@ -249,7 +249,7 @@ public sealed class MorePage : ContentPage
     /// <summary>Free tapped a paid feature: say which plans have it and offer Go online (which links to plans).</summary>
     private async Task ShowLockedAsync(string feature)
     {
-        if (await DisplayAlert(feature, FreeUpsell.LockedMessage(feature), "Go online", "Not now"))
+        if (await DisplayAlertAsync(feature, FreeUpsell.LockedMessage(feature), "Go online", "Not now"))
         {
             await Shell.Current.GoToAsync(nameof(FreeUpgradePage));
         }
@@ -311,7 +311,7 @@ public sealed class MorePage : ContentPage
                         MaterialIcons.BarChart,
                         canReports
                             ? () => Shell.Current.GoToAsync(nameof(ReportsPage))
-                            : () => DisplayAlert("Monthly reports", ReportRules.NotAllowedMessageFor(role), "OK"),
+                            : () => DisplayAlertAsync("Monthly reports", ReportRules.NotAllowedMessageFor(role), "OK"),
                         "MoreReports",
                         canReports
                             ? "Money in, money spent, profit and what customers still owe"
@@ -327,7 +327,7 @@ public sealed class MorePage : ContentPage
                     MaterialIcons.ReceiptLong,
                     canExpenses
                         ? () => Shell.Current.GoToAsync(nameof(ExpensesPage))
-                        : () => DisplayAlert("Expenses", NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(role), "OK"),
+                        : () => DisplayAlertAsync("Expenses", NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessageFor(role), "OK"),
                     "MoreExpenses",
                     canExpenses ? ExpenseAccess.Subtitle : FreeUpsell.LockedSubtitle));
             }
@@ -425,7 +425,7 @@ public sealed class MorePage : ContentPage
             var (bytes, fileName, error) = await _export.DownloadAsync();
             if (bytes is null || string.IsNullOrWhiteSpace(fileName))
             {
-                await DisplayAlert("Export", error ?? "Couldn't download the export.", "OK");
+                await DisplayAlertAsync("Export", error ?? "Couldn't download the export.", "OK");
                 return;
             }
 
@@ -442,7 +442,7 @@ public sealed class MorePage : ContentPage
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"More: export failed: {ex.Message}");
-            await DisplayAlert("Export", "Couldn't share the export. Try again.", "OK");
+            await DisplayAlertAsync("Export", "Couldn't share the export. Try again.", "OK");
         }
         finally
         {

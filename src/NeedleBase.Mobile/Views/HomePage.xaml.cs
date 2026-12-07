@@ -121,7 +121,7 @@ public partial class HomePage : ContentPage
 
         if (isFree)
         {
-            if (!await DisplayAlert(
+            if (!await DisplayAlertAsync(
                     "Leave Free on this phone?",
                     "This removes Free records from this phone. NeedleBase does not keep a cloud copy. Save a copy from More first if you need one.",
                     "Leave and clear",
@@ -133,7 +133,7 @@ public partial class HomePage : ContentPage
         else
         {
             var unsynced = await sync.PendingCountAsync();
-            if (unsynced > 0 && !await DisplayAlert(
+            if (unsynced > 0 && !await DisplayAlertAsync(
                     "Changes not synced",
                     $"{unsynced} change(s) on this device haven't synced yet. Signing out deletes them from this device.",
                     "Sign out anyway",
@@ -153,7 +153,7 @@ public partial class HomePage : ContentPage
                 sync.Start(); // still signed in: carry on syncing
             }
 
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 isFree ? "Couldn't leave Free" : "Couldn't sign out",
                 "Local data couldn't be cleared. Stay on this phone and try again.",
                 "OK");

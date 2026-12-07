@@ -79,7 +79,7 @@ public partial class CustomerDetailViewModel : BaseViewModel, IQueryAttributable
 
     /// <summary>UI hook (tests replace it).</summary>
     public Func<string, string, Task<bool>> Confirm { get; set; } =
-        (title, message) => Shell.Current.DisplayAlert(title, message, "Turn on", "Cancel");
+        (title, message) => Shell.Current.DisplayAlertAsync(title, message, "Turn on", "Cancel");
 
     /// <summary>Clock (tests replace it).</summary>
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;

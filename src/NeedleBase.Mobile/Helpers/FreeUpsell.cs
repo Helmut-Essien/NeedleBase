@@ -55,7 +55,7 @@ public static class FreeUpsell
 
     /// <summary>Yes/no prompt (replaceable in tests).</summary>
     public static Func<string, string, Task<bool>> Confirm { get; set; } = (title, message) =>
-        Shell.Current is null ? Task.FromResult(false) : Shell.Current.DisplayAlert(title, message, "Go online", "Not now");
+        Shell.Current is null ? Task.FromResult(false) : Shell.Current.DisplayAlertAsync(title, message, "Go online", "Not now");
 
     public static Func<string, Task> Navigate { get; set; } = route =>
         Shell.Current is null ? Task.CompletedTask : Shell.Current.GoToAsync(route);

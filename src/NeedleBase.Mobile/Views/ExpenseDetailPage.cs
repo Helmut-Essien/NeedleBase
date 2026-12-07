@@ -11,7 +11,7 @@ public sealed class ExpenseDetailPage : ContentPage
     {
         _vm = vm;
         BindingContext = vm;
-        vm.Confirm = (title, message, accept, cancel) => DisplayAlert(title, message, accept, cancel);
+        vm.Confirm = (title, message, accept, cancel) => DisplayAlertAsync(title, message, accept, cancel);
 
         var body = new VerticalStackLayout { Spacing = 8 };
         body.Add(Ui.Heading("Expense"));

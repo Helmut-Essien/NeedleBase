@@ -289,7 +289,7 @@ Open / by design:
 - SQLitePCLRaw pinned to 2.1.14 via `SQLitePCLRaw.bundle_e_sqlite3` in Mobile.Data and Mobile.Tests (GHSA-2m69-gcr7-jv3q,
   vulnerable <= 2.1.11). `dotnet list package --vulnerable --include-transitive`: no vulnerable packages in any project.
   Remove the pin when EF Core Sqlite itself depends on >= 2.1.12.
-- Migrations: `scripts/db-migrate.sh script|bundle|list` (local tool manifest pins dotnet-ef 9.0.9). The script was applied
+- Migrations: `scripts/db-migrate.sh script|bundle|list` (local tool manifest pins dotnet-ef 10.0.15). The script was applied
   twice to an empty scratch database (second run a no-op, 15 history rows). In Production the Api logs Critical when
   migrations are pending; it never applies them.
 - Start-up validation (Api): connection string, JWT key (>= 32, not the Development key), https FrontendBaseUrl,

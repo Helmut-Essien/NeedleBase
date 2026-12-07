@@ -59,7 +59,7 @@ public partial class RecordExpenseViewModel : BaseViewModel, IQueryAttributable,
 
     /// <summary>Yes/no prompt (title, message, accept, cancel). Tests answer it.</summary>
     public Func<string, string, string, string, Task<bool>> Confirm { get; set; } = (title, message, accept, cancel) =>
-        Shell.Current is null ? Task.FromResult(true) : Shell.Current.DisplayAlert(title, message, accept, cancel);
+        Shell.Current is null ? Task.FromResult(true) : Shell.Current.DisplayAlertAsync(title, message, accept, cancel);
 
     public Func<string, Task> ShowToast { get; set; } = async text =>
     {

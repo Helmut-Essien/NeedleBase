@@ -141,7 +141,7 @@ public partial class SyncStatusViewModel : BaseViewModel
 
     /// <summary>Asks the user (title, message, accept, cancel). Replaceable in tests.</summary>
     public Func<string, string, string, string, Task<bool>> Confirm { get; set; } =
-        (title, message, accept, cancel) => Shell.Current.DisplayAlert(title, message, accept, cancel);
+        (title, message, accept, cancel) => Shell.Current.DisplayAlertAsync(title, message, accept, cancel);
 
     public static (string Title, string Message, string Accept) DiscardPrompt(DiscardImpact impact)
     {

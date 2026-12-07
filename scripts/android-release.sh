@@ -103,7 +103,7 @@ if [[ ! "$code" =~ ^[1-9][0-9]{0,8}$ ]]; then
   exit 2
 fi
 if ! command -v dotnet >/dev/null 2>&1; then
-  echo "dotnet SDK not found on PATH (install the .NET 9 SDK and the maui-android workload)." >&2
+  echo "dotnet SDK not found on PATH (install the .NET 10 SDK and the maui-android workload)." >&2
   exit 127
 fi
 
@@ -120,7 +120,7 @@ if [[ "${NEEDLEBASE_ALLOW_UNSIGNED:-}" == "true" ]]; then
   echo "WARNING: unsigned compile check; do not ship this output." >&2
 fi
 
-dotnet publish src/NeedleBase.Mobile/NeedleBase.Mobile.csproj -f net9.0-android -c Release \
+dotnet publish src/NeedleBase.Mobile/NeedleBase.Mobile.csproj -f net10.0-android -c Release \
   -p:NeedleBaseReleaseApiBaseUrl="$api" -p:NeedleBaseVersion="$version" -p:NeedleBaseVersionCode="$code" \
   -p:NeedleBasePackageFormat="$format" -p:NeedleBaseUpdateChannel="$channel" -p:NeedleBaseUpdateManifestUrl="$update_url" \
   ${extra[@]+"${extra[@]}"} -o "$out"

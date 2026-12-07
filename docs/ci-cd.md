@@ -7,7 +7,7 @@ How NeedleBase is built, tested, released and deployed from GitHub Actions.
 | `.github/workflows/ci.yml` | Every PR and push to other branches (main runs it inside Release): detect changes, build + test only the affected parts, Android Debug build, vulnerable-package check. |
 | `.github/workflows/release.yml` | Every push to main (or manual run): CI, site package + idempotent migration SQL, deploy to MonsterASP; **only when the app changed**: auto version, signed APK + `update.json`, tag `mobile-v<version>` + GitHub release (Beta by default; Stable when *channel* is stable, which also uploads `needlebase.apk`), optional Google Play upload. A *promote_to_stable* run marks a tested Beta as Stable with no new build. |
 | `.github/scripts/detect-changes.sh` | The one rule set for "what changed" (used by both workflows; runnable locally). |
-| `.github/actions/setup-dotnet-maui` | .NET 9 SDK + maui-android workload + NuGet, cached. |
+| `.github/actions/setup-dotnet-maui` | .NET 10 SDK + maui-android workload + NuGet, cached. |
 | `.github/scripts/iis-deploy/` | Web Deploy to the one MonsterASP site: `Deploy-Site.ps1` (direct msdeploy: deploy, backup, restore), `WebDeploy.psm1` (package checks, skip rules, endpoint and connection parsing), `Wait-Healthy.ps1`. Tests: `.github/scripts/test-iis-deploy.ps1`, run by `test-scripts.sh`. |
 
 ## What builds when

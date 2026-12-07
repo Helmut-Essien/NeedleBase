@@ -229,7 +229,7 @@ public partial class CustomerEditViewModel : BaseViewModel, IBackAware, IQueryAt
                 if (matches.Count > 0)
                 {
                     var names = string.Join(", ", matches.Select(m => m.Name));
-                    var keep = await Shell.Current.DisplayAlert(
+                    var keep = await Shell.Current.DisplayAlertAsync(
                         "Same phone number",
                         $"{names} already has this number. Save another customer anyway?",
                         "Save anyway",

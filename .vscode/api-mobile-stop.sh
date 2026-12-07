@@ -26,7 +26,7 @@ bash .vscode/stop-listener.sh 5036 || true
 
 # Also sweep any leftover NeedleBase.Api / dotnet run for this project.
 pkill -f "NeedleBase.Api/NeedleBase.Api.csproj" 2>/dev/null || true
-pkill -f "bin/Debug/net9.0/NeedleBase.Api" 2>/dev/null || true
+pkill -f "bin/Debug/net10.0/NeedleBase.Api" 2>/dev/null || true
 bash .vscode/stop-listener.sh 5036 || true
 
 echo "Force-stopping Mobile app on device (if any)..."
