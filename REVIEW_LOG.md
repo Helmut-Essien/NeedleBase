@@ -4583,3 +4583,36 @@ Postgres (started by this run for the Api tests) stopped again, port 5435 verifi
 
 ### Status
 **COMPLETE** — build/test PASS, no findings. This re-verify record committed separately. Not pushed (branch ahead 3). Next chunk: O3 (bulk endpoints + web bulk bar), only when the user asks.
+
+## Ralph Balanced — O3 slice (bulk status and assign) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `3c1e868` at start; working tree was the uncommitted O3 slice (15 modified + 9 untracked). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (up to 100 sequential `OrderService` writes per request, by design so email and per-order audit stay one path). No benchmark project (`*Bench*` search empty), so the perf gate is N/A.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:34) |
+| Lint | PASS | No separate formatter (`dotnet format` is not enforced). The enforced warning gate is `-warnaserror` on that build: 0 warnings. No shell scripts in the slice. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,992 tests, 0 failed (Domain 116, Application 577, Web 396, Mobile 466, Api 437) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS after F1 | Read `Index.cshtml`, `print.css`, `BulkOrderService`, `OrderService.UpdateStatusAsync` | F1 print | Double-submit attribute is covered by the global guard |
+| 2 Edge cases | PASS | Read `BulkOrderRules.Normalize`, `Order.SetStatus`, email outbox dedupe | — | Cap counts duplicates; terminal and same-status skip before a write; race lock maps to skipped |
+| 3 Security | PASS | Read controller `MapBulk`, `FilterQuery.Path`, render-test token assert | — | Role then plan then ids; other shop is not found; confirm text is encoded; redirect path is `/Orders` plus escaped query |
+| 4 Senior | PASS | Read DTOs, DI registration, audit action prefix | — | Additive POST routes, no migration; `order.bulk_changed` matches the `order.` activity group |
+| 5 UI | PASS after F1 | Read `order-bulk.js`, `_OrdersTable.cshtml`, print rule | F1 | Confirm is a second post; labels and the token are in the rendered page. A live browser click was not run |
+
+### Findings
+- **Fixed F1 (P1, High):** `Index.cshtml` put `class="nb-no-print"` on `<form id="order-bulk">`, and the orders table is inside that form. `print.css:14` sets `.nb-no-print { display: none !important }` inside `@media print`, so Print (the O2 button, shown to the same Workshop owners) hid the list. The class now sits only on the toolbar (`Index.cshtml:164`). `RenderTests.Orders_page_renders_the_o2_filter_controls` asserts the form tag has no `nb-no-print`, the toolbar does, and `nb-print-clean` is still inside the form. That test passed in the full Web run (396 passed).
+- **Dismissed:** `data-nb-once-submit` on the buttons does nothing by itself (`site.js:163` only binds `form[data-nb-once]`, used by account deletion). Every form is already guarded by the submit listener at `site.js:6-18`, which ignores a second submit and disables the clicked button after the request is built.
+- **Dismissed:** A summary audit is written even when every item is skipped or not found (`BulkOrderService.cs:145-154`). That matches the service contract: one `order.bulk_changed` when the call is allowed to run, and no summary on a whole-request refusal.
+- **Recorded (P3):** an unexpected per-item `OrderError` becomes Failed with a null reason, so the sentence says "couldn't be changed" (`BulkOrderCopy.cs:47`).
+- **Recorded (P3):** a crafted post from a Manager on Starter gets "This comes with the Workshop plan." The bar is not shown, and the on-page upsell stays role-aware.
+
+### Teardown
+No temporary files, no `.cursor/ralph/` sentinel, and this run did not start or stop Postgres (the Api tests used the database that was already available). `git status --porcelain` after the slice commit `b35253f`: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the confirm post was not clicked in a browser. Slice committed `b35253f` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O4 (Orders CSV), only when the user asks.
