@@ -4817,3 +4817,40 @@ Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. The chart-scale P2 is fixed in `27884e3`. Notes: class B was not measured (no harness), journey J9 was not clicked in a browser, print preview was not opened, and the ZIP was not opened in a spreadsheet. This log committed separately. Not pushed. Next chunk: production P1–P5, only when the user asks.
+
+## Ralph Balanced — P1–P5 slice (production calendar, workload, job sheets) — 7 Dec 2026
+Iteration 1. Snapshot at start: branch `PlanNameCatalogue`, HEAD `40e3ed8`; working tree was the uncommitted P1–P5 slice (28 modified, plus untracked production controller, planner, PDF, calendar, workload, job-sheet pages, `FittingDateIndex`, and the new tests). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (calendar and workload read open orders in a 7–62 day window; not a stated hot path). `*Bench*` search returned no files, so the perf gate is N/A. Three P2 fixes, then the gates.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:53.52). The clock read 2026-12-07T13:03:14Z after the test run that followed this build |
+| Lint | PASS | No separate formatter. `format\|lint` search of `.github/workflows/ci.yml` returned no matches. The enforced warning gate is `-warnaserror` on that build: 0 warnings. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,039 tests, 0 failed (Domain 116, Application 589, Web 418, Mobile 466, Api 450) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `ProductionService.LoadSheets`, both `OnGetSheets`, `JobSheet.OnGetPdf` | Empty-week copy and line-query scope, both fixed | Due today stays Due. Same-day fitting is a second entry. Comfort is 5 (`ProductionRules.cs:9`) |
+| 2 Edge cases | PASS | Read `ProductionRules`, `PageModelTests` empty-week and traversal tests | — | Span cap 62 (`ProductionRules.cs:6`). Batch cap 50 (`:10`). A blank tailor id matches nothing (`ProductionService.cs:325`) |
+| 3 Security | PASS | Read `ProductionController` auth, `JobSheetDto`, `JobSheet.OnGetPdf`, `EmailTemplates` | Traversal id, fixed | `[Authorize(Policy = "RequireStaff")]` (`ProductionController.cs:22`). Workload checks `CanManage` before the plan (`ProductionService.cs:115-117`). `JobSheetDto` has first name, due, fitting, notes, lines (`ProductionDtos.cs:67-81`) and no phone or money fields |
+| 4 Senior | PASS | Read `20261207120230_FittingDateIndex.cs` | — | Migration `Up` only creates `IX_Orders_BusinessId_FittingDate` (`:13-16`). Weekly email adds the workload link only when the URL is set (`EmailTemplates.cs:149`, `:160`) |
+| 5 UI | PASS | Read `Calendar.cshtml`, `site.css` calendar rules, `order-bulk.js` | — | Legend text "Due, Fitting, Overdue" (`Calendar.cshtml:24`). "+n more" opens the week agenda of that day (`:97`). Month grid is hidden until 1024px (`site.css:913-916`). Busy is `#fde8e8` plus the word Busy (`:919`). A live browser click was not run |
+
+### Findings
+- **Fixed (P2):** a failed "this week's job sheets" download, including a plan refusal, redirected with `sheets=none`, and the page then said nothing was due. Only `ORDER_NOT_FOUND` sets that flag (`Calendar.cshtml.cs:99-100`, `Workload.cshtml.cs:92-93`). `Empty_week_is_not_the_message_for_a_plan_refusal` (`PageModelTests.cs:442`).
+- **Fixed (P2):** job-sheet lines were queried for every requested id, including orders a tailor must not see. The line query now uses the ids that survived the tenant and tailor filter, and returns before that query when none did (`ProductionService.cs:264-273`).
+- **Fixed (P2):** `DownloadDocumentAsync` throws on `..` in the path. The single job-sheet PDF checks `DownloadedDocument.IsSafeApiPath` first and redirects (`JobSheet.cshtml.cs:53-57`). `Job_sheet_pdf_with_a_traversal_id_does_not_call_the_api` (`PageModelTests.cs:462`).
+- **Dismissed:** the board stays Starter+. `ColumnSize` is 25 and `ShowMoreSize` is 50 (`Index.cshtml.cs:17-18`). `who=me` is not itself an assignee: it falls through to `MineOnly` (`:43-46`).
+- **Dismissed:** `+n more` goes to the week view of that day (`Calendar.cshtml:97`), and the week agenda is not capped at four, so the hidden month-cell entries are on that page.
+- **Recorded (P3):** a hand-built `?who=me&show=all` makes `ListAssignee` null (`Index.cshtml.cs:43-46`), so the board shows everyone. The See all link still uses `assigned=me`.
+- **Recorded (P3):** the bulk job-sheets button returns without a message when nothing is ticked (`order-bulk.js:44-46`). With script off, the button does nothing.
+- **Recorded (P3):** calendar and workload can load every overdue open order when today is inside the window. Class B, no harness, not measured.
+- **Recorded:** former members who still have open work get a workload row, named "Former team member" when the name map has no entry. That is extra to the active-staff roster so the work stays visible.
+
+### Teardown
+This run did not start or stop Postgres. API tests passed, so the existing database was reachable. No temporary files and no `.cursor/ralph/` sentinel were created. Slice committed `9e7b41a`. `git status --porcelain` after that commit: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. The three P2 items are fixed in `9e7b41a`. Notes: class B was not measured (no harness), journey J10 was not clicked in a browser, print preview was not opened, and the PDF was not opened in a viewer. Shop display (P6) was not built. This log committed separately. Not pushed. Next chunk: shop display P6, only when the user asks.
