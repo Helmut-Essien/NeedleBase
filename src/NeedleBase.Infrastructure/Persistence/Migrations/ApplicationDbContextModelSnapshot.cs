@@ -845,6 +845,8 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DueDate", "DueEmailSentForDate");
 
+                    b.HasIndex("BusinessId", "CustomerId", "CreatedAtUtc");
+
                     b.HasIndex("BusinessId", "Status", "CustomerId");
 
                     b.HasIndex("BusinessId", "SyncModifiedUtc", "Id");
@@ -988,6 +990,8 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                     b.HasIndex("BusinessId", "OrderId");
 
                     b.HasIndex("BusinessId", "RecordedAtUtc");
+
+                    b.HasIndex("BusinessId", "CustomerId", "RecordedAtUtc");
 
                     b.HasIndex("BusinessId", "SyncModifiedUtc", "Id");
 

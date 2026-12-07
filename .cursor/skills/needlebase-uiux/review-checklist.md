@@ -68,6 +68,7 @@ Run on every UI PR before asking for review. Evidence = a build with 0 errors/0 
 - [ ] `.nb-main` fills the area beside the sidebar, with 2rem padding on both sides from 1200px. A wide window has no empty band on the right
 - [ ] In a filter bar, only search grows. Dates, totals and the status group stay about 11rem
 - [ ] Orders: search, assignee and sort on the bar. More filters holds the rest and starts open when one is set. Due shows from 768px, assignee from 1200px
+- [ ] Customers, when that list is built: search and sort on the bar. More filters holds owes and active orders. A tailor has no Owes column and no amount on the customer page
 - [ ] Dashboard: Left to collect is full width. Work lists are two columns. No fittings block. Due in 7 days is not a second card
 - [ ] Text contrast ≥4.5:1 on `#EEF2EF` (warning `#9A4406`, never `#B45309`; white only on `#247A2B`+)
 - [ ] <768: hamburger opens drawer; × / scrim / Escape / link close it; focus trapped and returned; `aria-expanded` toggles; works without JS (`#nb-drawer` :target)

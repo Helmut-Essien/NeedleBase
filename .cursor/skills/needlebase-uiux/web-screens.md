@@ -54,14 +54,21 @@ Built 7 Dec 2026 in `Dashboard/Index.cshtml`. New order is beside the title. Lef
 
 ---
 
-## Customers & measurements
+## Customers (designed 7 Dec 2026)
 
-| View | Behaviour |
-|------|-----------|
-| Customers table | Search, phone, open orders, balance; pagination |
-| Customer detail | Tabs: Overview · Measurements · Orders · Payments · Notes & Images |
-| Measurements | Large-screen form: multi-column sections; history compare side-by-side; templates |
-| Actions | Create order, record payment, invite-related n/a |
+The list, the customer page, Regulars and Import follow the same desk as Orders: a title row, a short filter bar, white cards, and one column under 768px. Copy is in [web-customers-plan.md §4](../needlebase-plans/web-customers-plan.md). There are no tabs. Measurements stay on the phone. The word "Regular" arrives with the insights API, not on the first list.
+
+**Built today:** `/Customers` is still search, name, phone and a link. `/Customers/Details/{id}` is still the contact card. New customer and Edit customer are built. The layout below is the one to build next. It is not in the markup yet.
+
+**List (with the list fields).** Title row: "Customers", and New customer when the shop can write. Import sits beside New customer later, not in the sidebar. Search grows. Sort stays on the bar: Name, Last visit. Amount spent is a sort only on Workshop and Production, for an owner or manager. Amount owed is a sort for an owner or manager on every paid plan. More filters holds "Owes money" and "Has an active order", and starts open when one is set. A tailor does not get the owes filter, the owes column or the spend sort.
+
+Columns: Name (opens the customer), Phone, Last visit, Orders, Owes. Owes is right-aligned and only for an owner or manager. Last visit, Orders and Owes show from 768px. Under 768px they are lines on the card. Empty shop: "No customers yet." A search with no rows keeps "No customers match. Try part of the name or the phone number." The "Showing 1–20 of 60" line does not print.
+
+**Customer page (replaces the contact card).** Back link. The title is the person's name. Beside it: New order, then Edit customer, when the shop can write. Under the title, text links rather than a row of buttons: Statement, Record payment (owner or manager), History, Call, WhatsApp. From 1024px, two columns. The left card is the contact and the figures: Customer since (when they were added), Last visit, Orders, and Owes or Spent with you. The right card is the orders table, then a payments card. Under 1024px it is one column, contact first. Email and WhatsApp consent are sentences ("WhatsApp messages: agreed"), not chips. Notes show only for an owner or manager, and only when there are notes. Measurements are a quiet list: garment and date, then "Taken in the app." No empty orders card that is only a heading: "No orders yet." A tailor sees the contact and the orders, with no amounts, no payments, no statement and no notes. Print is the document: shop, name, figures, orders. No buttons and no licence line.
+
+**Regulars (not built).** Not a sidebar item. "Regulars" sits beside the Customers title only when the plan has office tools. Starter keeps the usual Workshop note. The page title is Regulars. Two links: Regulars, and Not seen lately. The second has one field for 90, 180 or 365 days, default 90. The table is Name, Phone, Orders, Spent, Last visit, and a WhatsApp link. Download CSV sits beside the title when there are rows. Empty: "No regulars yet — customers with 3 or more orders in a year show here." and "Everyone has been back in the last {N} days." A tailor does not see this page. A regular is someone with 3 or more orders in 12 months. Not seen lately is a last visit before those days, and at least one order before that.
+
+**Import (not built).** Owner or manager, every paid plan including Starter. A read-only shop sees the usual view message. One white card, four steps, the step announced ("Step 2 of 4: Match columns"). Same form as the rest of the desk: label above the field, one primary button. No marketing wizard. The words for each step are already in the customers plan.
 
 ---
 
@@ -133,7 +140,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, ready but not collected, top owing; full-width money hero and New order the same day) | web-plan §5–§6 |
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
-| Customer details, Regulars / Not seen lately, Import wizard | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| Customer details, Regulars / Not seen lately, Import wizard (screen design 7 Dec 2026 in [Customers](#customers-designed-7-dec-2026); the list and the contact card are what is built) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Team overview | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
 
@@ -170,7 +177,7 @@ Reference: box mockup `/workspace/mockup/dashboard.html` (v4) and `/workspace/we
 | Dashboard | [Dashboard](#dashboard-decided-7-dec-2026): New order, full-width Left to collect, two columns of work lists. The October summary cards are gone |
 | Production | Segmented control (Everyone / Assigned to me); columns with inset wells holding cards; overdue = warning left border. Column count follows [Desktop layout](#desktop-layout-decided-7-dec-2026), not a 1200px window |
 | Orders | Title row: New order, Print, Download CSV. Search, assignee and sort on the bar; the rest under More filters. Due and assignee columns on a wide table. Cards under 768px |
-| Customers / Payments | White filter panel, inset inputs, white table. Search flexes; other fields stay about 11rem. Under 768px each row is a card with `data-label` captions |
+| Customers | Today's list is search, name and phone. The designed list (title row, sort on the bar, More filters, Last visit, Orders, Owes) is in [Customers](#customers-designed-7-dec-2026) and is not built yet. Payments stays a white filter panel and table; under 768px each row is a card |
 | Order details | Back link, title + status chip; 1.4fr/1fr grid of raised cards (Details + View customer, Garments as `.nb-line` cards with inset `.nb-measure` snapshot · Status form, Payments incl. voided struck-through, History); Edit order button (Owner/Manager) |
 | Order edit | Same grid: Garments card with one `.nb-edit-line` fieldset per garment + Add a garment; Details card (due date, notes), Total card (current total, already paid); filled Save + outline Cancel |
 | Activity | Filter panel; raised list; `<details>` opens as an inset well |

@@ -255,7 +255,7 @@ Gap list: none blocking. Record in `needlebase-uiux/information-architecture.md`
 | 4 | **Orders filters, bulk, CSV; morning view** (O1–O4, M1–M2) — **built (O4 orders CSV and M1–M2 morning view, 7 Dec 2026)** | M | D1, D3; owes API for "Top owing" |
 | 5 | **Reports range, charts, accountant pack** (R1–R6) — **built 7 Dec 2026** | L | D1 |
 | 6 | **Production calendar, workload, job sheets** (P1–P5) — **built 7 Dec 2026**; shop display P6 later | M (+M) | D1; `ReadyAtUtc` from S1 nice-to-have |
-| 7 | **Customers: details, regulars, import** (C1–C6) | L | D1; owes API (lifetime/balance); WC2 customer form |
+| 7 | **Customers: details, regulars, import** (C1–C6). Screens designed 7 Dec 2026; C1 built the same day | L | D1; owes API (lifetime/balance); WC2 customer form |
 | 8 | **Staff overview** (S1–S4) | M | completion timestamps S1 |
 | 9 | **Expenses extras** (E1) | S | D1, R1 |
 | 10 | Docs, journeys J8–J12 (+ J8b), legal (after sign-off) | S | each group |

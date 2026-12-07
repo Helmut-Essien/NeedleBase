@@ -48,6 +48,10 @@ A printout and a downloaded PDF show only what the reader needs: shop name, docu
 
 Never print the licence (expiry, plan, renew, the Licence page link), an upgrade note, buttons, filters, navigation, the "Showing 1–20 of 60" line, or a success/error banner. The footer is "HelmutCode Solutions" and https://helmutcode.com. The browser's own page address is not printed. On screen, status may stay a chip. In `print.css` and in `A4Document` tables it is text. See [design-system.md § Documents and print](design-system.md#documents-and-print-7-dec-2026).
 
+### Customer pages (designed 7 Dec 2026)
+
+The list, the customer page, Regulars and Import use the words already fixed in [web-customers-plan.md §4](../needlebase-plans/web-customers-plan.md): "Customer since {dd MMM yyyy}", "Last visit {dd MMM yyyy}", "Spent with you {GH₵ X}", "{n} orders", "Owes {GH₵ X}" or "Owes nothing". Consent is a sentence, not a chip. An empty customer list says "No customers yet." A search with nobody says "No customers match. Try part of the name or the phone number." No visit yet is "No visit yet." The screens themselves are in [web-screens.md § Customers](web-screens.md#customers-designed-7-dec-2026). The list and the contact card on the site today are the older ones.
+
 ## 3. Feedback: which surface
 
 | Situation | Use | Example |

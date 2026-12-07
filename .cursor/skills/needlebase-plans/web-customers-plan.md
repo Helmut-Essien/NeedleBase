@@ -1,6 +1,6 @@
 # Customers on the web: history, lifetime spend, regulars, lapsed customers and spreadsheet import
 
-**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms + minimal details page built 2 Dec 2026); C1–C6 not started.** Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms + minimal details page built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1 built 7 Dec 2026 (list fields, summary, indexes). C2–C6 are not started.** Part of [web-plan.md](web-plan.md). Do not start C2 or a later chunk until the user asks.
 
 Why: the web Customers page is a searchable list only — there is **no customer details page on the web**. Owners want to see a customer's whole history, who their regulars are, who hasn't been back, and — when a shop switches to NeedleBase — to bring in the customers they already keep in a notebook or spreadsheet without typing each one on a phone.
 
@@ -19,7 +19,7 @@ Why: the web Customers page is a searchable list only — there is **no customer
 ## 2. Data and API
 
 - `GET api/customers` gains `sort` (`name|lastVisit|spend|owes`), `owes=true`, `activeOrder=true`; list item DTO gains `LastVisitDate?`, `OrderCount`, `Owes?` (Owner/Manager only; null for Tailor). Computed with grouped subqueries (orders per customer, payments per customer); indexes `Orders (BusinessId, CustomerId, CreatedAtUtc)`, `Payments (BusinessId, CustomerId, RecordedAtUtc)`.
-- `GET api/customers/{id}/summary` → `CustomerSummaryDto` (first order, last visit, lifetime spend, order count, balance, orders page 1, payments page 1, latest measurements per garment). Tailors: only customers of their assigned orders (existing visibility rule), and no money fields.
+- `GET api/customers/{id}/summary` → `CustomerSummaryDto` (first order, last visit, lifetime spend, order count, balance, orders page 1, payments page 1, latest measurements per garment: garment and date). Money fields are null for a Tailor, and the payments list is empty. The customer list and this summary stay visible to every role. The phone and the current web already show every customer; there is no assignee filter on customers, so C1 does not hide a customer a tailor can already open. "Customer since" on the page is when the customer was added, not the first order date.
 - `GET api/customers/insights?kind=regulars|lapsed&days=&page=` (Workshop+, Owner/Manager) + `.csv`.
 - **Import** (Owner/Manager, every paid plan including Starter — decided, blocked when read-only):
   - `POST api/customers/imports` (multipart, ≤ 2 MB, ≤ 5,000 rows; CSV UTF-8/UTF-16/Windows-1252 auto-detect; XLSX first sheet via a small reader — Q4) → `ImportPreviewDto(ImportId, Columns, SuggestedMapping, Rows (first 50), Stats)`; file kept server-side for 24 h (`CustomerImports` table: Id, BusinessId, CreatedBy, CreatedAt, FileName, RowCount, Status `Previewed|Committed|Undone|Expired`, MappingJson, ResultJson; raw rows in a `bytea`/JSON column, deleted after commit + 7 days).
@@ -34,7 +34,7 @@ Why: the web Customers page is a searchable list only — there is **no customer
 
 ## 3. Web UI
 
-- **Details page:** two columns ≥ 1024 px (left: contact + stats cards; right: orders/payments tabs), one column below. Buttons: "Statement" (owes plan), "WhatsApp", "Call". Empty: "No orders yet."
+- **Details page:** two columns from 1024px (left: contact and figures; right: orders, then payments). One column below. No tabs. Title row: New order and Edit customer. Text links under the title: Statement, Record payment, History, Call, WhatsApp. Empty: "No orders yet." The rest of the screen is in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026).
 - **Insights:** tabs "Regulars", "Not seen lately" with the days select; table Name · Phone · Orders (12 months) · Spent (12 months) · Last visit · WhatsApp. Empty: "No regulars yet — customers with 3 or more orders in a year show here." / "Everyone has been back in the last {N} days."
 - **Import wizard** (4 steps with a step indicator, each a server-rendered page; no JS needed):
   1. "Upload" — file input, link "Download the template", help "Use a spreadsheet with one customer per row: name and phone are needed; email and notes are optional."
@@ -69,7 +69,7 @@ None required. Imported customers appear on phones after the next sync; the Cust
 
 ## 7. Chunks
 
-1. **C1 Customer summary API + list fields** (M). *Accept:* API tests; numbers match order/payment endpoints.
+1. **C1 Customer summary API + list fields** (M). **Built 7 Dec 2026.** `GET api/customers` sort, owes and activeOrder; list item LastVisitDate, OrderCount, Owes (null for a tailor). `GET api/customers/{id}/summary`. Indexes on orders and payments. *Accept:* API tests; numbers match order/payment endpoints.
 2. **C2 Web customer details page + list upgrades** (M). *Accept:* Web tests; links from orders/owes/payments go to the new page.
 3. **C3 Insights (regulars, lapsed) + CSV** (S, needs D1).
 4. **C4 Import backend** (L): table + migration, parser, validation, commit, undo, audit, template. *Accept:* Api tests incl. idempotency and undo.

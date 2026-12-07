@@ -5,11 +5,16 @@ namespace NeedleBase.Application.Abstractions;
 
 public interface ICustomerService
 {
-    Task<PaginatedResponse<CustomerListItemDto>> ListAsync(
+    Task<CustomerListOutcome> ListAsync(
         int page,
         int pageSize,
         string? search,
+        string? sort = null,
+        bool owes = false,
+        bool activeOrder = false,
         CancellationToken cancellationToken = default);
+
+    Task<CustomerSummaryDto?> GetSummaryAsync(string id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CustomerListItemDto>> FindByPhoneAsync(
         string? phone,
@@ -28,6 +33,14 @@ public interface ICustomerService
         CancellationToken cancellationToken = default);
 
     Task<CustomerDeleteResult> DeleteAsync(string id, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A customer list, or a stable error code (<c>VALIDATION_FAILED</c>, <c>OFFICE_TOOLS_NOT_ALLOWED</c>).</summary>
+public sealed record CustomerListOutcome(PaginatedResponse<CustomerListItemDto>? Page, string? ErrorCode)
+{
+    public static CustomerListOutcome Ok(PaginatedResponse<CustomerListItemDto> page) => new(page, null);
+
+    public static CustomerListOutcome Fail(string code) => new(null, code);
 }
 
 public enum CustomerDeleteResult
