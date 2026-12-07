@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Api.Http;
 using NeedleBase.Application.Abstractions;
+using NeedleBase.Application.Audit;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Documents;
 using NeedleBase.Application.Orders;
+using NeedleBase.Domain.Enums;
 
 namespace NeedleBase.Api.Controllers;
 
@@ -15,13 +18,23 @@ namespace NeedleBase.Api.Controllers;
 [Route("api/orders")]
 public sealed class OrdersController : ControllerBase
 {
+    /// <summary>
+    /// How many data rows one orders CSV may contain. Left at <see cref="CsvWriter.DefaultMaxRows"/> in production;
+    /// a test may lower it so the truncated-file header can be checked without writing thousands of orders.
+    /// </summary>
+    public static int CsvMaxRows { get; set; } = CsvWriter.DefaultMaxRows;
+
     private readonly IOrderService _orders;
     private readonly IBulkOrderService _bulk;
+    private readonly IAuditLog _audit;
+    private readonly ICurrentUser _currentUser;
 
-    public OrdersController(IOrderService orders, IBulkOrderService bulk)
+    public OrdersController(IOrderService orders, IBulkOrderService bulk, IAuditLog audit, ICurrentUser currentUser)
     {
         _orders = orders;
         _bulk = bulk;
+        _audit = audit;
+        _currentUser = currentUser;
     }
 
     [HttpGet]
@@ -43,6 +56,105 @@ public sealed class OrdersController : ControllerBase
         [FromQuery] bool? hasBalance = null,
         [FromQuery] bool? overdue = null,
         CancellationToken cancellationToken = default)
+    {
+        if (BindListQuery(page, pageSize, search, status, sort, assignedTo, dueFrom, dueTo, createdFrom, createdTo,
+                minTotal, maxTotal, hasBalance, overdue) is not { } query)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        return Ok(await _orders.ListAsync(query, cancellationToken));
+    }
+
+    /// <summary>
+    /// Orders as a CSV file (web-plan O4): the same filters as the list, not one page. Workshop office tools.
+    /// A lapsed shop can still download (this is a GET). Paid and Balance columns are Owner/Manager only.
+    /// </summary>
+    [HttpGet("/api/orders.csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Csv(
+        [FromQuery] string? search = null,
+        [FromQuery] string? status = null,
+        [FromQuery, StringLength(16)] string? sort = null,
+        [FromQuery, StringLength(64)] string? assignedTo = null,
+        [FromQuery, StringLength(10)] string? dueFrom = null,
+        [FromQuery, StringLength(10)] string? dueTo = null,
+        [FromQuery, StringLength(10)] string? createdFrom = null,
+        [FromQuery, StringLength(10)] string? createdTo = null,
+        [FromQuery] decimal? minTotal = null,
+        [FromQuery] decimal? maxTotal = null,
+        [FromQuery] bool? hasBalance = null,
+        [FromQuery] bool? overdue = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (BindListQuery(1, PaginationDefaults.DefaultPageSize, search, status, sort, assignedTo, dueFrom, dueTo,
+                createdFrom, createdTo, minTotal, maxTotal, hasBalance, overdue) is not { } query)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        var maxRows = CsvMaxRows;
+        var result = await _orders.OrdersCsvAsync(query, cancellationToken, maxRows);
+        if (!result.IsSuccess)
+        {
+            return ApiProblems.OfficeToolsNotAllowed(HttpContext, User.FindFirstValue(ClaimTypes.Role));
+        }
+
+        var export = result.Value!;
+        await DocumentAudit.LogAsync(_audit, AuditActions.CsvDownloaded, "orders",
+            FilterSummary(query), _currentUser.BusinessId, _currentUser.UserId, cancellationToken);
+        var fileName = DocumentFiles.FileName("orders", BusinessTime.Today(DateTimeOffset.UtcNow), "csv");
+        var headers = export.IncludeMoney
+            ? new[] { "Order", "Customer", "Phone", "Status", "Created", "Due", "Total", "Paid", "Balance", "Assigned to" }
+            : new[] { "Order", "Customer", "Phone", "Status", "Created", "Due", "Total", "Assigned to" };
+        await DocumentResponses.WriteCsvAsync(Response, fileName, headers, async (writer, ct) =>
+        {
+            foreach (var r in export.Rows)
+            {
+                var cells = new List<CsvCell>
+                {
+                    CsvCell.Text(r.DisplayRef),
+                    CsvCell.Text(r.CustomerName),
+                    CsvCell.Text(r.PhoneDisplay),
+                    CsvCell.Text(OrderStatus.DisplayName(r.Status)),
+                    CsvCell.Date(r.CreatedAtUtc),
+                    CsvCell.Date(r.DueDate),
+                    CsvCell.Amount(r.TotalAmount)
+                };
+                if (export.IncludeMoney)
+                {
+                    cells.Add(CsvCell.Amount(r.PaidAmount));
+                    cells.Add(CsvCell.Amount(r.Balance));
+                }
+
+                cells.Add(CsvCell.Text(r.AssignedTo));
+                if (!await writer.WriteRowAsync(cells, ct).ConfigureAwait(false))
+                {
+                    break;
+                }
+            }
+        }, totalRows: export.TotalCount, maxRows: maxRows, cancellationToken: cancellationToken);
+        return new EmptyResult();
+    }
+
+    /// <summary>Shared O1 filter binding for the list and the CSV. Null when <see cref="ControllerBase.ModelState"/> is invalid.</summary>
+    private OrderListQuery? BindListQuery(
+        int page,
+        int pageSize,
+        string? search,
+        string? status,
+        string? sort,
+        string? assignedTo,
+        string? dueFrom,
+        string? dueTo,
+        string? createdFrom,
+        string? createdTo,
+        decimal? minTotal,
+        decimal? maxTotal,
+        bool? hasBalance,
+        bool? overdue)
     {
         var dueFromDay = ParseFilterDate(nameof(dueFrom), dueFrom);
         var dueToDay = ParseFilterDate(nameof(dueTo), dueTo);
@@ -75,10 +187,10 @@ public sealed class OrdersController : ControllerBase
 
         if (!ModelState.IsValid)
         {
-            return ValidationProblem(ModelState);
+            return null;
         }
 
-        var result = await _orders.ListAsync(new OrderListQuery
+        return new OrderListQuery
         {
             Page = page,
             PageSize = pageSize,
@@ -94,8 +206,75 @@ public sealed class OrdersController : ControllerBase
             MaxTotal = maxTotal,
             HasBalance = hasBalance ?? false,
             Overdue = overdue ?? false
-        }, cancellationToken);
-        return Ok(result);
+        };
+    }
+
+    private static string? FilterSummary(OrderListQuery query)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            parts.Add("search " + query.Search.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            parts.Add("status " + query.Status.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.AssignedTo))
+        {
+            parts.Add(query.AssignedTo.Trim().Equals("me", StringComparison.OrdinalIgnoreCase)
+                ? "assigned to me"
+                : "assigned to one person");
+        }
+
+        if (query.DueFrom is { } dueFrom)
+        {
+            parts.Add("due from " + dueFrom.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.DueTo is { } dueTo)
+        {
+            parts.Add("due to " + dueTo.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.CreatedFrom is { } createdFrom)
+        {
+            parts.Add("created from " + createdFrom.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.CreatedTo is { } createdTo)
+        {
+            parts.Add("created to " + createdTo.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.MinTotal is { } min)
+        {
+            parts.Add($"total at least {min:0.00}");
+        }
+
+        if (query.MaxTotal is { } max)
+        {
+            parts.Add($"total at most {max:0.00}");
+        }
+
+        if (query.HasBalance)
+        {
+            parts.Add("has a balance");
+        }
+
+        if (query.Overdue)
+        {
+            parts.Add("overdue");
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Sort))
+        {
+            parts.Add("sort " + query.Sort.Trim());
+        }
+
+        return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
     /// <summary>Blank → no filter; anything else must be a real <c>yyyy-MM-dd</c> day (FilterDates range rules).</summary>

@@ -21,16 +21,13 @@ public sealed record DownloadedDocument(byte[] Bytes, string FileName, string Co
     /// <summary>A relative <c>api/...</c> path (never an absolute URL, never "..", including percent-encoded).</summary>
     public static bool IsSafeApiPath(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)
-            || !path.StartsWith("api/", StringComparison.Ordinal)
-            || path.Contains('\\')
-            || path.Contains("://", StringComparison.Ordinal)
-            || path.Contains("..", StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(path) || !PathPortionIsSafe(path))
         {
             return false;
         }
 
         // Reject encoding tricks (api/%2e%2e/admin, api/%252e%252e/admin) that become ".." after unescape.
+        // ".." inside the query (a search for "a..b") is a filter value, not a path, so it stays allowed.
         var decoded = path;
         for (var i = 0; i < 4; i++)
         {
@@ -50,11 +47,23 @@ public sealed record DownloadedDocument(byte[] Bytes, string FileName, string Co
             }
 
             decoded = next;
+            if (!PathPortionIsSafe(decoded))
+            {
+                return false;
+            }
         }
 
-        return !decoded.Contains("..", StringComparison.Ordinal)
-            && !decoded.Contains("://", StringComparison.Ordinal)
-            && !decoded.Contains('\\')
-            && decoded.StartsWith("api/", StringComparison.Ordinal);
+        return true;
+    }
+
+    /// <summary>The part before <c>?</c> must be a relative <c>api/...</c> path with no traversal.</summary>
+    private static bool PathPortionIsSafe(string value)
+    {
+        var query = value.IndexOf('?', StringComparison.Ordinal);
+        var pathOnly = query >= 0 ? value[..query] : value;
+        return pathOnly.StartsWith("api/", StringComparison.Ordinal)
+            && !pathOnly.Contains('\\')
+            && !pathOnly.Contains("://", StringComparison.Ordinal)
+            && !pathOnly.Contains("..", StringComparison.Ordinal);
     }
 }

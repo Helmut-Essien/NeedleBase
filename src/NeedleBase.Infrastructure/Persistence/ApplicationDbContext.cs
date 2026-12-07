@@ -9,6 +9,7 @@ using NeedleBase.Infrastructure.Identity;
 using NeedleBase.Application.Audit;
 using NeedleBase.Infrastructure.Audit;
 using NeedleBase.Application.Contracts.Auth;
+using NeedleBase.Application.Contracts.Staff;
 
 namespace NeedleBase.Infrastructure.Persistence;
 
@@ -190,6 +191,28 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
         {
             AuditEvents.AddRange(events);
         }
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> MemberNamesAsync(
+        IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count == 0)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        // StaffMemberships is tenant-filtered, so another shop's people never appear. Inactive rows stay:
+        // an order assigned to someone who left should still name them.
+        var rows = await (
+                from m in StaffMemberships.AsNoTracking()
+                join u in Users.AsNoTracking() on m.UserId equals u.Id
+                where userIds.Contains(m.UserId)
+                select new { m.UserId, u.FirstName, u.Surname })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return rows
+            .GroupBy(x => x.UserId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => StaffNameDto.Compose(g.First().FirstName, g.First().Surname), StringComparer.Ordinal);
     }
 
     private const string CapSql = "SELECT pg_snapshot_xmin(pg_current_snapshot())::text::bigint AS \"Value\"";

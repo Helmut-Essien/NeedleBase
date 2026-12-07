@@ -1,5 +1,6 @@
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Documents;
 using NeedleBase.Application.Orders;
 
 namespace NeedleBase.Application.Abstractions;
@@ -30,6 +31,18 @@ public interface IOrderService
     Task<PaginatedResponse<OrderListItemDto>> ListAsync(
         OrderListQuery query,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same filters as <see cref="ListAsync(OrderListQuery, CancellationToken)"/>, uncapped by page,
+    /// for the orders CSV (web-plan O4). Needs Workshop office tools. At most <paramref name="maxRows"/> rows
+    /// (the default is <see cref="CsvWriter.DefaultMaxRows"/>);
+    /// <see cref="OrderCsvExport.TotalCount"/> is the full match count so the caller can say the file was cut.
+    /// Paid and Balance are filled only for Owner/Manager.
+    /// </summary>
+    Task<RecordResult<OrderCsvExport>> OrdersCsvAsync(
+        OrderListQuery query,
+        CancellationToken cancellationToken = default,
+        int maxRows = CsvWriter.DefaultMaxRows);
 
     Task<OrderDetailDto?> GetByIdAsync(string id, CancellationToken cancellationToken = default);
 

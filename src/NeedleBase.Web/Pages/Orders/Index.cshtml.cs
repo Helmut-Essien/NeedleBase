@@ -122,6 +122,15 @@ public class IndexModel : AppPageModel
 
     public string FilterUrl() => FilterQuery.Path("/Orders", FilterValues());
 
+    /// <summary>CSV download link carrying the current filters, not the current page (O4).</summary>
+    public string CsvUrl()
+    {
+        var query = string.Join("&", FilterValues()
+            .Where(kv => kv.Value is not null)
+            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value!)}"));
+        return "/Orders?handler=Csv" + (query.Length == 0 ? string.Empty : "&" + query);
+    }
+
     /// <summary>Same filters, staying on the current page (bulk confirm and the result redirect).</summary>
     public string ReturnUrl() => FilterQuery.Path("/Orders", FilterValues(), PageNumber > 1 ? PageNumber : null);
 
@@ -237,6 +246,65 @@ public class IndexModel : AppPageModel
 
         Flash = BulkOrderCopy.Result(result.Value!);
         return Redirect(ReturnUrl());
+    }
+
+    /// <summary>
+    /// Downloads the orders CSV (O4) through the Api. Workshop office tools; a read-only shop can still download.
+    /// Starter is sent back to the list, which already shows the office-tools upsell.
+    /// </summary>
+    public async Task<IActionResult> OnGetCsvAsync(CancellationToken cancellationToken)
+    {
+        var staffResult = await _api.GetStaffNamesAsync(cancellationToken);
+        Staff = staffResult.IsSuccess ? staffResult.Value! : [];
+        NormalizeFilters();
+        var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+        if (status is not { CanOfficeTools: true })
+        {
+            return Redirect(FilterUrl());
+        }
+
+        var result = await _api.DownloadDocumentAsync(CsvApiPath(), "needlebase-orders.csv", cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return Redirect(FilterUrl());
+        }
+
+        return File(result.Value.Bytes, result.Value.ContentType, result.Value.FileName);
+    }
+
+    /// <summary>Api path for the CSV, using the list's filter names (<c>assigned</c> on the page is <c>assignedTo</c> on the Api).</summary>
+    private string CsvApiPath()
+    {
+        var parts = new List<string>();
+        void Add(string key, string? value)
+        {
+            if (!string.IsNullOrEmpty(value))
+            {
+                parts.Add($"{key}={Uri.EscapeDataString(value)}");
+            }
+        }
+
+        Add("search", Search);
+        Add("status", ApiStatus);
+        Add("sort", ApiSort);
+        Add("assignedTo", Assigned);
+        Add("dueFrom", DueFrom);
+        Add("dueTo", DueTo);
+        Add("createdFrom", CreatedFrom);
+        Add("createdTo", CreatedTo);
+        Add("minTotal", MinTotal);
+        Add("maxTotal", MaxTotal);
+        if (HasBalance)
+        {
+            Add("hasBalance", "true");
+        }
+
+        if (OverdueOnly)
+        {
+            Add("overdue", "true");
+        }
+
+        return "api/orders.csv" + (parts.Count == 0 ? string.Empty : "?" + string.Join("&", parts));
     }
 
     private async Task<IActionResult?> LoadPageAsync(CancellationToken cancellationToken)

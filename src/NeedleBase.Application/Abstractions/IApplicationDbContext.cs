@@ -22,6 +22,13 @@ public interface IApplicationDbContext
     /// <summary>Read-only use: assignee membership checks (tenant-filtered).</summary>
     DbSet<StaffMembership> StaffMemberships { get; }
 
+    /// <summary>
+    /// Display names for this shop's members (former members included), keyed by user id.
+    /// An assignment to someone who has left still shows their name. Unknown ids are absent.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> MemberNamesAsync(
+        IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default);
+
     DbSet<Order> Orders { get; }
 
     DbSet<OrderLine> OrderLines { get; }

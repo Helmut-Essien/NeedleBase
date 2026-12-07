@@ -129,6 +129,7 @@
             @if (Model.CanPrint)
             {
                 <button type="button" class="btn btn-sm nb-btn-outline" data-nb-print>Print</button>
+                <a class="btn btn-sm nb-btn-outline" href="@Model.CsvUrl()">Download CSV</a>
             }
             else
             {

@@ -305,3 +305,22 @@ public sealed class UpdateOrderStatusRequest
     [Required, MaxLength(FieldLimits.OrderStatus)]
     public string Status { get; set; } = string.Empty;
 }
+
+/// <summary>One orders-CSV row (web-plan O4). Paid and Balance are null for Tailors.</summary>
+public sealed record OrderCsvRow(
+    string DisplayRef,
+    string CustomerName,
+    string PhoneDisplay,
+    string Status,
+    DateTimeOffset CreatedAtUtc,
+    DateOnly? DueDate,
+    decimal TotalAmount,
+    decimal? PaidAmount,
+    decimal? Balance,
+    string AssignedTo);
+
+/// <summary>
+/// Orders CSV payload. <see cref="TotalCount"/> is every matching order, which can be higher than
+/// <see cref="Rows"/> when the file hit the row cap. <see cref="IncludeMoney"/> is true for Owner/Manager.
+/// </summary>
+public sealed record OrderCsvExport(IReadOnlyList<OrderCsvRow> Rows, int TotalCount, bool IncludeMoney);

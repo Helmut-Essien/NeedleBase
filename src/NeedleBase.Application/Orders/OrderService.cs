@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Orders;
+using NeedleBase.Application.Documents;
 using NeedleBase.Application.Email;
+using NeedleBase.Application.Licensing;
 using NeedleBase.Application.Payments;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
@@ -14,6 +16,7 @@ public sealed class OrderService : IOrderService
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
+    private readonly IPlanAccess _plans;
     private readonly IPlanEmailNotifier _planEmails;
     private readonly PlanEmailAssignmentBuffer _assignmentEmails;
 
@@ -21,12 +24,14 @@ public sealed class OrderService : IOrderService
         IApplicationDbContext db,
         ICurrentUser currentUser,
         IClock clock,
+        IPlanAccess plans,
         IPlanEmailNotifier planEmails,
         PlanEmailAssignmentBuffer assignmentEmails)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
+        _plans = plans;
         _planEmails = planEmails;
         _assignmentEmails = assignmentEmails;
     }
@@ -63,15 +68,123 @@ public sealed class OrderService : IOrderService
     {
         EnsureBusiness();
         var (page, pageSize) = PaginatedResponse<OrderListItemDto>.Normalize(listQuery.Page, listQuery.PageSize);
-        var search = listQuery.Search;
-        var sort = listQuery.Sort;
-        var assignedTo = listQuery.AssignedTo;
         var today = BusinessTime.Today(_clock.UtcNow);
+        var query = FilteredOrders(listQuery, today);
+        var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await Ordered(query, listQuery.Sort)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new
+            {
+                x.Order.Id,
+                x.Order.DisplayRef,
+                x.Order.CustomerId,
+                x.CustomerName,
+                x.Order.Status,
+                x.Order.DueDate,
+                x.Order.TotalAmount,
+                x.Order.DateModifiedUtc,
+                x.Order.AssignedToUserId
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
+        var items = rows.Select(x => new OrderListItemDto(
+            x.Id,
+            x.DisplayRef,
+            x.CustomerId,
+            x.CustomerName,
+            x.Status,
+            x.DueDate,
+            x.TotalAmount,
+            x.DateModifiedUtc,
+            OrderStatus.IsOverdue(x.Status, x.DueDate, today),
+            x.AssignedToUserId)).ToList();
+
+        return PaginatedResponse<OrderListItemDto>.Create(items, total, page, pageSize);
+    }
+
+    public async Task<RecordResult<OrderCsvExport>> OrdersCsvAsync(
+        OrderListQuery listQuery,
+        CancellationToken cancellationToken = default,
+        int maxRows = CsvWriter.DefaultMaxRows)
+    {
+        var businessId = EnsureBusiness();
+        ArgumentNullException.ThrowIfNull(listQuery);
+
+        // Plan check before any order rows are read (web-plan O4). A lapsed shop still passes: this is a read.
+        var entitlements = await _plans.GetEntitlementsAsync(businessId, cancellationToken).ConfigureAwait(false);
+        if (!OfficeToolsRules.HasOfficeTools(entitlements))
+        {
+            return RecordResult.Fail(RecordError.OfficeToolsNotAllowed);
+        }
+
+        var today = BusinessTime.Today(_clock.UtcNow);
+        var query = FilteredOrders(listQuery, today);
+        var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+        var includeMoney = PaymentRules.CanManage(_currentUser.Role);
+        var cap = maxRows < 1 ? CsvWriter.DefaultMaxRows : maxRows;
+        var slice = await Ordered(query, listQuery.Sort)
+            .Take(cap)
+            .Select(x => new
+            {
+                x.Order.DisplayRef,
+                x.CustomerName,
+                x.CustomerPhone,
+                x.Order.Status,
+                x.Order.CreatedAtUtc,
+                x.Order.DueDate,
+                x.Order.TotalAmount,
+                x.Order.AssignedToUserId,
+                Paid = _db.Payments
+                    .Where(p => p.OrderId == x.Order.Id && !p.IsVoided)
+                    .Sum(p => (decimal?)p.Amount) ?? 0m
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var assigneeIds = slice
+            .Select(r => r.AssignedToUserId)
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct(StringComparer.Ordinal)
+            .Cast<string>()
+            .ToList();
+        var names = await _db.MemberNamesAsync(assigneeIds, cancellationToken).ConfigureAwait(false);
+
+        var rows = slice.Select(r =>
+        {
+            decimal? paid = includeMoney ? r.Paid : null;
+            // Balance is what is left on the order (total minus non-voided payments), including a cancelled one,
+            // so Total, Paid and Balance add up. The "Has a balance" filter still skips cancelled orders.
+            decimal? balance = includeMoney ? r.TotalAmount - r.Paid : null;
+            var assigned = r.AssignedToUserId is { Length: > 0 } id
+                ? names.GetValueOrDefault(id, string.Empty)
+                : string.Empty;
+            return new OrderCsvRow(
+                r.DisplayRef,
+                r.CustomerName,
+                CustomerSearchKeys.FormatPhone(r.CustomerPhone),
+                r.Status,
+                r.CreatedAtUtc,
+                r.DueDate,
+                r.TotalAmount,
+                paid,
+                balance,
+                assigned);
+        }).ToList();
+
+        return new OrderCsvExport(rows, total, includeMoney);
+    }
+
+    /// <summary>The O1 list filters, shared by the paged list and the CSV so the file matches the screen.</summary>
+    private IQueryable<ListSource> FilteredOrders(OrderListQuery listQuery, DateOnly today)
+    {
+        var search = listQuery.Search;
+        var assignedTo = listQuery.AssignedTo;
         var query =
             from o in _db.Orders.AsNoTracking()
             join c in _db.Customers.AsNoTracking() on o.CustomerId equals c.Id
-            select new { Order = o, CustomerName = c.Name, CustomerPhone = c.Phone };
+            select new ListSource { Order = o, CustomerName = c.Name, CustomerPhone = c.Phone };
 
         var statusTokens = (listQuery.Status ?? string.Empty)
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -154,8 +267,11 @@ public sealed class OrderService : IOrderService
                     .Sum(p => (decimal?)p.Amount) ?? 0m));
         }
 
-        var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var ordered = sort?.Trim() switch
+        return query;
+    }
+
+    private static IOrderedQueryable<ListSource> Ordered(IQueryable<ListSource> query, string? sort) =>
+        sort?.Trim() switch
         {
             var s when string.Equals(s, OrderListSort.Due, StringComparison.OrdinalIgnoreCase) =>
                 query.OrderBy(x => x.Order.DueDate == null).ThenBy(x => x.Order.DueDate).ThenBy(x => x.Order.Id),
@@ -167,37 +283,13 @@ public sealed class OrderService : IOrderService
                 query.OrderByDescending(x => x.Order.TotalAmount).ThenByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id),
             _ => query.OrderByDescending(x => x.Order.CreatedAtUtc).ThenByDescending(x => x.Order.Id)
         };
-        var rows = await ordered
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(x => new
-            {
-                x.Order.Id,
-                x.Order.DisplayRef,
-                x.Order.CustomerId,
-                x.CustomerName,
-                x.Order.Status,
-                x.Order.DueDate,
-                x.Order.TotalAmount,
-                x.Order.DateModifiedUtc,
-                x.Order.AssignedToUserId
-            })
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
 
-        var items = rows.Select(x => new OrderListItemDto(
-            x.Id,
-            x.DisplayRef,
-            x.CustomerId,
-            x.CustomerName,
-            x.Status,
-            x.DueDate,
-            x.TotalAmount,
-            x.DateModifiedUtc,
-            OrderStatus.IsOverdue(x.Status, x.DueDate, today),
-            x.AssignedToUserId)).ToList();
-
-        return PaginatedResponse<OrderListItemDto>.Create(items, total, page, pageSize);
+    /// <summary>Join row for the orders list and the CSV. Not an entity.</summary>
+    private sealed class ListSource
+    {
+        public Order Order { get; set; } = null!;
+        public string CustomerName { get; set; } = string.Empty;
+        public string CustomerPhone { get; set; } = string.Empty;
     }
 
     public async Task<OrderDetailDto?> GetByIdAsync(string id, CancellationToken cancellationToken = default)

@@ -180,6 +180,9 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("name=\"overdue\"", html);
         Assert.Contains("name=\"sort\"", html);
         Assert.Contains("Apply filters", html);
+        Assert.Contains("Download CSV", html);
+        Assert.Contains("handler=Csv", html);
+        Assert.True(html.IndexOf("handler=Csv", StringComparison.Ordinal) < html.IndexOf("id=\"order-bulk\"", StringComparison.Ordinal));
 
         // Workshop office tools (the render shop is unlimited): tick boxes and a bulk bar, with its own token.
         Assert.Contains("id=\"order-bulk\"", html);
@@ -197,11 +200,13 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         var bar = html.IndexOf("data-bulk-count", bulkStart, StringComparison.Ordinal);
         Assert.Contains("nb-no-print", html[formTagEnd..bar]);
 
-        // Tailors never see the money filter or the bulk bar.
+        // Tailors never see the money filter or the bulk bar. The CSV link stays (no Paid or Balance columns).
         var (_, tailorHtml) = await GetAsync("/Orders", BusinessRole.Tailor);
         Assert.DoesNotContain("name=\"hasBalance\"", tailorHtml);
         Assert.DoesNotContain("id=\"order-bulk\"", tailorHtml);
         Assert.DoesNotContain("data-bulk-id", tailorHtml);
+        Assert.Contains("Download CSV", tailorHtml);
+        Assert.Contains("handler=Csv", tailorHtml);
     }
 
     [Fact]
