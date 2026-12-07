@@ -4854,3 +4854,39 @@ This run did not start or stop Postgres. API tests passed, so the existing datab
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. The three P2 items are fixed in `9e7b41a`. Notes: class B was not measured (no harness), journey J10 was not clicked in a browser, print preview was not opened, and the PDF was not opened in a viewer. Shop display (P6) was not built. This log committed separately. Not pushed. Next chunk: shop display P6, only when the user asks.
+
+## Ralph Balanced — C1 slice (customer list figures and summary) — 7 Dec 2026
+Iteration 1. Snapshot at start: branch `PlanNameCatalogue`, HEAD `b760982`; working tree was the uncommitted C1 slice (16 modified, plus untracked `CustomerVisitIndexes` migration and `CustomerSummaryApiTests`). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (a name-sorted page fills figures for that page; sorting or filtering by visit, spend, owes or an active order loads the matching customers and their order rows in memory). `*Bench*` search returned no files, so the perf gate is N/A. No code change in this review.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:56.56) |
+| Lint | PASS | No separate formatter. `format\|lint` search of `.github/workflows/ci.yml` matched only `dotnet build` / `dotnet test` lines, not a format or lint step. The enforced warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,041 tests, 0 failed (Domain 116, Application 589, Web 418, Mobile 466, Api 452) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `CustomerService.ListAsync`, `GetSummaryAsync`, `LoadFiguresAsync` | — | Per-order clamp. Voided payments stay out of spend and balance. Cancelled orders stay out of the balance. A missing payment is null-safe (`pay?.`) |
+| 2 Edge cases | PASS | Read `Pagination.Normalize`, `CustomerListRules.TryNormalize`, the summary test | — | Page size is capped at 100 and a huge page cannot overflow Skip (`Pagination.cs:37-64`). An unknown sort is 400. A customer with no visit sorts last |
+| 3 Security | PASS | `git diff` secret scan; read `CustomersController` and the order/payment query filters | — | `[Authorize(Policy = "RequireStaff")]` (`CustomersController.cs:13`). Orders and payments stay on the business filter (`ApplicationDbContext.cs:613`, `:671`). New methods do not call `IgnoreQueryFilters`. A tailor's `owes` flag is forced off (`CustomerService.cs:57-59`) |
+| 4 Senior | PASS | Read `20261207154456_CustomerVisitIndexes.cs`, the list DTO constructor | — | Migration `Up` only creates the two indexes (`:13-21`). New list fields are optional and trailing, so existing `new CustomerListItemDto(...)` calls still compile. GET only |
+| 5 UI | N/A | `git diff --name-only` | — | The slice has no `.cshtml` or `.css`. The customer pages are designed in the skills and are not in the markup |
+
+### Findings
+- **Dismissed:** list balance and summary balance use the same rule. Each non-cancelled order contributes `max(0, total − non-voided payments)` (`CustomerService.cs:405-414`, `:532-542`). A voided payment is excluded (`:494`, `:401-403`). `List_and_summary_match_orders_and_payments` keeps Ama at 150 after a voided 10, and Yaa at 0 owed with 15 spent after the order is cancelled.
+- **Dismissed:** a tailor does not learn who owes by sorting or filtering. `sort=spend` and `sort=owes` become name (`CustomerService.cs:45-48`), and `owes=true` is ignored (`:57-59`). Money on the row and on the summary is null (`:571-580`, `:430`, `:466-476`). The same test asserts the tailor row and an empty payment list.
+- **Dismissed:** another shop's summary is 404. `GetSummaryAsync` reads through the tenant filter (`ApplicationDbContext.cs:613` for orders, `:671` for payments; customers use the same filter). The test calls the summary with the other shop's token and expects NotFound.
+- **Dismissed:** sort is a closed set (`CustomerListRules` in `CustomerService.cs:623-639`). Spend sort without office tools is 403 (`:51-54`). `Spend_sort_needs_office_tools` expects `OFFICE_TOOLS_NOT_ALLOWED`.
+- **Dismissed:** the secret scan of the tracked diff hit the existing skill sentence about email passwords, not a new credential. The new test uses the same fixture password as the other API tests.
+- **Recorded (P3):** sorting by last visit, spend or owes, or filtering, loads every matching customer and then the open orders for that set (`CustomerService.cs:85-98`, `:516-530`). Class B, no harness, not measured.
+- **Recorded (P3):** the summary returns the first 20 orders and the first 20 payments (`CustomerService.cs:422-423`, `:434-435`). `OrderTotal` is the full count. There is no page 2.
+- **Recorded (P3):** phone match still constructs the list row without the new figures (`CustomerService.cs:199`). `LastVisitDisplay` says that null means the row was not filled (`CustomerDtos.cs:25`). The duplicate warning uses the name.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 10 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel were created. Slice committed `711c4ef`. `git status --porcelain` after that commit: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. No code change in the review. Notes: class B was not measured (no harness), and there was no browser check because the slice does not change a page. The customer list and the customer page stay the current screens until C2. This log committed separately. Not pushed. Next chunk: C2, only when the user asks.
