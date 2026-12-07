@@ -276,6 +276,11 @@ public sealed class OrderListQuery
 
     public DateOnly? CreatedTo { get; set; }
 
+    /// <summary>Fitting date on or after this Accra day (web-plan M1, so "Fittings today" can open the list).</summary>
+    public DateOnly? FittingFrom { get; set; }
+
+    public DateOnly? FittingTo { get; set; }
+
     public decimal? MinTotal { get; set; }
 
     public decimal? MaxTotal { get; set; }

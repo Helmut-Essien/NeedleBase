@@ -25,45 +25,106 @@
         </div>
     </section>
 
-    @if (Model.ShowMoney && s.Money is { } m)
-    {
-        <section aria-labelledby="money-heading" class="nb-section">
-            <h2 id="money-heading" class="nb-section-title">Money</h2>
-            <div class="nb-money-grid">
-                <a class="nb-hero" asp-page="/Payments/Index">
-                    <span class="nb-hero__label">Left to collect</span>
-                    <span class="nb-hero__value nb-money">@m.OutstandingDisplay</span>
-                    <span class="nb-hero__foot"><span>@m.OrdersWithBalance @(m.OrdersWithBalance == 1 ? "order" : "orders") with a balance</span><span>View payments <span aria-hidden="true">→</span></span></span>
-                </a>
-                <div class="nb-stat nb-money-card"><span class="nb-stat__label">Recorded today</span><span class="nb-stat__value nb-money">@m.ReceivedTodayDisplay</span></div>
-                <div class="nb-stat nb-money-card"><span class="nb-stat__label">Last 7 days</span><span class="nb-stat__value nb-money">@m.ReceivedLast7DaysDisplay</span></div>
+    <div class="nb-morning">
+        <div>
+            <partial name="_MorningList" model="Model.DueTodayBlock" />
+            <partial name="_MorningList" model="Model.OverdueBlock" />
+            <section aria-labelledby="due-heading">
+                <h2 id="due-heading" class="nb-section-title">Due next</h2>
+                @if (Model.DueNext.Count == 0)
+                {
+                    <div class="nb-empty"><span class="nb-empty__icon" aria-hidden="true"><svg class="nb-icon" viewBox="0 0 24 24" focusable="false"><path d="M7 3h10l2 3v15H5V6z"/><path d="M9 12l2 2 4-4"/></svg></span><strong>No open orders</strong>New orders from the app show here.</div>
+                }
+                else
+                {
+                    <ul class="nb-list">
+                        @foreach (var o in Model.DueNext)
+                        {
+                            <li>
+                                <a class="nb-list__row" asp-page="/Orders/Details" asp-route-id="@o.Id">
+                                    <span class="nb-list__body"><strong>#@o.DisplayRef</strong> · @o.CustomerName<br /><span class="nb-meta">@o.DueDateDisplay</span></span>
+                                    <span class="text-end"><partial name="_StatusChip" model="(o.Status, o.IsOverdue)" /></span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+        @if (Model.ShowMoney && s.Money is { } m)
+        {
+            <div>
+                <section aria-labelledby="money-heading" class="nb-section">
+                    <h2 id="money-heading" class="nb-section-title">Money</h2>
+                    <div class="nb-money-grid">
+                        <a class="nb-hero" asp-page="/Payments/Index">
+                            <span class="nb-hero__label">Left to collect</span>
+                            <span class="nb-hero__value nb-money">@m.OutstandingDisplay</span>
+                            <span class="nb-hero__foot"><span>@m.OrdersWithBalance @(m.OrdersWithBalance == 1 ? "order" : "orders") with a balance</span><span>View payments <span aria-hidden="true">→</span></span></span>
+                        </a>
+                        <div class="nb-stat nb-money-card"><span class="nb-stat__label">Recorded today</span><span class="nb-stat__value nb-money">@m.ReceivedTodayDisplay</span></div>
+                        <div class="nb-stat nb-money-card"><span class="nb-stat__label">Last 7 days</span><span class="nb-stat__value nb-money">@m.ReceivedLast7DaysDisplay</span></div>
+                    </div>
+                </section>
+                <section class="nb-card" aria-labelledby="top-owing-heading">
+                    <h2 id="top-owing-heading" class="nb-section-title">Top owing</h2>
+                    @if (Model.TopOwing.Count == 0)
+                    {
+                        <div class="nb-empty">No one owes you money right now.</div>
+                    }
+                    else
+                    {
+                        <ul class="nb-list">
+                            @foreach (var c in Model.TopOwing)
+                            {
+                                <li>
+                                    <a class="nb-list__row" href="/Money/Owed?customer=@Uri.EscapeDataString(c.Name)">
+                                        <span class="nb-list__body"><strong>@c.Name</strong><br /><span class="nb-meta">@c.OrderCount @(c.OrderCount == 1 ? "order" : "orders") · @c.AgeBucketDisplay</span>@if (c.HasCollectedUnpaid) { <span class="nb-chip nb-chip--overdue"><span aria-hidden="true">!</span> Collected, not paid</span> }</span>
+                                        <span class="nb-money">@c.TotalOwedDisplay</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                        <p class="mb-0 mt-2"><a href="/Money/Owed">See all who owes me</a></p>
+                    }
+                </section>
+                <section class="nb-card mt-4" aria-labelledby="recent-heading">
+                    <h2 id="recent-heading" class="nb-section-title">Recent payments</h2>
+                    @if (Model.RecentPayments.Count == 0)
+                    {
+                        <p class="nb-empty">No payments recorded yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="nb-list">
+                            @foreach (var p in Model.RecentPayments)
+                            {
+                                <li>
+                                    <a class="nb-list__row" asp-page="/Orders/Details" asp-route-id="@p.OrderId">
+                                        <span class="nb-list__lead" aria-hidden="true"><svg class="nb-icon" viewBox="0 0 24 24" focusable="false"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span>
+                                        <span class="nb-list__body">@p.CustomerName · #@p.OrderDisplayRef<br /><span class="nb-meta">@p.Method · @p.RecordedDisplay</span></span>
+                                        <span class="nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay@(p.IsVoided ? " (voided)" : "")</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
             </div>
-        </section>
-    }
-
-    <div class="nb-dash-cols">
-        <section aria-labelledby="due-heading">
-            <h2 id="due-heading" class="nb-section-title">Due next</h2>
-            @if (Model.DueNext.Count == 0)
+        }
+        <div>
+            @if (Model.MorningUpsell is { } upsell)
             {
-                <div class="nb-empty"><span class="nb-empty__icon" aria-hidden="true"><svg class="nb-icon" viewBox="0 0 24 24" focusable="false"><path d="M7 3h10l2 3v15H5V6z"/><path d="M9 12l2 2 4-4"/></svg></span><strong>No open orders</strong>New orders from the app show here.</div>
+                <partial name="_ShowUpsell" model="upsell" />
             }
             else
             {
-                <ul class="nb-list">
-                    @foreach (var o in Model.DueNext)
-                    {
-                        <li>
-                            <a class="nb-list__row" asp-page="/Orders/Details" asp-route-id="@o.Id">
-                                <span class="nb-list__body"><strong>#@o.DisplayRef</strong> · @o.CustomerName<br /><span class="nb-meta">@o.DueDateDisplay</span></span>
-                                <span class="text-end"><partial name="_StatusChip" model="(o.Status, o.IsOverdue)" /></span>
-                            </a>
-                        </li>
-                    }
-                </ul>
+                <partial name="_MorningList" model="Model.FittingsBlock" />
+                @if (Model.ShowMoney)
+                {
+                    <partial name="_MorningList" model="Model.ReadyBlock" />
+                }
             }
-        </section>
-        <div>
             <section class="nb-card" aria-labelledby="status-heading">
                 <h2 id="status-heading" class="nb-section-title">By status</h2>
                 @if (statusTotal > 0)
@@ -87,50 +148,6 @@
                     }
                 </ul>
             </section>
-            @if (Model.ShowMoney)
-            {
-                <section class="nb-card mt-4" aria-labelledby="recent-heading">
-                    <h2 id="recent-heading" class="nb-section-title">Recent payments</h2>
-                    @if (Model.RecentPayments.Count == 0)
-                    {
-                        <p class="nb-empty">No payments recorded yet.</p>
-                    }
-                    else
-                    {
-                        <ul class="nb-list">
-                            @foreach (var p in Model.RecentPayments)
-                            {
-                                <li>
-                                    <a class="nb-list__row" asp-page="/Orders/Details" asp-route-id="@p.OrderId">
-                                        <span class="nb-list__lead" aria-hidden="true"><svg class="nb-icon" viewBox="0 0 24 24" focusable="false"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span>
-                                        <span class="nb-list__body">@p.CustomerName · #@p.OrderDisplayRef<br /><span class="nb-meta">@p.Method · @p.RecordedDisplay</span></span>
-                                        <span class="nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay@(p.IsVoided ? " (voided)" : "")</span>
-                                    </a>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </section>
-
-                @if (Model.TopOwing.Count > 0)
-                {
-                    <section class="nb-card mt-4" aria-labelledby="top-owing-heading">
-                        <h2 id="top-owing-heading" class="nb-section-title">Top owing</h2>
-                        <ul class="nb-list">
-                            @foreach (var c in Model.TopOwing)
-                            {
-                                <li>
-                                    <a class="nb-list__row" href="/Money/Owed?customer=@Uri.EscapeDataString(c.Name)">
-                                        <span class="nb-list__body"><strong>@c.Name</strong><br /><span class="nb-meta">@c.OrderCount @(c.OrderCount == 1 ? "order" : "orders") · @c.AgeBucketDisplay</span>@if (c.HasCollectedUnpaid) { <span class="nb-chip nb-chip--overdue"><span aria-hidden="true">!</span> Collected, not paid</span> }</span>
-                                        <span class="nb-money">@c.TotalOwedDisplay</span>
-                                    </a>
-                                </li>
-                            }
-                        </ul>
-                        <p class="mb-0 mt-2"><a href="/Money/Owed">See all who owes me</a></p>
-                    </section>
-                }
-            }
         </div>
     </div>
 }

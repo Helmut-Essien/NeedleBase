@@ -34,6 +34,8 @@ public class IndexModel : AppPageModel
     [BindProperty(SupportsGet = true)] public string? DueTo { get; set; }
     [BindProperty(SupportsGet = true)] public string? CreatedFrom { get; set; }
     [BindProperty(SupportsGet = true)] public string? CreatedTo { get; set; }
+    [BindProperty(SupportsGet = true)] public string? FittingFrom { get; set; }
+    [BindProperty(SupportsGet = true)] public string? FittingTo { get; set; }
     [BindProperty(SupportsGet = true)] public string? MinTotal { get; set; }
     [BindProperty(SupportsGet = true)] public string? MaxTotal { get; set; }
     [BindProperty(SupportsGet = true)] public bool HasBalance { get; set; }
@@ -114,6 +116,8 @@ public class IndexModel : AppPageModel
         ("dueTo", DueTo),
         ("createdFrom", CreatedFrom),
         ("createdTo", CreatedTo),
+        ("fittingFrom", FittingFrom),
+        ("fittingTo", FittingTo),
         ("minTotal", MinTotal),
         ("maxTotal", MaxTotal),
         ("hasBalance", HasBalance ? "true" : null),
@@ -292,6 +296,8 @@ public class IndexModel : AppPageModel
         Add("dueTo", DueTo);
         Add("createdFrom", CreatedFrom);
         Add("createdTo", CreatedTo);
+        Add("fittingFrom", FittingFrom);
+        Add("fittingTo", FittingTo);
         Add("minTotal", MinTotal);
         Add("maxTotal", MaxTotal);
         if (HasBalance)
@@ -317,7 +323,8 @@ public class IndexModel : AppPageModel
         var ordersTask = _api.ListOrdersAsync(
             new OrderQuery(
                 Math.Max(1, PageNumber), PaginationDefaults.DefaultPageSize, Search, ApiStatus, ApiSort, Assigned,
-                DueFrom, DueTo, CreatedFrom, CreatedTo, MinTotalValue, MaxTotalValue, HasBalance, OverdueOnly),
+                DueFrom, DueTo, CreatedFrom, CreatedTo, MinTotalValue, MaxTotalValue, HasBalance, OverdueOnly,
+                FittingFrom, FittingTo),
             cancellationToken);
         var statusTask = ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
         await Task.WhenAll(ordersTask, statusTask);
@@ -377,6 +384,14 @@ public class IndexModel : AppPageModel
             && string.CompareOrdinal(CreatedFrom, CreatedTo) > 0)
         {
             CreatedFrom = CreatedTo = null;
+        }
+
+        FittingFrom = NormalizeDate(FittingFrom);
+        FittingTo = NormalizeDate(FittingTo);
+        if (FittingFrom is not null && FittingTo is not null
+            && string.CompareOrdinal(FittingFrom, FittingTo) > 0)
+        {
+            FittingFrom = FittingTo = null;
         }
 
         MinTotalValue = ParseAmount(MinTotal);

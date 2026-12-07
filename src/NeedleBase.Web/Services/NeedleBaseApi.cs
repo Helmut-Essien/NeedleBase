@@ -46,6 +46,8 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         Append(url, "dueTo", query.DueTo);
         Append(url, "createdFrom", query.CreatedFrom);
         Append(url, "createdTo", query.CreatedTo);
+        Append(url, "fittingFrom", query.FittingFrom);
+        Append(url, "fittingTo", query.FittingTo);
         if (query.MinTotal is { } minTotal)
         {
             Append(url, "minTotal", minTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));

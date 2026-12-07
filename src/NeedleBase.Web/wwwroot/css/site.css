@@ -533,6 +533,15 @@ a.nb-hero:active { box-shadow: var(--nb-inset); }
 .nb-hero__foot span:last-child { color: var(--nb-brand-primary-dark); font-weight: 500; }
 .nb-money-card { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 1rem; }
 .nb-dash-cols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; align-items: start; }
+/* Morning view (web-plan M2): Today, Money, Attention. One column under 768, two from 768, three from 1200. */
+.nb-morning { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
+.nb-morning .nb-money-grid { grid-template-columns: 1fr; }
+@media (min-width: 768px) {
+  .nb-morning { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1200px) {
+  .nb-morning { grid-template-columns: 1fr 1fr 1fr; }
+}
 .nb-statusbar { height: 10px; padding: 2px; margin-bottom: 1rem; border-radius: 99px; box-shadow: var(--nb-inset); }
 .nb-statusbar svg { display: block; width: 100%; height: 6px; border-radius: 99px; }
 .nb-statusbar rect { stroke: var(--nb-base); stroke-width: 2px; vector-effect: non-scaling-stroke; }

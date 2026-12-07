@@ -146,12 +146,15 @@ public class OrdersPageTests
         {
             DueFrom = "2026-12-01", DueTo = "2026-12-03",
             CreatedFrom = "2026-12-10", CreatedTo = "2026-12-03",
+            FittingFrom = "2026-12-02", FittingTo = "2026-12-04",
             MinTotal = "100.5", MaxTotal = "bad", Sort = "total"
         }, BusinessRole.Owner);
         await page.OnGetAsync(default);
         var q = Assert.Single(api.OrderQueries);
         Assert.Equal(("2026-12-01", "2026-12-03"), (q.DueFrom, q.DueTo));
         Assert.Equal((null, null), (q.CreatedFrom, q.CreatedTo));
+        Assert.Equal(("2026-12-02", "2026-12-04"), (q.FittingFrom, q.FittingTo));
+        Assert.Contains("fittingFrom=2026-12-02", page.FilterUrl());
         Assert.Equal(100.5m, q.MinTotal);
         Assert.Null(q.MaxTotal);
         Assert.Equal("total", q.Sort);

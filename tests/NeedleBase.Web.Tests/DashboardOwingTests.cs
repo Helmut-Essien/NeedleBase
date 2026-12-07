@@ -1,7 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Testing;
-using NeedleBase.Application.Contracts.Owed;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Web.Services;
 using DashboardPage = NeedleBase.Web.Pages.Dashboard.IndexModel;
@@ -17,7 +16,8 @@ public class DashboardOwingModelTests
         var api = new FakeApi();
         var page = Pages.With(new DashboardPage(api), BusinessRole.Owner);
         Assert.IsType<PageResult>(await page.OnGetAsync(default));
-        Assert.Contains("top-owing:5", api.Calls);
+        Assert.Contains("dashboard", api.Calls);
+        Assert.DoesNotContain(api.Calls, c => c.StartsWith("top-owing", StringComparison.Ordinal));
         Assert.Equal(2, page.TopOwing.Count);
         Assert.Equal("Efua Mensah", page.TopOwing[0].Name);
         Assert.True(page.TopOwing[0].HasCollectedUnpaid);
@@ -37,14 +37,51 @@ public class DashboardOwingModelTests
     }
 
     [Fact]
-    public async Task Feed_failure_hides_the_card_not_the_page()
+    public async Task Empty_top_owing_keeps_the_page()
     {
-        var api = new FakeApi { TopOwing = () => ApiResult<IReadOnlyList<TopOwingCustomerDto>>.Offline() };
+        var api = new FakeApi
+        {
+            Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(
+                Data.Summary(true) with { TopOwing = [] })
+        };
         var page = Pages.With(new DashboardPage(api), BusinessRole.Manager);
         await page.OnGetAsync(default);
         Assert.True(page.Loaded);
         Assert.NotNull(page.Summary);
         Assert.Empty(page.TopOwing);
+        Assert.DoesNotContain(api.Calls, c => c.StartsWith("top-owing", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task See_all_keeps_a_tailor_on_their_own_orders()
+    {
+        var summary = Data.Summary(true) with
+        {
+            DueToday =
+            [
+                new NeedleBase.Application.Contracts.Dashboard.MorningOrderDto(
+                    "o1", "ORD1", "Efua Mensah", "New", new DateOnly(2026, 10, 22), "Ama Owusu", false)
+            ]
+        };
+        var owner = Pages.With(new DashboardPage(new FakeApi
+        {
+            Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(summary)
+        }), BusinessRole.Owner);
+        await owner.OnGetAsync(default);
+        Assert.Equal("/Orders?status=open&dueFrom=2026-10-22&dueTo=2026-10-22", owner.DueTodayUrl);
+        Assert.Null(owner.MorningUpsell);
+
+        var starter = summary with { OfficeTools = false, FittingsToday = null, ReadyNotCollected = null, Money = null, TopOwing = null };
+        var tailor = Pages.With(new DashboardPage(new FakeApi
+        {
+            Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(starter)
+        }), BusinessRole.Tailor);
+        await tailor.OnGetAsync(default);
+        Assert.Equal("/Orders?status=open&dueFrom=2026-10-22&dueTo=2026-10-22&assigned=me", tailor.DueTodayUrl);
+        Assert.Equal("/Orders?overdue=true&assigned=me", tailor.OverdueUrl);
+        Assert.DoesNotContain("assigned=me", tailor.FittingsTodayUrl);
+        Assert.NotNull(tailor.MorningUpsell);
+        Assert.DoesNotContain("ready to collect", tailor.MorningUpsell!.Body);
     }
 }
 
@@ -75,6 +112,32 @@ public class DashboardOwingRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("Collected, not paid", html);
         Assert.Contains("See all who owes me", html);
         Assert.Contains("/Money/Owed?customer=Efua%20Mensah", html);
+    }
+
+    [Fact]
+    public async Task Starter_dashboard_shows_the_workshop_note()
+    {
+        _factory.Api.Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(
+            Data.Summary(true) with { OfficeTools = false, FittingsToday = null, ReadyNotCollected = null });
+        var (status, html) = await GetAsync("/Dashboard", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("come with the Workshop plan", html);
+        Assert.Contains("See plans", html);
+        Assert.Contains("Nothing due today.", html);
+        Assert.Contains("No overdue orders. Well done.", html);
+        Assert.DoesNotContain("id=\"fittings-today-heading\"", html);
+        Assert.DoesNotContain("id=\"ready-heading\"", html);
+    }
+
+    [Fact]
+    public async Task Empty_top_owing_says_nobody_owes_money()
+    {
+        _factory.Api.Dashboard = () => ApiResult<NeedleBase.Application.Contracts.Dashboard.DashboardSummaryDto>.Ok(
+            Data.Summary(true) with { TopOwing = [] });
+        var (_, html) = await GetAsync("/Dashboard", BusinessRole.Manager);
+        Assert.Contains("No one owes you money right now.", html);
+        Assert.Contains("No fittings today.", html);
+        Assert.Contains("Nothing is waiting to be collected.", html);
     }
 
     [Fact]

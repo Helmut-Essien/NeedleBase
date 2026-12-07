@@ -3,7 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NeedleBase.Application.Licensing;
+using NeedleBase.Infrastructure.Licensing;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Auth;
@@ -71,6 +74,10 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         var tailor = await TokenWithRoleAsync(owner, businessId, BusinessRole.Tailor);
         var s = await SummaryAsync(tailor);
         Assert.Null(s.Money);
+        Assert.Null(s.TopOwing);
+        Assert.Null(s.ReadyNotCollected);
+        Assert.NotNull(s.FittingsToday);
+        Assert.Empty(s.DueToday);
         Assert.Equal(1, s.ActiveOrders);
         using var raw = await SendAsync(HttpMethod.Get, "/api/dashboard/summary", tailor);
         var json = await raw.Content.ReadAsStringAsync();
@@ -282,6 +289,140 @@ public class DashboardApiTests : IClassFixture<NeedleBaseApiFactory>
         var (token, _, _) = await RegisterAsync("Tq");
         using var r = await SendAsync(HttpMethod.Get, "/api/orders?" + query, token);
         Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest, $"got {(int)r.StatusCode}");
+    }
+
+    [Fact]
+    public async Task Morning_lists_are_capped_scoped_and_own_work_for_a_tailor()
+    {
+        var (token, businessId, userId) = await RegisterAsync("Morn");
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+        var names = new[] { "Aaa Due", "Bbb Due", "Ccc Due", "Ddd Due", "Eee Due", "Zzz Due" };
+        string? first = null;
+        for (var i = 0; i < names.Length; i++)
+        {
+            var id = await CreateNamedAsync(token, names[i], $"+2332455512{i:00}", today, null, i == 0 ? userId : null);
+            first ??= id;
+        }
+
+        var collected = await CreateNamedAsync(token, "Collected Today", "+233245551210", today, null, null);
+        await SetStatusAsync(token, collected, OrderStatus.Collected);
+        var older = await CreateNamedAsync(token, "Older Overdue", "+233245551211", today.AddDays(-5), null, userId);
+        await CreateNamedAsync(token, "Old Overdue", "+233245551212", today.AddDays(-1), null, null);
+        var fitToday = await CreateNamedAsync(token, "Fit Today", "+233245551213", today.AddDays(2), today, null);
+        await CreateNamedAsync(token, "Fit Tomorrow", "+233245551214", today.AddDays(3), today.AddDays(1), null);
+        var readyOld = await CreateNamedAsync(token, "Ready Old", "+233245551215", today.AddDays(4), null, null);
+        var readyNew = await CreateNamedAsync(token, "Ready New", "+233245551216", today.AddDays(4), null, null);
+        await SetStatusAsync(token, readyOld, OrderStatus.Ready);
+        await SetStatusAsync(token, readyNew, OrderStatus.Ready);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.CurrentBusinessId = businessId;
+            await db.Orders.Where(o => o.Id == readyOld)
+                .ExecuteUpdateAsync(u => u.SetProperty(o => o.DateModifiedUtc, DateTimeOffset.UtcNow.AddDays(-3)));
+        }
+
+        var (other, _, _) = await RegisterAsync("Morn2");
+        await CreateNamedAsync(other, "Yaw Secret", "+233245551217", today, today, null);
+
+        var day = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var fitting = await ListAsync(token, $"fittingFrom={day}&fittingTo={day}");
+        Assert.Equal([fitToday], fitting.Data.Select(o => o.Id));
+
+        var s = await SummaryAsync(token);
+        Assert.True(s.OfficeTools);
+        Assert.Equal(5, s.DueToday.Count);
+        Assert.Equal(["Aaa Due", "Bbb Due", "Ccc Due", "Ddd Due", "Eee Due"], s.DueToday.Select(o => o.CustomerName));
+        Assert.Equal("Ama Owusu", s.DueToday[0].AssigneeName);
+        Assert.Equal("Unassigned", s.DueToday[1].AssigneeDisplay);
+        Assert.DoesNotContain(s.DueToday, o => o.CustomerName is "Zzz Due" or "Collected Today" or "Yaw Secret");
+        Assert.Equal(["Older Overdue", "Old Overdue"], s.OverdueList.Select(o => o.CustomerName));
+        Assert.Equal(["Fit Today"], s.FittingsToday!.Select(o => o.CustomerName));
+        Assert.Equal([readyOld, readyNew], s.ReadyNotCollected!.Select(o => o.Id));
+        Assert.DoesNotContain(s.FittingsToday!, o => o.CustomerName == "Yaw Secret");
+
+        var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
+        var mine = await SummaryAsync(tailor);
+        Assert.Equal(["Aaa Due"], mine.DueToday.Select(o => o.CustomerName));
+        Assert.Equal(["Older Overdue"], mine.OverdueList.Select(o => o.CustomerName));
+        Assert.Null(mine.ReadyNotCollected);
+        Assert.Null(mine.TopOwing);
+        Assert.NotNull(mine.FittingsToday);
+        _ = first;
+    }
+
+    [Fact]
+    public async Task Morning_workshop_blocks_follow_the_plan_and_stay_visible_when_lapsed()
+    {
+        var (token, businessId, _) = await RegisterAsync("Gate");
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        await CreateNamedAsync(token, "Due Starter", "+233245551220", today, null, null);
+        await CreateNamedAsync(token, "Fit Starter", "+233245551221", today.AddDays(1), today, null);
+        var ready = await CreateNamedAsync(token, "Ready Starter", "+233245551222", today.AddDays(2), null, null);
+        await SetStatusAsync(token, ready, OrderStatus.Ready);
+
+        var starter = await SummaryAsync(token);
+        Assert.False(starter.OfficeTools);
+        Assert.Equal(["Due Starter"], starter.DueToday.Select(o => o.CustomerName));
+        Assert.Null(starter.FittingsToday);
+        Assert.Null(starter.ReadyNotCollected);
+        Assert.NotNull(starter.TopOwing);
+        Assert.Contains(starter.TopOwing!, c => c.Name == "Due Starter");
+
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var workshop = await SummaryAsync(token);
+        Assert.True(workshop.OfficeTools);
+        Assert.Equal(["Fit Starter"], workshop.FittingsToday!.Select(o => o.CustomerName));
+        Assert.Equal([ready], workshop.ReadyNotCollected!.Select(o => o.Id));
+
+        await LapseAsync(businessId);
+        var lapsed = await SummaryAsync(token);
+        Assert.True(lapsed.OfficeTools);
+        Assert.Equal(["Fit Starter"], lapsed.FittingsToday!.Select(o => o.CustomerName));
+        Assert.Equal([ready], lapsed.ReadyNotCollected!.Select(o => o.Id));
+    }
+
+    private async Task SetPlanAsync(string businessId, string planCode)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var licenses = scope.ServiceProvider.GetRequiredService<LicenseService>();
+        var business = await db.Businesses.SingleAsync(b => b.Id == businessId);
+        business.AttachLicense(licenses.Protect("NB-TEST-KEY"), "…TEST", new LicenseCheck(true, "ok", "lic-plan", planCode, false, false), DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+        licenses.Invalidate(businessId);
+    }
+
+    private async Task LapseAsync(string businessId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var business = await db.Businesses.SingleAsync(b => b.Id == businessId);
+        business.RecordLicenseCheck(new LicenseCheck(false, "expired"), since);
+        await db.SaveChangesAsync();
+        await db.Businesses.Where(b => b.Id == businessId)
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.LicenseInvalidSinceUtc, since).SetProperty(b => b.LicenseGraceUntilUtc, since));
+        scope.ServiceProvider.GetRequiredService<LicenseService>().Invalidate(businessId);
+    }
+
+    private async Task<string> CreateNamedAsync(
+        string token, string name, string phone, DateOnly? due, DateOnly? fitting, string? assignee)
+    {
+        using var customerResponse = await SendAsync(HttpMethod.Post, "/api/customers", token, new CreateCustomerRequest(name, phone, null, null));
+        Assert.Equal(HttpStatusCode.Created, customerResponse.StatusCode);
+        var customer = (await customerResponse.Content.ReadFromJsonAsync<CustomerDetailDto>(JsonOptions))!;
+        using var response = await SendAsync(HttpMethod.Post, "/api/orders", token, new CreateOrderRequest
+        {
+            CustomerId = customer.Id,
+            DueDate = due,
+            FittingDate = fitting,
+            AssignedToUserId = assignee,
+            Lines = [new CreateOrderLineRequest { GarmentTemplate = GarmentTemplate.Dress, Quantity = 1, UnitPrice = 100m, Unit = MeasurementUnit.Centimetres, MeasurementFields = new Dictionary<string, decimal?>() }]
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<OrderDetailDto>(JsonOptions))!.Id;
     }
 
     private async Task InsertPaymentAsync(string businessId, string orderId, decimal amount, DateTimeOffset? at = null)

@@ -1,0 +1,26 @@
+@model NeedleBase.Web.Pages.Dashboard.MorningList
+<section aria-labelledby="@Model.HeadingId" class="nb-section">
+    <h2 id="@Model.HeadingId" class="nb-section-title">@Model.Title</h2>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="nb-empty">@Model.Empty</div>
+    }
+    else
+    {
+        <ul class="nb-list">
+            @foreach (var o in Model.Rows)
+            {
+                <li>
+                    <a class="nb-list__row" asp-page="/Orders/Details" asp-route-id="@o.Id">
+                        <span class="nb-list__body"><strong>#@o.DisplayRef</strong> · @o.CustomerName<br /><span class="nb-meta">@o.DueDateDisplay · @o.AssigneeDisplay</span></span>
+                        <span class="text-end"><partial name="_StatusChip" model="(o.Status, o.IsOverdue)" /></span>
+                    </a>
+                </li>
+            }
+        </ul>
+        @if (!string.IsNullOrEmpty(Model.SeeAllHref))
+        {
+            <p class="mb-0 mt-2"><a href="@Model.SeeAllHref">See all</a></p>
+        }
+    }
+</section>

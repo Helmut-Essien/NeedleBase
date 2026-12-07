@@ -242,6 +242,16 @@ public sealed class OrderService : IOrderService
             query = query.Where(x => x.Order.CreatedAtUtc < createdToUtcExclusive);
         }
 
+        if (listQuery.FittingFrom is { } fittingFrom)
+        {
+            query = query.Where(x => x.Order.FittingDate != null && x.Order.FittingDate >= fittingFrom);
+        }
+
+        if (listQuery.FittingTo is { } fittingTo)
+        {
+            query = query.Where(x => x.Order.FittingDate != null && x.Order.FittingDate <= fittingTo);
+        }
+
         if (listQuery.MinTotal is { } minTotal)
         {
             query = query.Where(x => x.Order.TotalAmount >= minTotal);

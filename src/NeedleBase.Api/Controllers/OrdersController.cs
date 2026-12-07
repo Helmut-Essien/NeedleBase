@@ -51,6 +51,8 @@ public sealed class OrdersController : ControllerBase
         [FromQuery, StringLength(10)] string? dueTo = null,
         [FromQuery, StringLength(10)] string? createdFrom = null,
         [FromQuery, StringLength(10)] string? createdTo = null,
+        [FromQuery, StringLength(10)] string? fittingFrom = null,
+        [FromQuery, StringLength(10)] string? fittingTo = null,
         [FromQuery] decimal? minTotal = null,
         [FromQuery] decimal? maxTotal = null,
         [FromQuery] bool? hasBalance = null,
@@ -58,7 +60,7 @@ public sealed class OrdersController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         if (BindListQuery(page, pageSize, search, status, sort, assignedTo, dueFrom, dueTo, createdFrom, createdTo,
-                minTotal, maxTotal, hasBalance, overdue) is not { } query)
+                fittingFrom, fittingTo, minTotal, maxTotal, hasBalance, overdue) is not { } query)
         {
             return ValidationProblem(ModelState);
         }
@@ -83,6 +85,8 @@ public sealed class OrdersController : ControllerBase
         [FromQuery, StringLength(10)] string? dueTo = null,
         [FromQuery, StringLength(10)] string? createdFrom = null,
         [FromQuery, StringLength(10)] string? createdTo = null,
+        [FromQuery, StringLength(10)] string? fittingFrom = null,
+        [FromQuery, StringLength(10)] string? fittingTo = null,
         [FromQuery] decimal? minTotal = null,
         [FromQuery] decimal? maxTotal = null,
         [FromQuery] bool? hasBalance = null,
@@ -90,7 +94,7 @@ public sealed class OrdersController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         if (BindListQuery(1, PaginationDefaults.DefaultPageSize, search, status, sort, assignedTo, dueFrom, dueTo,
-                createdFrom, createdTo, minTotal, maxTotal, hasBalance, overdue) is not { } query)
+                createdFrom, createdTo, fittingFrom, fittingTo, minTotal, maxTotal, hasBalance, overdue) is not { } query)
         {
             return ValidationProblem(ModelState);
         }
@@ -151,6 +155,8 @@ public sealed class OrdersController : ControllerBase
         string? dueTo,
         string? createdFrom,
         string? createdTo,
+        string? fittingFrom,
+        string? fittingTo,
         decimal? minTotal,
         decimal? maxTotal,
         bool? hasBalance,
@@ -160,6 +166,8 @@ public sealed class OrdersController : ControllerBase
         var dueToDay = ParseFilterDate(nameof(dueTo), dueTo);
         var createdFromDay = ParseFilterDate(nameof(createdFrom), createdFrom);
         var createdToDay = ParseFilterDate(nameof(createdTo), createdTo);
+        var fittingFromDay = ParseFilterDate(nameof(fittingFrom), fittingFrom);
+        var fittingToDay = ParseFilterDate(nameof(fittingTo), fittingTo);
         if (dueFromDay is { } df && dueToDay is { } dt && df > dt)
         {
             ModelState.AddModelError(nameof(dueFrom), "The due-from date must be on or before the due-to date.");
@@ -168,6 +176,11 @@ public sealed class OrdersController : ControllerBase
         if (createdFromDay is { } cf && createdToDay is { } ct && cf > ct)
         {
             ModelState.AddModelError(nameof(createdFrom), "The created-from date must be on or before the created-to date.");
+        }
+
+        if (fittingFromDay is { } ff && fittingToDay is { } ft && ff > ft)
+        {
+            ModelState.AddModelError(nameof(fittingFrom), "The fitting-from date must be on or before the fitting-to date.");
         }
 
         if (minTotal is < 0)
@@ -202,6 +215,8 @@ public sealed class OrdersController : ControllerBase
             DueTo = dueToDay,
             CreatedFrom = createdFromDay,
             CreatedTo = createdToDay,
+            FittingFrom = fittingFromDay,
+            FittingTo = fittingToDay,
             MinTotal = minTotal,
             MaxTotal = maxTotal,
             HasBalance = hasBalance ?? false,
@@ -247,6 +262,16 @@ public sealed class OrdersController : ControllerBase
         if (query.CreatedTo is { } createdTo)
         {
             parts.Add("created to " + createdTo.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.FittingFrom is { } fittingFrom)
+        {
+            parts.Add("fitting from " + fittingFrom.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (query.FittingTo is { } fittingTo)
+        {
+            parts.Add("fitting to " + fittingTo.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         if (query.MinTotal is { } min)

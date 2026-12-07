@@ -161,4 +161,6 @@ public sealed record OrderQuery(
     decimal? MinTotal = null,
     decimal? MaxTotal = null,
     bool HasBalance = false,
-    bool Overdue = false);
+    bool Overdue = false,
+    string? FittingFrom = null,
+    string? FittingTo = null);

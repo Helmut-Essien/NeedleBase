@@ -58,11 +58,13 @@ public class ApiClientTests
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));
         await api.ListOrdersAsync(new OrderQuery(1, 20, null, "New,Sewing", "total", null,
-            "2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", 100.5m, 900m, HasBalance: true, Overdue: true));
+            "2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", 100.5m, 900m, HasBalance: true, Overdue: true,
+            FittingFrom: "2026-12-11", FittingTo: "2026-12-11"));
         var uri = handler.Requests.Single().RequestUri!.AbsoluteUri;
         Assert.Contains("&status=New%2CSewing&sort=total", uri);
         Assert.Contains("&dueFrom=2026-12-01&dueTo=2026-12-03&createdFrom=2026-11-01&createdTo=2026-11-30", uri);
         Assert.Contains("&minTotal=100.5&maxTotal=900&hasBalance=true&overdue=true", uri);
+        Assert.Contains("&fittingFrom=2026-12-11&fittingTo=2026-12-11", uri);
     }
 
     [Fact]
