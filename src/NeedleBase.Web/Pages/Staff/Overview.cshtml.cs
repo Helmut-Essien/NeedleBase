@@ -8,7 +8,7 @@ using NeedleBase.Web.Services;
 namespace NeedleBase.Web.Pages.Staff;
 
 /// <summary>
-/// Team overview (S2–S3): Right now, Finished + CSV, Who can do what.
+/// Team overview (S2–S4): Right now + workload balance, Finished + CSV, Who can do what.
 /// Owner/Manager only; a Tailor sees the forbidden sentence. A read-only shop can still view.
 /// </summary>
 public class OverviewModel : AppPageModel
@@ -34,6 +34,9 @@ public class OverviewModel : AppPageModel
     /// <summary>Finished needs office tools; Starter sees the Workshop note.</summary>
     public bool NeedsUpgrade { get; private set; }
 
+    /// <summary>Workload bars on Right now (Workshop+). Starter sees Right now without this block.</summary>
+    public bool ShowBalance { get; private set; }
+
     public StaffNowOverviewDto? Now { get; private set; }
 
     public StaffPermissionsDto? Permissions { get; private set; }
@@ -57,6 +60,12 @@ public class OverviewModel : AppPageModel
         row.NextDue is { } d
             ? d.ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))
             : "—";
+
+    public int BalanceBarPercent(StaffNowPersonDto row) =>
+        Now is { } now ? StaffTeamRules.BarPercent(row.Pieces, now.People) : 0;
+
+    public string AveragePiecesNote() =>
+        Now is { } now ? StaffTeamRules.AveragePiecesNote(now.AveragePieces) : string.Empty;
 
     public string PersonLabel(StaffFinishedPersonDto row) => StaffTeamRules.PersonLabel(row);
 
@@ -135,6 +144,12 @@ public class OverviewModel : AppPageModel
         }
 
         Now = now.Value;
+        if (Now is { JustYou: false, People.Count: > 0 })
+        {
+            var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+            ShowBalance = status?.CanOfficeTools == true;
+        }
+
         Loaded = true;
         return Page();
     }

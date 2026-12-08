@@ -9,13 +9,19 @@ public sealed record StaffNowPersonDto(
     int Pieces,
     int Overdue,
     int DueThisWeek,
-    DateOnly? NextDue);
+    DateOnly? NextDue,
+    /// <summary>True when pieces are above 1.5× the shop average (S4; web shows only with OfficeTools).</summary>
+    bool IsBusy = false);
 
 /// <summary>
 /// Right now workload. <see cref="JustYou"/> means only the signed-in person is on the team and there is
 /// nothing unassigned — the page shows the empty invite line instead of cards.
+/// <see cref="AveragePieces"/> is the mean of <see cref="StaffNowPersonDto.Pieces"/> across <see cref="People"/> (0 when empty).
 /// </summary>
-public sealed record StaffNowOverviewDto(IReadOnlyList<StaffNowPersonDto> People, bool JustYou);
+public sealed record StaffNowOverviewDto(
+    IReadOnlyList<StaffNowPersonDto> People,
+    bool JustYou,
+    double AveragePieces = 0);
 
 /// <summary>One row of Who can do what (Yes/No per role, from the role rules).</summary>
 public sealed record StaffPermissionRowDto(string Action, bool Owner, bool Manager, bool Tailor);

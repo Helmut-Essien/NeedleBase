@@ -98,7 +98,19 @@ public sealed class StaffTeamOverviewService : IStaffTeamOverviewService
         }
 
         var justYou = members.Count <= 1 && people.All(p => p.UserId is not null);
-        return new StaffNowOverviewDto(justYou ? [] : people, justYou);
+        if (justYou)
+        {
+            return new StaffNowOverviewDto([], JustYou: true, AveragePieces: 0);
+        }
+
+        var average = StaffTeamRules.AveragePieces(people);
+        for (var i = 0; i < people.Count; i++)
+        {
+            var p = people[i];
+            people[i] = p with { IsBusy = StaffTeamRules.IsBusy(p.Pieces, average) };
+        }
+
+        return new StaffNowOverviewDto(people, JustYou: false, AveragePieces: average);
     }
 
     public async Task<StaffFinishedCall> GetFinishedAsync(

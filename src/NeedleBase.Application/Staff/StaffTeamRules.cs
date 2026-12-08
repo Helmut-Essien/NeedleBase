@@ -28,6 +28,14 @@ public static class StaffTeamRules
     public const string RangeInvalidCode = "STAFF_FINISHED_RANGE_INVALID";
     public const string RangeInvalidMessage = "Choose a start date before the end date, up to 12 months apart.";
 
+    public const string BalanceHeading = "Workload";
+    public const string BusyLabel = "Busy";
+    public const string BusyHelp = "More than one and a half times the team's average.";
+    public const string ReassignLabel = "Reassign…";
+
+    /// <summary>Pieces above this multiple of the shop average count as Busy (S4).</summary>
+    public const double BusyFactor = 1.5;
+
     public const string PresetThisMonth = "this-month";
     public const string PresetLastMonth = "last-month";
     public const string PresetLast3Months = "last-3-months";
@@ -127,6 +135,52 @@ public static class StaffTeamRules
             : string.Empty;
         return $"{row.ActiveOrders} active orders · {row.Pieces} pieces · {row.Overdue} overdue{next}";
     }
+
+    /// <summary>Mean of active pieces across the Right now rows (0 when none).</summary>
+    public static double AveragePieces(IReadOnlyList<StaffNowPersonDto> people)
+    {
+        if (people is null || people.Count == 0)
+        {
+            return 0;
+        }
+
+        double sum = 0;
+        foreach (var p in people)
+        {
+            sum += p.Pieces;
+        }
+
+        return sum / people.Count;
+    }
+
+    /// <summary>True when pieces are strictly above <see cref="BusyFactor"/> × average.</summary>
+    public static bool IsBusy(int pieces, double averagePieces) =>
+        pieces > averagePieces * BusyFactor;
+
+    /// <summary>
+    /// Bar width 0–100 for SVG (CSP-safe). Relative to the busiest person on the list; 0 when everyone has none.
+    /// </summary>
+    public static int BarPercent(int pieces, IReadOnlyList<StaffNowPersonDto> people)
+    {
+        if (pieces <= 0 || people is null || people.Count == 0)
+        {
+            return 0;
+        }
+
+        var max = 0;
+        foreach (var p in people)
+        {
+            if (p.Pieces > max)
+            {
+                max = p.Pieces;
+            }
+        }
+
+        return max <= 0 ? 0 : (int)Math.Round(100.0 * pieces / max, MidpointRounding.AwayFromZero);
+    }
+
+    public static string AveragePiecesNote(double average) =>
+        $"Team average: {average.ToString("0.#", CultureInfo.InvariantCulture)} pieces.";
 
     public static string PersonLabel(StaffFinishedPersonDto row) =>
         row.IsFormer ? $"{row.Name} {FormerLabel}" : row.Name;

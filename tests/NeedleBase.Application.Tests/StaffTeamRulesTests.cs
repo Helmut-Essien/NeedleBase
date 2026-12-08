@@ -104,4 +104,29 @@ public class StaffTeamRulesTests
             ReportRules.RangeLabel(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)),
             StaffTeamRules.PeriodLabel(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)));
     }
+
+    [Fact]
+    public void Balance_average_busy_and_bar_percent()
+    {
+        Assert.Equal(0, StaffTeamRules.AveragePieces([]));
+        Assert.Equal(0, StaffTeamRules.BarPercent(5, []));
+        Assert.Equal("Team average: 0 pieces.", StaffTeamRules.AveragePiecesNote(0));
+
+        var people = new NeedleBase.Application.Contracts.Staff.StaffNowPersonDto[]
+        {
+            new(null, StaffTeamRules.UnassignedName, string.Empty, 1, 2, 0, 0, null),
+            new("u1", "Owner", BusinessRole.Owner, 0, 0, 0, 0, null),
+            new("u2", "Kofi", BusinessRole.Tailor, 3, 10, 1, 1, null),
+        };
+        Assert.Equal(4, StaffTeamRules.AveragePieces(people));
+        Assert.False(StaffTeamRules.IsBusy(6, 4)); // exactly 1.5× is not Busy
+        Assert.True(StaffTeamRules.IsBusy(7, 4));
+        Assert.True(StaffTeamRules.IsBusy(10, 4));
+        Assert.Equal(0, StaffTeamRules.BarPercent(0, people));
+        Assert.Equal(20, StaffTeamRules.BarPercent(2, people));
+        Assert.Equal(100, StaffTeamRules.BarPercent(10, people));
+        Assert.Equal("Team average: 4 pieces.", StaffTeamRules.AveragePiecesNote(4));
+        Assert.Equal("Team average: 4.5 pieces.", StaffTeamRules.AveragePiecesNote(4.5));
+        Assert.Equal(StaffTeamRules.BusyFactor, 1.5);
+    }
 }

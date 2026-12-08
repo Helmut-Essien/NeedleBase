@@ -498,12 +498,13 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         _factory.Api.StaffNow = () => ApiResult<StaffNowOverviewDto>.Ok(new StaffNowOverviewDto(
         [
             new StaffNowPersonDto(null, "Unassigned", string.Empty, 1, 2, 0, 1, new DateOnly(2026, 12, 10)),
-            new StaffNowPersonDto("u2", "Kofi Boateng", BusinessRole.Tailor, 2, 3, 1, 1, new DateOnly(2026, 12, 9))
-        ], JustYou: false));
+            new StaffNowPersonDto("u2", "Kofi Boateng", BusinessRole.Tailor, 2, 10, 1, 1, new DateOnly(2026, 12, 9), IsBusy: true)
+        ], JustYou: false, AveragePieces: 6));
         try
         {
             var (ownerStatus, owner) = await GetAsync("/Staff/Overview", BusinessRole.Owner);
             Assert.Equal(HttpStatusCode.OK, ownerStatus);
+            var ownerText = WebUtility.HtmlDecode(owner);
             Assert.Contains("<h1 class=\"nb-page-title mb-0\">Team overview</h1>", owner);
             Assert.Contains("Right now", owner);
             Assert.Contains("Who can do what", owner);
@@ -511,6 +512,15 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             Assert.Contains("Kofi Boateng", owner);
             Assert.Contains("Unassigned", owner);
             Assert.Contains("nb-team-cards", owner);
+            Assert.Contains("nb-team-balance", owner);
+            Assert.Contains(">Workload<", owner);
+            Assert.Contains("Team average: 6 pieces.", ownerText);
+            Assert.Contains("More than one and a half times the team's average.", ownerText);
+            Assert.Contains(">Busy<", owner);
+            Assert.Contains("Reassign…", ownerText);
+            Assert.Contains("nb-team-bar", owner);
+            Assert.Contains("assigned=u2", owner);
+            Assert.Contains("assigned=unassigned", owner);
             Assert.DoesNotContain("style=\"", owner);
 
             var (staffStatus, staff) = await GetAsync("/Staff", BusinessRole.Owner);
@@ -565,6 +575,13 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
                 var starterText = WebUtility.HtmlDecode(starter);
                 Assert.Contains("Office tools aren't on your plan", starterText);
                 Assert.DoesNotContain("Download CSV", starterText);
+
+                var (starterNowStatus, starterNow) = await GetAsync("/Staff/Overview", BusinessRole.Owner);
+                Assert.Equal(HttpStatusCode.OK, starterNowStatus);
+                Assert.Contains("nb-team-cards", starterNow);
+                Assert.DoesNotContain("nb-team-balance", starterNow);
+                Assert.DoesNotContain(">Workload<", starterNow);
+                Assert.DoesNotContain(">Reassign…<", starterNow);
             }
             finally
             {

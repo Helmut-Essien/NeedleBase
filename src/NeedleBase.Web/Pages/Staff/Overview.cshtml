@@ -163,6 +163,32 @@ else if (Model.IsFinished && Model.Loaded)
                 }
             </tbody>
         </table>
+
+        @if (Model.ShowBalance)
+        {
+            <section class="nb-team-balance" aria-labelledby="balance-heading">
+                <h2 id="balance-heading" class="nb-section-title">@StaffTeamRules.BalanceHeading</h2>
+                <p class="nb-meta">@Model.AveragePiecesNote() @StaffTeamRules.BusyHelp</p>
+                @foreach (var p in now.People)
+                {
+                    var pct = Model.BalanceBarPercent(p);
+                    <div class="nb-team-balance__row">
+                        <div class="nb-team-balance__head">
+                            <strong>@p.Name</strong>
+                            @if (p.IsBusy)
+                            {
+                                <span>@StaffTeamRules.BusyLabel</span>
+                            }
+                            <a class="nb-no-print" asp-page="/Orders/Index" asp-route-assigned="@Model.AssignedFilter(p)" asp-route-status="open">@StaffTeamRules.ReassignLabel</a>
+                        </div>
+                        <svg class="nb-team-bar nb-no-print" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="@p.Pieces pieces">
+                            <rect width="@pct" height="8" rx="2"></rect>
+                        </svg>
+                        <span class="nb-meta">@p.Pieces pieces@(p.IsBusy ? " · " + StaffTeamRules.BusyLabel : "")</span>
+                    </div>
+                }
+            </section>
+        }
     }
 }
 

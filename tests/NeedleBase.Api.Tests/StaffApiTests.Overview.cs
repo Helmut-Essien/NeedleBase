@@ -12,7 +12,7 @@ using NeedleBase.Domain.Enums;
 
 namespace NeedleBase.Api.Tests;
 
-/// <summary>Staff S2–S3: Team overview Right now, permissions, Finished + CSV.</summary>
+/// <summary>Staff S2–S4: Team overview Right now (+ Busy), permissions, Finished + CSV.</summary>
 public sealed partial class StaffApiTests
 {
     [Fact]
@@ -41,6 +41,34 @@ public sealed partial class StaffApiTests
         Assert.Equal(1, kofi.Overdue);
         Assert.Equal(1, kofi.DueThisWeek);
         Assert.Equal(today.AddDays(-2), kofi.NextDue);
+
+        Assert.Equal(StaffTeamRules.AveragePieces(dto.People), dto.AveragePieces);
+        foreach (var p in dto.People)
+        {
+            Assert.Equal(StaffTeamRules.IsBusy(p.Pieces, dto.AveragePieces), p.IsBusy);
+        }
+    }
+
+    [Fact]
+    public async Task Overview_now_marks_busy_above_one_and_a_half_times_average()
+    {
+        var owner = await RegisterAsync("s4busy");
+        var (kofiId, _) = await AddMemberAsync(owner.Token, BusinessRole.Tailor);
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+
+        await CreateOrderWithDueAsync(owner.Token, kofiId, today.AddDays(2), quantity: 10);
+        await CreateOrderWithDueAsync(owner.Token, null, today.AddDays(1), quantity: 2);
+
+        using var response = await SendAsync(HttpMethod.Get, "/api/staff/overview/now", owner.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = (await response.Content.ReadFromJsonAsync<StaffNowOverviewDto>(JsonOptions))!;
+        Assert.False(dto.JustYou);
+        // Unassigned 2 + Owner 0 + Kofi 10 → average 4; Busy when pieces > 6.
+        Assert.Equal(4, dto.AveragePieces);
+        var kofi = Assert.Single(dto.People, p => p.UserId == kofiId);
+        Assert.Equal(10, kofi.Pieces);
+        Assert.True(kofi.IsBusy);
+        Assert.DoesNotContain(dto.People, p => p.UserId != kofiId && p.IsBusy);
     }
 
     [Fact]
