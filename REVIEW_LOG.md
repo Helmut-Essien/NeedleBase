@@ -5304,3 +5304,37 @@ No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1`
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; bars vs max (Busy vs average); J12 not run.
+
+## Ralph Balanced — E1 Expenses extras (range + CSV + print) — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): E1 working tree on `PlanNameCatalogue` (HEAD was `e4bd988`): Application From/To + ByMonth + CsvAsync, API `api/expenses.csv` + range bind, Web custom dates / Print / CSV / Spent by month, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/e1-ralph-20261208-150723/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (post-fix 00:02:28.27) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 647, Web 450, Mobile 466, Api 477 (2,161) — all PASS |
+| Perf | N/A (class B) | List/CSV/ByMonth are filtered reads; ByMonth materialises window rows then groups in memory. No `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read ExpenseService TryFilter/Csv/ByMonth, ExpensesController, Index model | P2: ForExpense fell through ExpenseFilterInvalid to save title (`ApiProblems.cs:146`) | Custom from/to wins over month; voided excluded from totals/ByMonth; CSV uses same filter not one page |
+| 2 Edge cases | PASS | Api range/CSV test; web bad-range RangeError; ReportRules.TryResolveRange | — | >24 months → 400; malformed/partial dates fail; ByMonth caps custom ranges at 12 months ending at `to` |
+| 3 Security | PASS | `git diff` secrets grep; RequireStaff + AccessAsync + OfficeTools; CsvCell formula guard | — | No secrets. Starter CSV → `EXPENSES_NOT_ALLOWED` (plan before OfficeTools). Notes only on Owner/Manager path. BOM + formula guard via DocumentResponses/CsvWriter |
+| 4 Senior | PASS | Additive ExpenseListResponse fields; DocumentAudit; FakeApi DownloadDocument; skills E1 | Perf class B → N/A | Lapsed shop may GET CSV; accountant-pack expenses.csv unchanged |
+| 5 UI | PASS | Read Index.cshtml vs web-screens Expenses extras; RenderTests print/CSV/by-month | P3: button label "Custom dates" vs design table "Apply" | Print/CSV when rows + OfficeTools (same as Orders); `nb-no-print` / `nb-print-clean`; Spent by month in `<details>` |
+
+### Findings
+- **Fixed (P2):** `ExpenseFilterInvalid` → title "Check the filter" and default detail mentions dates (`ApiProblems.cs`, `RecordErrorMessages.cs`); Api + Application tests assert title/detail.
+- **Dismissed:** Print/CSV hidden when current page has 0 rows — matches Orders (`Index.cshtml:11`) and design "when there are rows".
+- **Dismissed:** Starter CSV code is `EXPENSES_NOT_ALLOWED` not `OFFICE_TOOLS_NOT_ALLOWED` — AccessAsync runs first by design (web-screens / web-plan E1).
+- **Recorded (P3):** ByMonth loads matching window rows into memory before grouping (`ExpenseService.ByMonthAsync`); large shops unmeasured.
+- **Recorded (P3):** Custom-range submit button copy is "Custom dates"; design table also lists "Apply".
+- **Out of scope:** P6 shop display, photos, Privacy PROPOSED download line unchanged.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Removed `/tmp/e1-ralph-backup-path.txt` pointer only. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `59b1c9f`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; ByMonth in-memory group; Custom dates vs Apply wording.
