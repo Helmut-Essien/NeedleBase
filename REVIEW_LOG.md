@@ -4929,3 +4929,72 @@ No `.cursor/ralph/` directory and no sentinel files were created. Postgres was a
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Two P2 fixes are in `4dd9bd8`. Notes: class B was not measured, and the pages were not clicked through in a browser. This log committed separately. Not pushed. `.vscode/api-mobile-preflight.sh` stays uncommitted. Next chunk: C3, only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C3 regulars)
+
+### Snapshot
+Branch `PlanNameCatalogue` at `36f274a`. Working tree at the start was the uncommitted C3 slice (insights API and CSV, `/Customers/Insights`, the Regular mark, tests, skill status). `.vscode` was clean. Postgres `needlebase-postgres-1` was already listening on port 5435. Commit authorized by this Ralph prompt. No code change in the review.
+
+```
+ M .cursor/skills/needlebase-api/SKILL.md
+ M .cursor/skills/needlebase-phases/phases.md
+ M .cursor/skills/needlebase-plans/SKILL.md
+ M .cursor/skills/needlebase-plans/web-customers-plan.md
+ M .cursor/skills/needlebase-plans/web-plan.md
+ M .cursor/skills/needlebase-uiux/content-and-states.md
+ M .cursor/skills/needlebase-uiux/web-screens.md
+ M .cursor/skills/needlebase-web/SKILL.md
+ M src/NeedleBase.Api/Controllers/CustomersController.cs
+ M src/NeedleBase.Api/Http/ApiProblems.cs
+ M src/NeedleBase.Application/Abstractions/ICustomerService.cs
+ M src/NeedleBase.Application/Contracts/Customers/CustomerDtos.cs
+ M src/NeedleBase.Application/Customers/CustomerService.cs
+ M src/NeedleBase.Web/Pages/Customers/Details.cshtml
+ M src/NeedleBase.Web/Pages/Customers/Index.cshtml
+ M src/NeedleBase.Web/Pages/Customers/Index.cshtml.cs
+ M src/NeedleBase.Web/Services/INeedleBaseApi.cs
+ M src/NeedleBase.Web/Services/NeedleBaseApi.cs
+ M tests/NeedleBase.Web.Tests/ApiClientTests.cs
+ M tests/NeedleBase.Web.Tests/CustomerPageTests.cs
+ M tests/NeedleBase.Web.Tests/RenderTests.cs
+ M tests/NeedleBase.Web.Tests/TestSupport.cs
+?? src/NeedleBase.Application/Customers/CustomerInsightRules.cs
+?? src/NeedleBase.Web/Pages/Customers/Insights.cshtml
+?? src/NeedleBase.Web/Pages/Customers/Insights.cshtml.cs
+?? tests/NeedleBase.Api.Tests/CustomerInsightsApiTests.cs
+?? tests/NeedleBase.Application.Tests/CustomerInsightRulesTests.cs
+?? tests/NeedleBase.Web.Tests/CustomerInsightsPageTests.cs
+```
+
+`git diff --stat` on the tracked files: 22 files changed, 542 insertions, 33 deletions.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:31.39) |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. The warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,078 tests, 0 failed (Domain 116, Application 606, Web 434, Mobile 466, Api 456) |
+| Perf | N/A (class B, no harness) | `find . -iname '*Bench*'` returned nothing. Insights groups orders and payments, then filters in memory (`CustomerService.cs:652-674`) |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `CustomerService` insights, `CustomersController` insights, `Insights.cshtml.cs` | — | Role is checked before the plan (`CustomerService.cs:600-607`). A visit on the cutoff day is not lapsed (`CustomerInsightRules.cs:70-72`). Summary `IsRegular` counts every loaded order (`CustomerService.cs:382-388`, `467-468`) |
+| 2 Edge cases | PASS | Read `Pagination.cs:37-65`, `CustomerInsightRules.TryKind` / `TryDays`, `FindByPhoneAsync` | — | A huge page is clamped before Skip. A bad kind on the page becomes regulars (`Insights.cshtml.cs:139`). Phone-match rows leave `IsRegular` at its default (`CustomerService.cs:200`) |
+| 3 Security | PASS | Grep `Html.Raw` on customer pages; read `WhatsAppLinks.Url`, `CsvWriter.NeedsFormulaGuard`, query filters | — | No raw HTML. WhatsApp is `https://wa.me/` only when `WhatsAppAgreed` (`Insights.cshtml.cs:60-66`). Orders, payments and consent use the business filter (`ApplicationDbContext.cs:613`, `671`, `800`). Another shop's regulars test does not see Efua |
+| 4 Senior | PASS | Read `ICustomerService`, `DocumentResponses.WriteCsvAsync`, `DownloadedDocument.IsSafeApiPath` | — | `IsRegular` is an optional field at the end of the list and summary DTOs. The CSV path is `api/customers/insights.csv` and stays inside `IsSafeApiPath`. Web still has no SQL |
+| 5 UI | PASS | Read `Insights.cshtml`, `Index.cshtml`, `print.css:13-15`, `site.css:610` | P3: the Regulars / Not seen lately links are not `nb-no-print` (`Insights.cshtml:23-25`) | Title row wraps with a gap. Download CSV uses `btn` and `nb-no-print`, so print hides it. The day control is a GET form with a label. Empty copy comes from the rules |
+
+### Findings
+- **Fixed:** none. No P0 or P1. No P2 met the bar to change code.
+- **Dismissed:** a failed subscription read shows the Workshop note. The page says an unknown plan is that note (`Insights.cshtml.cs:28-29`, `90`). The insights call is skipped.
+- **Dismissed:** a truncated CSV is downloaded with no sentence on the page. Who owes me and the orders CSV do the same (`Owed/Index.cshtml.cs:166`, `Orders/Index.cshtml.cs` returns the file the same way). The API still sets `X-NeedleBase-Truncated`.
+- **Dismissed:** the page title stays Regulars on Not seen lately. The screen says the page title is Regulars (`web-screens.md` Regulars paragraph).
+- **Recorded (P3):** the two view links can appear on a printed page. Print already hides `.btn`, `.nb-filters`, `.nb-no-print` and `nav` (`print.css:13-15`). The links sit in a paragraph, so they are outside those rules. Not checked on paper.
+- **Recorded (P3):** a Ghana phone in the CSV starts with an apostrophe. `FormatPhone` returns `+233 …` (`CustomerSearchKeys.cs:105`) and the formula guard prefixes `+` (`CsvWriter.cs:134-135`).
+
+### Teardown
+No `.cursor/ralph/` directory and no sentinel files were created. Postgres was already running; this run did not start or stop it. Backup of this log before the append: `~/.cache/needlebase-ci/backups/c3-review-20261208-093558`. Slice committed `4100450`. No code files were edited in the review.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. No code change in the review. Notes: class B was not measured (no harness), and the pages were rendered in the web test host, not clicked in a live browser. Slice committed `4100450`. This log committed separately. Not pushed. Next chunk: C4 (spreadsheet import), only when the user asks.
