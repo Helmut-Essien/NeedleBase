@@ -1,6 +1,6 @@
 # Customers on the web: history, lifetime spend, regulars, lapsed customers and spreadsheet import
 
-**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1 built 7 Dec 2026 (list fields, summary, indexes). C2 built 8 Dec 2026 (customer page and list upgrades; the WC2 contact card is gone). C3 built 8 Dec 2026 (regulars, not seen lately, CSV, and the Regular tag). C4 built 8 Dec 2026 (import API: table, parser, validate, commit, undo, template, problems CSV). C5 built 8 Dec 2026 (import wizard UI). C6 is not started. They follow that screen design. Do not redesign it. If a gap shows up, fill the skills before writing code.** Part of [web-plan.md](web-plan.md). Do not start C6 until the user asks.
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1–C6 built (C6 docs, legal flag and J11 on 8 Dec 2026). They follow that screen design. Do not redesign it. If a gap shows up, fill the skills before writing code.** Part of [web-plan.md](web-plan.md). Customer group complete. Do not start staff or expenses extras until the user asks.
 
 Why: the web Customers page is a searchable list only — there is **no customer details page on the web**. Owners want to see a customer's whole history, who their regulars are, who hasn't been back, and — when a shop switches to NeedleBase — to bring in the customers they already keep in a notebook or spreadsheet without typing each one on a phone.
 
@@ -121,9 +121,9 @@ None required. Imported customers appear on phones after the next sync; the Cust
 3. **C3 Insights (regulars, lapsed) + CSV** (S, needs D1). **Built 8 Dec 2026.** `GET api/customers/insights` and `insights.csv`. `/Customers/Insights`. The Regular tag is on the web list and the customer page. *Accept:* Application tests for the rules; API tests for the count, the cutoff and Starter 403; Web tests for the page.
 4. **C4 Import backend** (L). **Built 8 Dec 2026.** Table + migration, parser, validation, commit, undo, audit, template, problems CSV. *Accept:* Api tests incl. idempotency and undo.
 5. **C5 Import wizard UI** (M). **Built 8 Dec 2026.** `/Customers/Import` four steps, Index Import link, API client. *Accept:* Web tests for steps, antiforgery, tailor/read-only, template and undo; J11 Chrome with a real spreadsheet is C6.
-6. **C6 Docs, legal flag, J11** (S).
+6. **C6 Docs, legal flag, J11** (S). **Built 8 Dec 2026.** Skills and plan status mark C1–C6 complete. Import Privacy/Terms wording stays **PROPOSED (not applied)** until the user signs off (§9). J11: see [journeys.md](../needlebase-uiux/journeys.md).
 
-C2–C5 follow the 7 Dec screen design. Implement against web-screens.md. Do not open a second design pass unless a gap shows up, and then fill the skills before the code.
+C1–C6 follow the 7 Dec screen design. Customer group complete. Do not open a second design pass unless a gap shows up, and then fill the skills before the code.
 
 *Likely files:* `Application/Customers/CustomerImport*.cs`, `CustomerService.cs`, `Api/Controllers/CustomersController.cs` (+ `CustomerImportsController.cs`), `Infrastructure/Persistence/Migrations/*_CustomerImports.cs`, `Web/Pages/Customers/Details|Insights|Import*.cshtml`.
 
@@ -133,7 +133,7 @@ Ama (Owner, Starter) → Customers → Import → Download the template → uplo
 
 ## 9. Legal/privacy
 
-PROPOSED (not applied): Privacy "A workshop can also add customers by uploading a spreadsheet. The workshop must have collected those details fairly and may only upload customers it serves. Uploaded files are deleted from NeedleBase within 7 days." Terms: "You are responsible for having the right to upload customer details you import." Lawyer review.
+**C6 flag (8 Dec 2026): still PROPOSED, not applied.** Privacy: "A workshop can also add customers by uploading a spreadsheet. The workshop must have collected those details fairly and may only upload customers it serves. Uploaded files are deleted from NeedleBase within 7 days." Terms: "You are responsible for having the right to upload customer details you import." Flagged in `docs/legal/README.md`. Do not edit the published three copies (`privacy-policy.md` / `terms-and-conditions.md`, web `/Privacy` `/Terms`, MAUI Privacy/Terms) until the user signs off. Lawyer review.
 
 ## 10. Decisions (all taken 1 Dec 2026)
 

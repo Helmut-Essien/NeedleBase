@@ -315,7 +315,7 @@ Not bugs: features the decided plans need that the code doesn't have yet. Don't 
 | P-1 No order photos (no `OrderPhoto`, no R2 storage, `ExtraPhotoStorage` still a bool) | [photos-plan.md](../needlebase-plans/photos-plan.md) step 7c | Planned; J7 |
 | P-2 No `OfficeTools` / `ShopDisplay` entitlements in `PlanCatalog` | [web-plan.md](../needlebase-plans/web-plan.md) D3 | Planned; add in one PlanCatalog change with the photo caps |
 | P-3 Web can't create customers or orders, or record/void payments (`INeedleBaseApi` lacks the calls; API endpoints exist) | web-plan §5A WC1–WC7 | Planned; verify the order-creation role check matches the phone first (no role check found in `OrderService.CreateAsync`) |
-| P-4 No web customer details page | web-customers C2 (minimal one in WC2) | Planned |
+| P-4 No web customer details page | web-customers C2 | Built 8 Dec 2026 (C2) |
 | P-5 No CSV writer or A4 document layout; export is JSON only | web-plan D1 | **D1 built 1 Dec 2026** (`Application/Documents`, `Api/Http/DocumentResponses`, web `DownloadDocumentAsync`, `print.css`); no endpoint uses it yet — closes when the first CSV/PDF ships (OW5) |
 | P-5b Shared web filter/date-range helpers missing | web-plan D2 | **D2 built 1 Dec 2026** (`QueryText`, `FilterDates`, `ReportRules.TryResolveRange`, web `FilterQuery` + `_Pager`) — closes as OW/R/O adopt it |
 | P-5c OfficeTools / ShopDisplay plan flags missing | web-plan D3 | **D3 built 1 Dec 2026** (`PlanEntitlements`, `CanOfficeTools`/`CanShopDisplay`, `OfficeToolsRules`, `_ShowUpsell`) — closes as OW/O/P6 adopt it |
@@ -323,5 +323,5 @@ Not bugs: features the decided plans need that the code doesn't have yet. Don't 
 | P-7 Orders have no `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` | web-staff S1 | Planned; backfill from the activity log |
 | P-8 Reports are one month only; no range calculator | web-reports R1–R2 | Planned |
 | P-9 No server endpoint for a PDF receipt (PDF made on the phone) | web-plan §5A WC4 | Planned (`api/payments/{id}/receipt.pdf`, Workshop+) |
-| P-10 No customer import | web-customers C4–C5 | C4–C5 built 8 Dec 2026; C6 docs/legal/J11 remain |
+| P-10 No customer import | web-customers C4–C6 | C4–C6 built 8 Dec 2026 (group complete; import Privacy/Terms still PROPOSED) |
 
