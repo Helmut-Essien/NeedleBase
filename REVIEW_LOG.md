@@ -5089,3 +5089,51 @@ No `.cursor/ralph/` directory. Postgres left running. Backup of this log before 
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS on the unpushed C4 commits; no open P0/P1; no code change. Note: one out-of-slice Api flake on the first suite run, cleared on retry. Next chunk: C5, only when the user asks.
+
+
+## Iteration 1 — 8 Dec 2026 (C5 import wizard)
+
+### Snapshot
+Branch `PlanNameCatalogue`. Working tree was the uncommitted C5 wizard (Import page, API client, Index link, Web tests, skills). Commit authorized by this Ralph Balanced prompt. Postgres `needlebase-postgres-1` Up (not started by this run). Backup: `~/.cache/needlebase-ci/backups/c5-ralph-20261208-104500`.
+
+```
+git status --porcelain (start)
+ M .cursor/skills/... (status docs)
+ M src/NeedleBase.Application/Customers/CustomerImportRules.cs
+ M src/NeedleBase.Web/Pages/Customers/Index.cshtml(.cs)
+ M src/NeedleBase.Web/Services/INeedleBaseApi.cs
+ M src/NeedleBase.Web/Services/NeedleBaseApi.cs
+ M tests/NeedleBase.Web.Tests/...
+?? src/NeedleBase.Web/Pages/Customers/Import.cshtml(.cs)
+?? tests/NeedleBase.Web.Tests/CustomerImportPageTests.cs
+```
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:16.16) after Session/401 fixes |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. Warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; Domain 116, Application 636, Web 446, Mobile 466, Api 465 (2,129). Import page filter: 9/9 PASS |
+| Perf | N/A (class B) | Wizard posts one multipart/JSON call per step; no *Bench* harness (`find . -iname '*Bench*'` empty). Api 5,000-row commit budget remains covered by C4 |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Import.cshtml.cs`, `NeedleBaseApi.PreviewCustomerImportAsync`; ran CustomerImport page tests | P1: Cookie TempData cannot hold full check DTO (~549KB for 5,000 New rows). P1: FailUpload/Match/Check omitted 401→login | Session bags + `SlimCheck`/`SlimPreview`. Fail* now call `Fail(result)` on Unauthorized |
+| 2 Edge cases | PASS | `Check_bag_keeps_problem_rows_only`; empty upload; missing bag; read-only; tailor | — | Empty file → FileTypeMessage. Missing bag → NotFound flash. Read-only POST blocked with plan sentence |
+| 3 Security | PASS | Grep antiforgery RenderTests; role `CanSeePayments`; path EscapeDataString on problems; no secrets in diff | — | Tailor Forbid on template/problems. `RenderTests.Every_post_form` includes `/Customers/Import`. ImportId path-escaped |
+| 4 Senior | PASS | Session already in Program.cs; skills status; Web FakeApi + MemorySession in Pages.With | — | No new package. Import UI rules updated for Session + slim bags |
+| 5 UI | PASS | Read Import.cshtml; RenderTests Import_page_renders… | — | Step heading, labels above fields, alert role, table headers, nb-card. Chrome J11 still C6 |
+
+### Findings
+- **Fixed (P1):** Check bag in Cookie TempData would overflow (~549KB estimated for 5,000 rows). Moved bags to Session; store problem rows only (`Import.cshtml.cs` `SlimCheck` / `WriteBag`). Evidence: `Check_bag_keeps_problem_rows_only` asserts slim JSON < 2KB vs full > 100KB; 9 import tests PASS.
+- **Fixed (P1):** Upload/match/commit/undo failures ignored 401 (`FailUpload` without `Fail`). Now redirect via `AppPageModel.Fail`. Evidence: `Expired_session_on_upload_sends_the_owner_to_sign_in`.
+- **Dismissed:** StreamContent disposes the upload stream; page also `await using` — double dispose is safe for FormFile streams (no failure in upload tests).
+- **Recorded (P3):** Chrome J11 with a real spreadsheet not run (C6). HttpClient timeout remains 30s for a large commit through the web.
+- **Out of scope:** C6 legal/docs/J11, photos, P6, staff/expenses extras.
+
+### Teardown
+No `.cursor/ralph/` directory created. Postgres left running. Slice committed `b377698`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: no live Chrome J11 (C6); perf class B without a web harness.
