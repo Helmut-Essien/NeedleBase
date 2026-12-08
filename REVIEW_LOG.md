@@ -5047,3 +5047,45 @@ No `.cursor/ralph/` directory and no sentinel files were created. Postgres was a
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Perf class A measured by the 5,000-row Api test. Notes: no browser (no page in C4); xlsx reader is first-sheet only by design. Next chunk: C5 (import wizard), only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C4 unpushed re-verify)
+
+### Snapshot
+Branch `PlanNameCatalogue` at `ee161b9`, ahead of `origin/PlanNameCatalogue` by 2: `d138698` Add customer spreadsheet import API; `ee161b9` Record Ralph Balanced review of the C4 slice. Working tree clean. Postgres `needlebase-postgres-1` Up on 5435. Commit authorized by the re-run loop. No product code change in this re-verify.
+
+```
+git log --oneline origin/PlanNameCatalogue..HEAD
+ee161b9 Record Ralph Balanced review of the C4 slice.
+d138698 Add customer spreadsheet import API.
+```
+
+`git diff --stat origin/PlanNameCatalogue...HEAD`: 23 files, +4874 / −17 (includes this log's prior C4 entry in the range after that commit).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:13.67) |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. Warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Second full run `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; Domain 116, Application 636, Web 434, Mobile 466, Api 465 (2,117). First full run had 1 Api flake outside the slice (see below); isolated retry and second full suite passed |
+| Perf | PASS (class A) | Import Api tests include `Five_thousand_row_commit_finishes_under_thirty_seconds`; import filter suite passed in the re-run. `find . -iname '*Bench*'` empty |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read commit/undo idempotency (`CustomerImportService.cs:189-197`); Grep `InTransactionAsync` / `LockCustomerImport` / `BatchSize` | — | Second commit returns stored result; commit/undo use one transaction + advisory lock |
+| 2 Edge cases | PASS | Application import rules tests in full suite (636) | — | Empty/too-big/file-type covered in `CustomerImportRulesTests` (suite green) |
+| 3 Security | PASS | Grep sync stamp, AuditCapture, consent; Api tailor/other-shop/read-only paths in suite | — | `CustomerImport` not in sync list (`ApplicationDbContext.cs:737`). No AuditCapture case. No consent writes in import service. `Path.GetFileName` (`CustomerImportRules.cs:197`). Role via `PaymentRules.CanManage` (`CustomerImportService.cs:704`) |
+| 4 Senior | PASS | Migration present; audit codes `customer.imported` / `customer.import_undone` (`AuditActions.cs:16-19`); no UI files in `d138698` | — | Activity group prefix matches. Wizard remains C5 |
+| 5 UI | N/A | `git diff cbf7b03..d138698 --name-only` → no `.cshtml`/`.xaml`/`.razor` | — | API-only slice |
+
+### Findings
+- **Fixed:** none. No P0/P1 in the unpushed C4 range.
+- **Dismissed:** first-suite failure `StaffApiTests.TailorOfflineCreate_PastNew_ForSomeoneElse_IsSavedAsNew_AndReportedAsConflict` ("order not in pull", `QueryCountTests.cs:193`). Outside C4. Isolated re-run with import tests: 10/10 PASS. Second full suite: Api 465/465 PASS. Treated as flake, not a C4 defect.
+- **Recorded (P3):** no live browser — still no import page (C5).
+- **Out of scope:** C5 wizard, C6 legal, photos, P6; the sync/staff flake above.
+
+### Teardown
+No `.cursor/ralph/` directory. Postgres left running. Backup of this log before append: `~/.cache/needlebase-ci/backups/c4-reverify-20261208-102754`. No product files edited. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS on the unpushed C4 commits; no open P0/P1; no code change. Note: one out-of-slice Api flake on the first suite run, cleared on retry. Next chunk: C5, only when the user asks.
