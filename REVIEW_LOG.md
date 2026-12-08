@@ -5270,3 +5270,37 @@ Removed `.cursor/ralph/` session artifact created this run. Postgres `needlebase
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; Figures-start note shown whenever earliest Ready exists; S4 balance still open.
+
+## Ralph Balanced — S4 Team overview workload balance — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S4 working tree on `PlanNameCatalogue` (HEAD was `3c184c5`): Application `AveragePieces`/`IsBusy`/`BarPercent`, DTO fields, Web Workload section + `ShowBalance` OfficeTools gate, SVG bars, Reassign links, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s4-balance-20261208-142548/`, `s4-docs-20261208-142740/`, `s4-ralph-20261208-143854/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:30.10) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 647, Web 447, Mobile 466, Api 476 (2,157) — all PASS |
+| Perf | N/A (class B) | Right now already loads open orders + piece sums; S4 adds O(n) Busy stamps + one cached subscription read for `ShowBalance`. No `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `StaffTeamOverviewService.GetNowAsync`, `StaffTeamRules` Busy/Bar, Overview model | — | `JustYou` returns empty + AveragePieces 0; Busy stamped after average; `ShowBalance` fail-closed when status null (`Overview.cshtml.cs:147-150`) |
+| 2 Edge cases | PASS | `StaffTeamRulesTests.Balance_average_busy_and_bar_percent`; Api Busy test; zero/exact-1.5× checks | — | Exactly 1.5× is not Busy (`pieces > avg * 1.5`); BarPercent 0 when pieces≤0 or max≤0; Unassigned included in mean (by design) |
+| 3 Security | PASS | `git diff` secrets grep; OfficeTools gate; Razor `@` + SVG width from int | — | No secrets (CancellationToken/AccessToken noise only). Balance UI Workshop+ only; API Busy flag is derived from pieces Owner/Manager already see. CSP-safe SVG (no inline width styles) |
+| 4 Senior | PASS | Additive DTO defaults; FakeApi stub; RenderTests Starter/Workshop; skills mark S4 | — | Perf class B → N/A. Helpers not named `On*` (Razor handler trap). Status via cached `ExpenseWeb.StatusAsync` |
+| 5 UI | PASS | Read Overview.cshtml balance block vs web-screens; print.css `.nb-no-print` | P3: bars scale to max person, average is text + Busy | Design: bars + Busy + Reassign; print keeps piece counts, hides bars/links (`Overview.cshtml:182-187`) |
+
+### Findings
+- **Fixed:** none this iteration (slice already green under gates; no P0/P1/P2 High).
+- **Dismissed:** API returns `IsBusy`/`AveragePieces` on Starter — web hides balance without OfficeTools; flag adds no new PII beyond Right now pieces.
+- **Dismissed:** Owner with 0 pieces dilutes average — Right now lists all active members; Busy uses that shop mean (plan: "shop average").
+- **Recorded (P3):** Horizontal bars are relative to the busiest person (`BarPercent`); "vs average" is conveyed by the Team average note and Busy (>1.5×), not a bar marker at the mean (`StaffTeamRules.cs:160-179`).
+- **Recorded (P3):** Journey J12 (staff review) not run.
+- **Out of scope:** P6 shop display, photos, E1 expenses extras; Privacy PROPOSED staff-performance line unchanged.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `eff0e21`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; bars vs max (Busy vs average); J12 not run.
