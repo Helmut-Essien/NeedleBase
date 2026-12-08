@@ -5338,3 +5338,39 @@ No `.cursor/ralph/` directory created this run. Removed `/tmp/e1-ralph-backup-pa
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; ByMonth in-memory group; Custom dates vs Apply wording.
+
+## Ralph Balanced — P6 Shop display — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): P6 working tree on `PlanNameCatalogue` (HEAD was `946b1d4`): Domain `DisplayToken`, Application `ShopDisplayService`/`Rules`/DTOs, Api display-tokens + anonymous board + rate limit, Web Settings + TV page + `shop-display.js`, migration `DisplayTokens`, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/p6-ralph-20261208-154744/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (post-fix 00:02:23.70) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 651, Web 454, Mobile 466, Api 481 (2,173) — all PASS |
+| Perf | N/A (class B) | Board: three counts + capped joins; each poll `Touch` SaveChanges. No `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `ShopDisplayService`, `ProductionController`, `shop-display.js`, WriteGuard | P1: revoke POST blocked when read-only (`SubscriptionWriteGuard`) vs design “list and revoke still work”; P2: poll kept running after switched-off | Create uses tenancy filter; board uses `IgnoreQueryFilters` + `BusinessId` predicate; empty `UserId` would throw on Create (authenticated path always has id) |
+| 2 Edge cases | PASS | Api create/revoke/plan/isolation/bad-token + new read-only test; Rules hash/cap tests | — | Cap 5; Workshop → `SHOP_DISPLAY_NOT_ALLOWED`; Ready can also appear in Due/Overdue when due matches (by design sections) |
+| 3 Security | PASS | `git diff` secrets grep; AllowAnonymous board; hash-only storage; Razor `@` + JS `escapeHtml` | — | No secret literals. Token in query string is the designed secret. FakeApi/`AccessToken` noise only. Cross-shop revoke → 404 |
+| 4 Senior | PASS | Additive migration + unique `TokenHash`; FakeApi stubs; skills mark P6 built; Protect in SetPlanAsync for lapse | Perf class B → N/A | Create stays write-guarded; revoke `[AllowWhenReadOnly]`; audit create/revoke via `IAuditLog` (Touch not change-captured) |
+| 5 UI | PASS | Read Settings/Display cshtml vs web-screens; RenderTests antiforgery/`data-nb-confirm`/no inline style | — | Upsell Workshop; one-time URL panel; TV `_DisplayLayout` no sidebar; CSP-safe script file |
+
+### Findings
+- **Fixed (P1):** `[AllowWhenReadOnly]` on `RevokeDisplayToken` (`ProductionController.cs`) so a lapsed Production shop can switch off a TV; Api test `ReadOnly_shop_can_revoke_but_not_create`.
+- **Fixed (P2):** `shop-display.js` `clearInterval` in `showOff` so polling stops after switched-off (design: stop polling).
+- **Dismissed:** Anonymous Display vs `AuthorizeFolder("/")` — `[AllowAnonymous]` on `DisplayModel` + `ShopDisplayRenderTests` GetAnonymousAsync returned 200 with board HTML.
+- **Dismissed:** TokenRefreshHandler without cookie — skips bearer when unauthenticated (`TokenRefreshHandler.cs:50-52`); Api board is AllowAnonymous.
+- **Recorded (P3):** Board GET writes `LastUsedAt` every poll (60s); unmeasured write amplification.
+- **Recorded (P3):** Concurrent create can race past the active-count cap (no transactional serialisation).
+- **Out of scope:** Order photos; Privacy PROPOSED shop-display line unchanged (not published).
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `334e037`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; LastUsed Touch on poll; create-cap race.
+
