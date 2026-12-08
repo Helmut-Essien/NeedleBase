@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<Reports.MonthlyReportService>();
         services.AddScoped<Reports.RangeReportService>();
         services.AddScoped<IProductionService, ProductionService>();
+        services.AddScoped<IShopDisplayService, ShopDisplayService>();
         services.AddHostedService<Licensing.LicenseRecheckWorker>();
 
         var connectionString = DatabaseConnection.Build(configuration);

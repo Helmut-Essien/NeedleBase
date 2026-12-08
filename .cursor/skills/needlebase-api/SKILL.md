@@ -96,6 +96,10 @@ dotnet run --project src/NeedleBase.Api --launch-profile https
 
 `docker compose up -d` gives Postgres on localhost:5435. Connection string via user secrets / env var `ConnectionStrings__DefaultConnection`; never commit secrets. Tests: [testing.md](../needlebase-architecture/testing.md).
 
+## Shop display (P6, 8 Dec 2026)
+
+`DisplayToken` (hash-only, max 5 active). Owner/Manager + `ShopDisplay`: `GET|POST api/production/display-tokens`, `POST api/production/display-tokens/{id}/revoke` (audit `production.display_created` / `production.display_revoked`). Anonymous rate-limited `GET api/production/display?token=` (`shop-display` policy) returns Due today / Overdue / Ready (first name only, no money/phone); revoked or plan-lapsed → 401 `SHOP_DISPLAY_OFF`. Web: `/Settings/ShopDisplay`, `/Production/Display`. Tests: `ShopDisplayApiTests`.
+
 ## Related
 
 - [needlebase-architecture](../needlebase-architecture/SKILL.md)  

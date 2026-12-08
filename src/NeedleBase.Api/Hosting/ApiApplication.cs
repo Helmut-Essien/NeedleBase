@@ -108,6 +108,7 @@ public static class ApiApplication
         // has its own, larger per-IP budget and never eats into the login/register budget.
         var refreshPermitPerMinute = builder.Configuration.GetValue("RateLimits:RefreshPermitPerMinute", 300);
         var registerPermitPer10Minutes = builder.Configuration.GetValue("RateLimits:RegisterPermitPer10Minutes", 10);
+        var displayPermitPerMinute = builder.Configuration.GetValue("RateLimits:ShopDisplayPermitPerMinute", 60);
 
         // Behind a reverse proxy / the web front end, the client IP arrives in X-Forwarded-For. It is trusted only from
         // loopback (default) plus ForwardedHeaders:KnownProxies (IPs) / KnownNetworks (CIDR), comma-separated.
@@ -146,6 +147,17 @@ public static class ApiApplication
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = refreshPermitPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
+            // Shop display TV poll (anonymous per IP): ~1/min steady + headroom for open/refresh.
+            options.AddPolicy(Controllers.ProductionController.DisplayRateLimitPolicy, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = displayPermitPerMinute,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));

@@ -96,6 +96,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<CustomerImport> CustomerImports => Set<CustomerImport>();
+    public DbSet<DisplayToken> DisplayTokens => Set<DisplayToken>();
     public DbSet<MeasurementProfile> MeasurementProfiles => Set<MeasurementProfile>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
@@ -576,6 +577,24 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.Status).HasMaxLength(CustomerImport.StatusMax).IsRequired();
             e.Property(x => x.FileBytes).HasColumnType("bytea");
             e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
+            e.HasOne<Business>()
+                .WithMany()
+                .HasForeignKey(x => x.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
+        builder.Entity<DisplayToken>(e =>
+        {
+            e.ToTable("DisplayTokens");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(DisplayToken.NameMax).IsRequired();
+            e.Property(x => x.TokenHash).HasMaxLength(DisplayToken.TokenHashMax).IsRequired();
+            e.Property(x => x.CreatedByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId).IsRequired();
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.BusinessId, x.RevokedAtUtc, x.CreatedAtUtc });
             e.HasOne<Business>()
                 .WithMany()
                 .HasForeignKey(x => x.BusinessId)

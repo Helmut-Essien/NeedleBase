@@ -3,7 +3,7 @@
     var path = Context.Request.Path.Value ?? "/";
     string Current(string prefix) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? "page" : null!;
 }
-@* Settings and Measurements aren't built yet: not shown rather than faked. Reports (Owner/Manager) shows an upgrade prompt on Starter. *@
+@* Measurements hub isn't built yet: not shown rather than faked. Reports (Owner/Manager) shows an upgrade prompt on Starter. Shop display is Owner/Manager (CanSeePayments); Production plan gates on the page. *@
 <ul class="nb-nav">
     <li><a asp-page="/Dashboard/Index" aria-current="@Current("/Dashboard")"><svg class="nb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg>Dashboard</a></li>
     <li><a asp-page="/Production/Index" aria-current="@Current("/Production")"><svg class="nb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h4v12H4zM10 6h4v8h-4zM16 6h4v5h-4z"/></svg>Production</a></li>
@@ -24,6 +24,10 @@
     {
         <li><a asp-page="/Settings/WhatsApp" aria-current="@Current("/Settings/WhatsApp")"><svg class="nb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l1.3-4A8 8 0 1 1 8 19z"/></svg>WhatsApp</a></li>
         <li><a asp-page="/Activity/Index" aria-current="@Current("/Activity")"><svg class="nb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</a></li>
+    }
+    @if (User.CanSeePayments())
+    {
+        <li><a asp-page="/Settings/ShopDisplay" aria-current="@Current("/Settings/ShopDisplay")"><svg class="nb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 19h8"/></svg>Shop display</a></li>
     }
     @if (User.IsOwner())
     {

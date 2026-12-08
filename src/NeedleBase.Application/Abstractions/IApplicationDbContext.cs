@@ -20,6 +20,9 @@ public interface IApplicationDbContext
     /// <summary>Spreadsheet uploads (web customers C4). Server-only; not part of sync.</summary>
     DbSet<CustomerImport> CustomerImports { get; }
 
+    /// <summary>Shop-display links (web-production P6). Server-only; hash only, not synced.</summary>
+    DbSet<DisplayToken> DisplayTokens { get; }
+
     DbSet<MeasurementProfile> MeasurementProfiles { get; }
 
     /// <summary>Read-only use: assignee membership checks (tenant-filtered).</summary>

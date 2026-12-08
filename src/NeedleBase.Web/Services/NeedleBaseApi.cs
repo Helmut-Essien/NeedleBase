@@ -475,6 +475,26 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         SendAsync<NeedleBase.Application.Contracts.Production.JobSheetDto>(
             HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(orderId)}/job-sheet", null, cancellationToken);
 
+    public Task<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>> ListDisplayTokensAsync(
+        CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>(
+            HttpMethod.Get, "api/production/display-tokens", null, cancellationToken);
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>> CreateDisplayTokenAsync(
+        NeedleBase.Application.Contracts.Production.CreateDisplayTokenRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>(
+            HttpMethod.Post, "api/production/display-tokens", request, cancellationToken);
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenDto>> RevokeDisplayTokenAsync(
+        string id, CancellationToken cancellationToken = default) =>
+        SendAsync<NeedleBase.Application.Contracts.Production.DisplayTokenDto>(
+            HttpMethod.Post, $"api/production/display-tokens/{Uri.EscapeDataString(id)}/revoke", null, cancellationToken);
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>> GetShopDisplayBoardAsync(
+        string token, CancellationToken cancellationToken = default) =>
+        SendAsync<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>(
+            HttpMethod.Get, "api/production/display?token=" + Uri.EscapeDataString(token), null, cancellationToken);
+
     public Task<ApiResult<RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken cancellationToken = default)
     {
         var url = "api/reports/range?from=" + Uri.EscapeDataString(from) + "&to=" + Uri.EscapeDataString(to);

@@ -605,6 +605,51 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                     b.ToTable("DeletedItems", (string)null);
                 });
 
+            modelBuilder.Entity("NeedleBase.Domain.Entities.DisplayToken", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(26)
+                        .HasColumnType("character varying(26)");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasMaxLength(26)
+                        .HasColumnType("character varying(26)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<DateTimeOffset?>("LastUsedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "RevokedAtUtc", "CreatedAtUtc");
+
+                    b.ToTable("DisplayTokens", (string)null);
+                });
+
             modelBuilder.Entity("NeedleBase.Domain.Entities.Expense", b =>
                 {
                     b.Property<string>("Id")
@@ -1525,6 +1570,15 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("NeedleBase.Domain.Entities.DeletedItem", b =>
+                {
+                    b.HasOne("NeedleBase.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NeedleBase.Domain.Entities.DisplayToken", b =>
                 {
                     b.HasOne("NeedleBase.Domain.Entities.Business", null)
                         .WithMany()

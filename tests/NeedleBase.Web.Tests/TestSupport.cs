@@ -315,6 +315,33 @@ public sealed class FakeApi : INeedleBaseApi
 
     public Task<ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> GetJobSheetAsync(string orderId, CancellationToken c = default)
     { Calls.Enqueue("job-sheet"); return Task.FromResult(JobSheet(orderId)); }
+
+    public Func<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>> DisplayTokens { get; set; } =
+        () => ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>.Ok([]);
+
+    public Func<NeedleBase.Application.Contracts.Production.CreateDisplayTokenRequest, ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>> CreateDisplayToken { get; set; } =
+        r => ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>.Ok(
+            new("d1", string.IsNullOrWhiteSpace(r.Name) ? "Shop TV" : r.Name!.Trim(), "deadbeef", "/Production/Display?token=deadbeef", Data.Modified));
+
+    public Func<string, ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenDto>> RevokeDisplayToken { get; set; } =
+        id => ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenDto>.Ok(new(id, "Shop TV", Data.Modified, null));
+
+    public Func<string, ApiResult<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>> ShopDisplayBoard { get; set; } =
+        _ => ApiResult<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>.Ok(
+            new("Ama Stitches", new DateOnly(2026, 12, 8), Data.Modified, [], 0, false, [], 0, false, [], 0, false));
+
+    public Task<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>> ListDisplayTokensAsync(CancellationToken c = default)
+    { Calls.Enqueue("display-tokens"); return Task.FromResult(DisplayTokens()); }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>> CreateDisplayTokenAsync(
+        NeedleBase.Application.Contracts.Production.CreateDisplayTokenRequest request, CancellationToken c = default)
+    { Calls.Enqueue("display-create"); return Task.FromResult(CreateDisplayToken(request)); }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenDto>> RevokeDisplayTokenAsync(string id, CancellationToken c = default)
+    { Calls.Enqueue("display-revoke:" + id); return Task.FromResult(RevokeDisplayToken(id)); }
+
+    public Task<ApiResult<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>> GetShopDisplayBoardAsync(string token, CancellationToken c = default)
+    { Calls.Enqueue("display-board:" + token); return Task.FromResult(ShopDisplayBoard(token)); }
 }
 
 public static class Data

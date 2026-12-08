@@ -985,3 +985,24 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
   .nb-team-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
   .nb-team-table { display: none; }
 }
+
+/* Shop display TV board (web-production P6) */
+.nb-display-body { margin: 0; background: var(--nb-surface, #EEF2EF); color: var(--nb-text, #202A32); }
+.nb-display-shell { min-height: 100vh; padding: 1.5rem clamp(1rem, 3vw, 2.5rem); }
+.nb-display__header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; margin-bottom: 1.5rem; }
+.nb-display__shop { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+.nb-display__updated { margin: 0; color: var(--nb-text-secondary, #4A5560); font-size: 1.125rem; }
+.nb-display-empty, .nb-display-off__msg { font-size: clamp(1.5rem, 3vw, 2rem); text-align: center; margin: 20vh auto; max-width: 28rem; }
+.nb-display__grid { display: grid; gap: 1.25rem; }
+@media (min-width: 1024px) {
+  .nb-display__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+}
+.nb-display-section { background: #fff; border-radius: 0.75rem; padding: 1rem 1.25rem 1.25rem; box-shadow: 0 1px 2px rgba(32, 42, 50, 0.06); }
+.nb-display-section--overdue { border-left: 4px solid var(--nb-warning, #B45309); }
+.nb-display-section__title { font-size: 1.5rem; margin: 0 0 0.75rem; }
+.nb-display-section__empty, .nb-display-section__more { margin: 0; color: var(--nb-text-secondary, #4A5560); font-size: 1.125rem; }
+.nb-display-list { list-style: none; margin: 0; padding: 0; }
+.nb-display-list__item { padding: 0.65rem 0; border-top: 1px solid var(--nb-border, #D5DDE3); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; }
+.nb-display-list__item:first-child { border-top: 0; }
+.nb-display-list__main { font-size: clamp(1.25rem, 2.2vw, 1.75rem); font-weight: 600; }
+.nb-display-list__meta { font-size: 1.125rem; color: var(--nb-text-secondary, #4A5560); }

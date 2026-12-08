@@ -22,7 +22,7 @@ Use for any NeedleBase interface work: screens, components, navigation, empty/lo
 
 ## Design order (always)
 
-For a remaining plan chunk that shows a screen, or that adds data a screen will show, this write-up is finished and in the skills before any code. The list of groups still waiting, and the ones already designed, is in [web-plan.md](../needlebase-plans/web-plan.md) under "Screen design before a chunk". Customer list, customer page, Regulars and Import are already written (7 Dec 2026). Team overview is written (8 Dec 2026; no tabs — three links).
+For a remaining plan chunk that shows a screen, or that adds data a screen will show, this write-up is finished and in the skills before any code. The list of groups still waiting, and the ones already designed, is in [web-plan.md](../needlebase-plans/web-plan.md) under "Screen design before a chunk". Customer list, customer page, Regulars and Import are already written (7 Dec 2026). Team overview is written (8 Dec 2026; no tabs — three links). Shop display (P6) is written and built (8 Dec 2026; Settings + TV page).
 
 1. Confirm IA + navigation for the platform — [information-architecture.md](information-architecture.md)
 2. Apply tokens and components — [design-system.md](design-system.md)

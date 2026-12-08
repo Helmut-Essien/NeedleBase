@@ -184,7 +184,77 @@ The list, create and detail screens are already built (expenses-plan chunks 8–
 - **License (built):** the Owner attaches a licence key and sees status on `Settings/License`. Usage meters and upgrade prompts are decided but **not built** (see [needlebase-plans](../needlebase-plans/SKILL.md)).  
 - Sync diagnostics + link to pending/conflicts  
 - A lapsed shop becomes read-only and can still export (export itself is not built yet). See [offline-sync.md](offline-sync.md).
-  
+- **Shop display (built 8 Dec 2026):** see [Shop display](#shop-display-designed-8-dec-2026) below.
+
+---
+
+## Shop display (designed 8 Dec 2026; built 8 Dec 2026)
+
+Production-plan TV / shop-computer board. Product sketch: [web-production-plan.md](../needlebase-plans/web-production-plan.md) §1–§4. Phone unchanged. No money and no phone numbers on the screen — only order numbers, customer first names and due dates. Plan gate: `ShopDisplay` (Production and Unlimited). Workshop and Starter see the Production upsell (`UpsellModel.ShopDisplay`).
+
+### Settings — create and revoke (`/Settings/ShopDisplay`)
+
+**Who.** Owner or Manager. A Tailor has no nav link; a direct URL shows “Only the owner or a manager can manage the shop display.” Sidebar: **Shop display** under WhatsApp / Activity for Owner and Manager (same money-staff band as WhatsApp). Starter / Workshop / trial / unknown plan: page loads the upsell card (“The shop display comes with the Production plan…”) and no create form. Read-only (lapsed) Production: list and revoke still work; **Create** is hidden (writes blocked) with the usual read-only sentence — existing TV links keep working.
+
+**Title row.** “Shop display”. Subtitle (setup warning, always visible when the plan allows): “Show the production board on a shop computer or TV. Anyone who can see the screen will see order numbers, first names and due dates — no money or phone numbers.”
+
+**Create.** One white card: optional name field (label “Name”, placeholder “Shop TV”, max 40 chars). Primary button **Create display link** (`data-pending-text="Creating…"`). Cap **5** active (non-revoked) displays per shop; at the cap, hide Create and show “You already have 5 display links. Switch one off to make another.” On success: flash success; show a one-time panel **“Copy this link now — it is only shown once.”** with the full absolute URL in a read-only text input (select-all on focus) and a quiet note “Open it on the TV or shop computer. You can switch it off later from this page.” Never show the raw token again after leave/reload. The plaintext token is not stored — only a hash.
+
+**List.** Table (cards under 768px): Name · Created (`dd MMM yyyy`) · Last used (`dd MMM yyyy, HH:mm` Accra, or “Not opened yet”) · **Switch off**. Empty: “No shop display yet. Create a link to show Due today, Overdue and Ready to collect on a TV.” Revoke is a POST with antiforgery and confirm: “Switch off “{name}”? The TV will stop updating.” Success flash: “Display switched off.” Already-revoked rows are not listed.
+
+**Out of Settings.** No edit of the name after create. No QR code in v1. No Tailor access. No phone Settings entry.
+
+### Display page (`/Production/Display?token=…`)
+
+**Layout.** Dedicated full-bleed layout **without** sidebar, top bar, licence banner, or footer links (`_DisplayLayout`). Dark-friendly large type on the existing soft surface is fine; prefer high-contrast text (`--nb-text` on `--nb-surface`) and section titles at least ~1.5rem. CSP: one nonce'd `shop-display.js` (`asp-append-version`), no inline script or styles.
+
+**Auth.** Anonymous. The query `token` is the secret. Cookie sign-in is not required and not used. Bad, missing, revoked, unknown, or plan-no-longer-allows → full-page message **“This display has been switched off.”** with no order data and no retry that re-leaks the token. Rate-limited on the API.
+
+**Header.** Shop name (large). Quiet “Updated {HH:mm}” (Accra) that the script refreshes. No Sign out, no nav.
+
+**Three sections (same Accra “today” as the morning view).** Left to right from **1024px**; stacked under 1024px (Due today → Overdue → Ready to collect):
+
+| Section | Orders | Sort |
+|---------|--------|------|
+| **Due today** | Open (not Collected/Cancelled), `DueDate == today` | Customer first name, then ref |
+| **Overdue** | Open, due before today | Due date ascending, then ref |
+| **Ready to collect** | Status Ready | Oldest Ready first (`ReadyAtUtc`, else `DateModifiedUtc`) |
+
+Each section title includes the **total** count for that list (“Due today (12)”). Cap **40** rows per section on the payload; when truncated, a quiet line “and {n} more”. Empty section: “None.” All three empty: one page message “Nothing due today.”
+
+**Row.** Large: `#` + display ref · customer **first name** only (`PersonName.FirstName`; if missing, “Customer”). Quiet second line: due date `dd MMM` when useful (always on Overdue; on Ready when set); never phone, never money, never full name, never notes. Rows are **not** links (TV is read-only). Colour is never the only signal: Overdue section title carries the word Overdue; optional warning border on that column only.
+
+**Refresh.** Every **60 seconds** the script fetches `GET api/production/display?token=` (same token) and replaces the three lists + “Updated” time. On 401/403: replace the page body with the switched-off message and stop polling. `prefers-reduced-motion`: still refresh; no animated transitions. Visible focus not required for TV, but keep semantic headings and a live region for “Updated” (`aria-live="polite"`).
+
+**Print.** Not a print target. No Print button.
+
+**Out of the display.** Status board columns, calendar, workload, job sheets, money, phones, assignee management, create order. Production nav does not link here (token URL only). Phone unchanged.
+
+### API (for the screens)
+
+- `POST api/production/display-tokens` — Owner/Manager + `ShopDisplay`; body optional `{ "name": "…" }`; 201 `{ id, name, token, urlPath, createdAtUtc }` (`token` once). Cap 5 → 400. Read-only shop → existing write guard. Audit `production.display_created` (no plaintext token in the summary).
+- `GET api/production/display-tokens` — Owner/Manager + `ShopDisplay`; active tokens only (id, name, created, lastUsed — **never** the secret).
+- `POST api/production/display-tokens/{id}/revoke` — Owner/Manager + `ShopDisplay`; idempotent; `[AllowWhenReadOnly]` so a lapsed shop can still switch a TV off. Audit `production.display_revoked`.
+- `GET api/production/display?token=` — anonymous, rate-limited; board DTO (shop name, today, updatedAt, three lists of `{ displayRef, customerFirstName, dueDate }`, totals, truncated flags). Revoked / unknown / no `ShopDisplay` → 401. Updates `LastUsedAt`. Lapsed Production still serves (GET).
+
+### Copy
+
+| Key | Text |
+|-----|------|
+| Settings title | “Shop display” |
+| Setup warning | “Show the production board on a shop computer or TV. Anyone who can see the screen will see order numbers, first names and due dates — no money or phone numbers.” |
+| Create | “Create display link” · Name placeholder “Shop TV” |
+| One-time | “Copy this link now — it is only shown once.” |
+| Empty settings | “No shop display yet. Create a link to show Due today, Overdue and Ready to collect on a TV.” |
+| Revoke confirm | “Switch off “{name}”? The TV will stop updating.” |
+| Sections | “Due today”, “Overdue”, “Ready to collect” |
+| Updated | “Updated {HH:mm}” |
+| Switched off | “This display has been switched off.” |
+| Empty board | “Nothing due today.” · per section “None.” |
+| Upsell | `OfficeToolsRules.ShopDisplayNotAllowedMessage` (+ ask-owner for Manager) |
+
+**Privacy.** PROPOSED only (do not publish until sign-off): “A workshop on the Production plan can show its production board (order numbers, customer first names and due dates) on a shop screen.”
+
 ---
 
 ## Planned screens (web portal extras — decided 1 Dec 2026; Who owes me group built)
@@ -197,7 +267,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | New order, New/Edit customer, Record payment, Void payment, Cancel order (online-only) | [web-plan.md](../needlebase-plans/web-plan.md) §5A.2–§5A.3 |
 | Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, ready but not collected, top owing; full-width money hero and New order the same day) | web-plan §5–§6 |
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
-| Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
+| Production calendar, workload, job sheets, shop display (P1–P6 built; P6 8 Dec 2026) | [web-production-plan.md](../needlebase-plans/web-production-plan.md) · [Shop display](#shop-display-designed-8-dec-2026) |
 | Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately (C3 built 8 Dec 2026), Import wizard (C5 built 8 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Team overview (S1–S4 built 8 Dec 2026; group complete; J12 not run) | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [Team overview](#team-overview-designed-8-dec-2026) |
 | Expenses extras (E1 built 8 Dec 2026) | [web-plan.md §7.1](../needlebase-plans/web-plan.md) · [Expenses](#expenses-extras-designed-8-dec-2026) |

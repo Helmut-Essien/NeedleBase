@@ -194,6 +194,21 @@ public interface INeedleBaseApi
     Task<ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> GetJobSheetAsync(
         string orderId, CancellationToken cancellationToken = default);
 
+    /// <summary>Owner/Manager + Production: active shop-display links (no secrets).</summary>
+    Task<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>> ListDisplayTokensAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Create a display link; plaintext token returned once.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>> CreateDisplayTokenAsync(
+        NeedleBase.Application.Contracts.Production.CreateDisplayTokenRequest request, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenDto>> RevokeDisplayTokenAsync(
+        string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Anonymous TV board by plaintext token (works without a signed-in cookie).</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>> GetShopDisplayBoardAsync(
+        string token, CancellationToken cancellationToken = default);
+
     /// <summary>Expenses (Owner/Manager on a plan with reports): a page plus totals over the whole filter.</summary>
     Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseListResponse>> GetExpensesAsync(
         NeedleBase.Application.Contracts.Expenses.ExpenseListQuery query, CancellationToken cancellationToken = default);

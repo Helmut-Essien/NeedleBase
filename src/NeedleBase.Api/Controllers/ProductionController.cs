@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NeedleBase.Api.Http;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Audit;
@@ -15,21 +16,26 @@ using NeedleBase.Application.Production;
 namespace NeedleBase.Api.Controllers;
 
 /// <summary>
-/// Production calendar, workload and job sheets (web-production P3–P5). All reads, so a lapsed shop can
-/// still view and print. Shop display is not here.
+/// Production calendar, workload, job sheets (P3–P5) and shop display (P6). Calendar/workload/job sheets
+/// are authenticated reads (lapsed shops can still print). The display board is anonymous by token.
 /// </summary>
 [ApiController]
 [Authorize(Policy = "RequireStaff")]
 [Route("api/production")]
 public sealed class ProductionController : ControllerBase
 {
+    public const string DisplayRateLimitPolicy = "shop-display";
+
     private readonly IProductionService _production;
+    private readonly IShopDisplayService _display;
     private readonly IAuditLog _audit;
     private readonly ICurrentUser _currentUser;
 
-    public ProductionController(IProductionService production, IAuditLog audit, ICurrentUser currentUser)
+    public ProductionController(
+        IProductionService production, IShopDisplayService display, IAuditLog audit, ICurrentUser currentUser)
     {
         _production = production;
+        _display = display;
         _audit = audit;
         _currentUser = currentUser;
     }
@@ -111,6 +117,78 @@ public sealed class ProductionController : ControllerBase
     public async Task<IActionResult> JobSheetsPdf([FromQuery] List<string>? id, CancellationToken cancellationToken) =>
         await PdfAsync(await _production.JobSheetsPdfAsync(id, cancellationToken), cancellationToken);
 
+    /// <summary>Active shop-display links (no secrets). Owner/Manager + Production <c>ShopDisplay</c>.</summary>
+    [HttpGet("display-tokens")]
+    [ProducesResponseType(typeof(IReadOnlyList<DisplayTokenDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ListDisplayTokens(CancellationToken cancellationToken) =>
+        Map(await _display.ListTokensAsync(cancellationToken));
+
+    /// <summary>Create a display link; plaintext token is returned once. Blocked while read-only.</summary>
+    [HttpPost("display-tokens")]
+    [ProducesResponseType(typeof(DisplayTokenCreatedDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CreateDisplayToken(
+        [FromBody] CreateDisplayTokenRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await _display.CreateTokenAsync(request ?? new CreateDisplayTokenRequest(), cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return Problem(result);
+        }
+
+        await _audit.WriteAsync(
+            new AuditEntry(AuditActions.DisplayCreated, $"Shop display “{result.Value.Name}”"),
+            cancellationToken: cancellationToken);
+        return CreatedAtAction(nameof(ListDisplayTokens), result.Value);
+    }
+
+    /// <summary>Switch off a display link (idempotent). Allowed while read-only so a lapsed shop can kill a TV link.</summary>
+    [HttpPost("display-tokens/{id}/revoke")]
+    [AllowWhenReadOnly]
+    [ProducesResponseType(typeof(DisplayTokenDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevokeDisplayToken(string id, CancellationToken cancellationToken)
+    {
+        var result = await _display.RevokeTokenAsync(id, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return Problem(result);
+        }
+
+        await _audit.WriteAsync(
+            new AuditEntry(AuditActions.DisplayRevoked, $"Shop display “{result.Value.Name}” switched off"),
+            cancellationToken: cancellationToken);
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// TV board by plaintext token (anonymous, rate-limited). Revoked / unknown / plan without shop display → 401.
+    /// A lapsed Production shop may still load the board (GET).
+    /// </summary>
+    [HttpGet("display")]
+    [AllowAnonymous]
+    [EnableRateLimiting(DisplayRateLimitPolicy)]
+    [ProducesResponseType(typeof(ShopDisplayBoardDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> DisplayBoard([FromQuery] string? token, CancellationToken cancellationToken)
+    {
+        var result = await _display.BoardAsync(token, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return ApiProblems.Create(
+                HttpContext, StatusCodes.Status401Unauthorized,
+                result.Error ?? ShopDisplayRules.SwitchedOffCode,
+                "Display off",
+                result.Message ?? ShopDisplayRules.SwitchedOffMessage);
+        }
+
+        return Ok(result.Value);
+    }
+
     private async Task<IActionResult> PdfAsync(ProductionCall<ProductionPdf> result, CancellationToken cancellationToken)
     {
         if (!result.IsSuccess || result.Value is null)
@@ -137,6 +215,13 @@ public sealed class ProductionController : ControllerBase
         return result.Error switch
         {
             OfficeToolsRules.NotAllowedCode => ApiProblems.OfficeToolsNotAllowed(HttpContext, role),
+            OfficeToolsRules.ShopDisplayNotAllowedCode => ApiProblems.ShopDisplayNotAllowed(HttpContext, role),
+            ShopDisplayRules.ForbiddenCode => ApiProblems.Create(
+                HttpContext, StatusCodes.Status403Forbidden, ShopDisplayRules.ForbiddenCode, "No access", result.Message),
+            ShopDisplayRules.NotFoundCode => ApiProblems.Create(
+                HttpContext, StatusCodes.Status404NotFound, ShopDisplayRules.NotFoundCode, "Not found", result.Message),
+            ShopDisplayRules.LimitCode => ApiProblems.Create(
+                HttpContext, StatusCodes.Status400BadRequest, ShopDisplayRules.LimitCode, "Display limit", result.Message),
             ProductionRules.WorkloadForbiddenCode => ApiProblems.Create(
                 HttpContext, StatusCodes.Status403Forbidden, ProductionRules.WorkloadForbiddenCode, "Not allowed", result.Message),
             OrderErrorMessages.OrderNotFound => ApiProblems.Create(

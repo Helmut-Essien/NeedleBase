@@ -90,6 +90,12 @@ public static class AuditActions
     /// <summary>A date-range report PDF or accountant pack was downloaded (web-reports R5).</summary>
     public const string ReportDownloaded = "document.report_downloaded";
 
+    /// <summary>Shop display link created (web-production P6; never log the plaintext token).</summary>
+    public const string DisplayCreated = "production.display_created";
+
+    /// <summary>Shop display link switched off.</summary>
+    public const string DisplayRevoked = "production.display_revoked";
+
     /// <summary>Security events (sign-in, tokens): Owner only in the activity log.</summary>
     public static bool IsSecurity(string action) => action.StartsWith("auth.", StringComparison.Ordinal);
 
@@ -165,6 +171,8 @@ public static class AuditActions
         CsvDownloaded => "Downloaded a CSV file",
         PdfDownloaded => "Downloaded a PDF",
         ReportDownloaded => "Downloaded a report",
+        DisplayCreated => "Shop display link created",
+        DisplayRevoked => "Shop display switched off",
         _ => action
     };
 
@@ -210,6 +218,7 @@ public static class AuditActions
         ("access.", "Sensitive views"),
         ("money.", "Money reminders"),
         ("export.", "CSV downloads"),
-        ("document.", "PDF downloads")
+        ("document.", "PDF downloads"),
+        ("production.", "Production")
     ];
 }
