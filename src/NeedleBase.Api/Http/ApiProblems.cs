@@ -241,6 +241,13 @@ public static class ApiProblems
     public static ObjectResult BulkSelectionInvalid(HttpContext ctx, string detail) =>
         Create(ctx, StatusCodes.Status400BadRequest, OrderErrorMessages.Validation, "Check the selection", detail);
 
+    /// <summary>403 when a tailor (or anyone who is not Owner/Manager) imports customers (web-customers-plan C4).</summary>
+    public static ObjectResult ImportForbidden(HttpContext ctx) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Customers.CustomerImportRules.ForbiddenCode,
+            "Not allowed",
+            NeedleBase.Application.Customers.CustomerImportRules.ForbiddenMessage);
+
     /// <summary>403 when a tailor (or anyone who is not Owner/Manager) opens regulars (web-customers-plan C3).</summary>
     public static ObjectResult InsightsForbidden(HttpContext ctx) =>
         Create(ctx, StatusCodes.Status403Forbidden,

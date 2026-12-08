@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddSingleton<ResetRequestIpCap>();
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<ICustomerImportService, CustomerImportService>();
         services.AddScoped<IMeasurementService, MeasurementService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IBulkOrderService, BulkOrderService>();

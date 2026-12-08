@@ -94,6 +94,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<CustomerImport> CustomerImports => Set<CustomerImport>();
     public DbSet<MeasurementProfile> MeasurementProfiles => Set<MeasurementProfile>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
@@ -333,6 +335,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             $"SELECT 1 FROM \"Orders\" WHERE \"Id\" = {orderId} FOR UPDATE", cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task LockCustomerImportAsync(string importId, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Import locks need a transaction.");
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"customer-import:" + importId}, 0))",
+            cancellationToken).ConfigureAwait(false);
+    }
+
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<(T Result, bool Commit)>> work, CancellationToken cancellationToken = default)
     {
         var strategy = Database.CreateExecutionStrategy();
@@ -544,6 +558,24 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasIndex(nameof(Customer.BusinessId), CustomerSearchKeys.SearchNameColumn);
             // Pattern ops so the phone prefix LIKE ('024%') can use the index under any database collation.
             e.HasIndex(nameof(Customer.BusinessId), CustomerSearchKeys.PhoneDigitsColumn).HasOperators(null!, "varchar_pattern_ops");
+            e.HasOne<Business>()
+                .WithMany()
+                .HasForeignKey(x => x.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
+        builder.Entity<CustomerImport>(e =>
+        {
+            e.ToTable("CustomerImports");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.CreatedByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId).IsRequired();
+            e.Property(x => x.FileName).HasMaxLength(CustomerImport.FileNameMax).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(CustomerImport.StatusMax).IsRequired();
+            e.Property(x => x.FileBytes).HasColumnType("bytea");
+            e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
             e.HasOne<Business>()
                 .WithMany()
                 .HasForeignKey(x => x.BusinessId)

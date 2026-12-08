@@ -17,6 +17,9 @@ public interface IApplicationDbContext
 
     DbSet<Customer> Customers { get; }
 
+    /// <summary>Spreadsheet uploads (web customers C4). Server-only; not part of sync.</summary>
+    DbSet<CustomerImport> CustomerImports { get; }
+
     DbSet<MeasurementProfile> MeasurementProfiles { get; }
 
     /// <summary>Read-only use: assignee membership checks (tenant-filtered).</summary>
@@ -80,6 +83,9 @@ public interface IApplicationDbContext
     /// </summary>
     /// <summary>Inside a transaction: row-locks one order (delete vs. a payment being recorded on it).</summary>
     Task LockOrderAsync(string orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>Inside a transaction: one commit or undo of an import runs at a time.</summary>
+    Task LockCustomerImportAsync(string importId, CancellationToken cancellationToken = default);
 
     Task LockForPaymentAsync(string orderId, string paymentId, CancellationToken cancellationToken = default);
 

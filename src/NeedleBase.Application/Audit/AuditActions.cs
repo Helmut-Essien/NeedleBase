@@ -11,6 +11,12 @@ public static class AuditActions
     public const string CustomerUpdated = "customer.updated";
     public const string CustomerDeleted = "customer.deleted";
     public const string CustomerRestored = "customer.restored";
+
+    /// <summary>A spreadsheet of customers was saved (web-customers-plan C4). Count and file name only.</summary>
+    public const string CustomersImported = "customer.imported";
+
+    /// <summary>Customers added by a spreadsheet import were removed again.</summary>
+    public const string CustomersImportUndone = "customer.import_undone";
     public const string MeasurementCreated = "measurement.created";
     public const string MeasurementUpdated = "measurement.updated";
     public const string MeasurementDeleted = "measurement.deleted";
@@ -99,6 +105,8 @@ public static class AuditActions
         CustomerUpdated => "Customer edited",
         CustomerDeleted => "Customer deleted",
         CustomerRestored => "Customer restored",
+        CustomersImported => "Customers imported",
+        CustomersImportUndone => "Import undone",
         MeasurementCreated => "Measurements added",
         MeasurementUpdated => "Measurements edited",
         MeasurementDeleted => "Measurements deleted",
