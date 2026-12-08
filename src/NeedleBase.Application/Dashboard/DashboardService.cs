@@ -102,9 +102,9 @@ public sealed class DashboardService : IDashboardService
         List<MorningSource>? readyRows = null;
         if (officeTools && canManage)
         {
-            // ReadyAtUtc arrives with the staff plan. Until then, oldest modified Ready order is "oldest ready".
+            // Oldest Ready first by ReadyAtUtc (S1); when unset, DateModifiedUtc stands in.
             readyRows = await TakeAsync(
-                orders.Where(o => o.Status == OrderStatus.Ready), MorningSort.Modified, cancellationToken).ConfigureAwait(false);
+                orders.Where(o => o.Status == OrderStatus.Ready), MorningSort.ReadyAt, cancellationToken).ConfigureAwait(false);
         }
 
         IReadOnlyList<TopOwingCustomerDto>? topOwing = null;
@@ -149,11 +149,14 @@ public sealed class DashboardService : IDashboardService
         var joined =
             from o in orders
             join c in _db.Customers.AsNoTracking() on o.CustomerId equals c.Id
-            select new { o.Id, o.DisplayRef, Name = c.Name, o.Status, o.DueDate, o.AssignedToUserId, o.DateModifiedUtc };
+            select new { o.Id, o.DisplayRef, Name = c.Name, o.Status, o.DueDate, o.AssignedToUserId, o.DateModifiedUtc, o.ReadyAtUtc };
         var ordered = sort switch
         {
             MorningSort.Due => joined.OrderBy(x => x.DueDate).ThenBy(x => x.Id),
             MorningSort.Modified => joined.OrderBy(x => x.DateModifiedUtc).ThenBy(x => x.Id),
+            MorningSort.ReadyAt => joined
+                .OrderBy(x => x.ReadyAtUtc ?? x.DateModifiedUtc)
+                .ThenBy(x => x.Id),
             _ => joined.OrderBy(x => x.Name).ThenBy(x => x.Id)
         };
         var rows = await ordered.Take(ListCap).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -190,7 +193,7 @@ public sealed class DashboardService : IDashboardService
                 OrderStatus.IsOverdue(r.Status, r.DueDate, today));
         }).ToList();
 
-    private enum MorningSort { Customer, Due, Modified }
+    private enum MorningSort { Customer, Due, Modified, ReadyAt }
 
     private sealed record MorningSource(
         string Id,

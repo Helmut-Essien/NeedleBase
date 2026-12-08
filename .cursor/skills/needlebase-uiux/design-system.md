@@ -315,6 +315,8 @@ Surfaces, the main-column width, the column counts, the filter field sizes and t
 
 **Customers (designed 7 Dec 2026; C1–C5 built 8 Dec 2026).** Same title row, short filter bar and white table as Orders. Search grows. Sort stays on the bar. "Owes money" and "Has an active order" sit under More filters. The customer page is two columns from 1024px: contact and figures on the left, orders then payments on the right. One column under that. No tabs. Regulars and Import use the same card and the same form, and they are not sidebar items. The full screen notes are in [web-screens.md § Customers](web-screens.md#customers-designed-7-dec-2026).
 
+**Team overview (designed 8 Dec 2026).** Same title row and white cards/table as Regulars. Three section links, not tabs. Right now: cards three-across from 1024px, table under that, cards under 768px. Finished: period on the filter bar, table, CSV beside the title. Workload bars sit under Right now when the plan has office tools. Not a sidebar item. Full notes: [web-screens.md § Team overview](web-screens.md#team-overview-designed-8-dec-2026).
+
 ### Implementing the desktop layout
 
 One slice, after the fittings removal. `site.css` plus the dashboard markup. No new API. The phone, the calendar, job sheets, the optional fitting date on New order, and the weekly email stay as they are.

@@ -617,6 +617,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.DisplayRef).HasMaxLength(Domain.Common.FieldLimits.OrderDisplayRef).IsRequired();
             e.Property(x => x.Status).HasMaxLength(Domain.Common.FieldLimits.OrderStatus).IsRequired();
             e.Property(x => x.AssignedToUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId);
+            e.Property(x => x.ReadyByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId);
             e.Property(x => x.TotalAmount).HasPrecision(18, 2);
             e.Property(x => x.Notes).HasMaxLength(Domain.Common.FieldLimits.Notes);
             e.HasIndex(x => x.BusinessId);
@@ -629,6 +630,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasIndex(x => new { x.BusinessId, x.Status, x.CustomerId }); // who-owes-me grouping (OW1)
             e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.BusinessId, x.AssignedToUserId }); // staff open-work counts + reassignment
+            e.HasIndex(x => new { x.BusinessId, x.ReadyAtUtc }); // staff finished + morning ready list (S1)
             e.HasIndex(x => new { x.DueDate, x.DueEmailSentForDate }); // paid due-email worker
             e.HasOne<Business>()
                 .WithMany()

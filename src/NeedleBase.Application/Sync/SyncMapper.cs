@@ -22,7 +22,10 @@ public static class SyncMapper
     public static SyncOrderDto ToDto(Order o, IEnumerable<OrderLine> lines) =>
         new(o.Id, o.CustomerId, o.DisplayRef, o.Status, o.DueDate, o.FittingDate, o.AssignedToUserId,
             o.TotalAmount, o.Notes, SyncTime.Normalize(o.CreatedAtUtc), SyncTime.Normalize(o.DateModifiedUtc),
-            lines.OrderBy(l => l.SortOrder).Select(ToDto).ToList());
+            lines.OrderBy(l => l.SortOrder).Select(ToDto).ToList(),
+            o.ReadyAtUtc is { } ready ? SyncTime.Normalize(ready) : null,
+            o.CollectedAtUtc is { } collected ? SyncTime.Normalize(collected) : null,
+            o.ReadyByUserId);
 
     public static SyncPaymentDto ToDto(Payment p) =>
         new(p.Id, p.OrderId, p.CustomerId, p.Amount, p.Method, p.Note, SyncTime.Normalize(p.RecordedAtUtc),

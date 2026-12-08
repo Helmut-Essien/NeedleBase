@@ -69,7 +69,11 @@ public sealed record SyncOrderDto(
     string? Notes,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset DateModifiedUtc,
-    IReadOnlyList<SyncOrderLineDto> Lines);
+    IReadOnlyList<SyncOrderLineDto> Lines,
+    // Server-set completion times (staff S1). Pull may send them; push omits/ignores — phones do not store them.
+    DateTimeOffset? ReadyAtUtc = null,
+    DateTimeOffset? CollectedAtUtc = null,
+    string? ReadyByUserId = null);
 
 /// <summary>
 /// A payment. Immutable except for the one-way void; never deleted. Payments sync in their own pull phase after

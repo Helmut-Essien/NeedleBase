@@ -161,4 +161,18 @@ public class RangeReportTests
         Assert.Null(range.Orders.AverageDaysToCollected);
         Assert.Equal(1, range.Orders.Taken);
     }
+
+    [Fact]
+    public void Collected_counts_orders_with_CollectedAtUtc_in_the_range()
+    {
+        var created = At(2026, 11, 2);
+        var collected = At(2026, 11, 10);
+        var range = RangeReportCalculator.Build(
+            new DateOnly(2026, 11, 1),
+            new DateOnly(2026, 11, 30),
+            [new(OrderStatus.Collected, 50m, created, 50m, "o", collected)],
+            []);
+        Assert.Equal(1, range.Orders.Collected);
+        Assert.Equal(8m, range.Orders.AverageDaysToCollected);
+    }
 }

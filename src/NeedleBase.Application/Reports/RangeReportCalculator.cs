@@ -74,6 +74,21 @@ public static class RangeReportCalculator
             previous = Totals(prev, StillOwed(prevTo, orderList, paid));
         }
 
+        var collectedInRange = orderList
+            .Where(o => o.CollectedAtUtc is { } at && In(Day(at), from, to))
+            .ToList();
+        int? collectedCount = null;
+        decimal? averageDays = null;
+        if (collectedInRange.Count > 0)
+        {
+            collectedCount = collectedInRange.Count;
+            averageDays = Math.Round(
+                (decimal)collectedInRange.Average(o =>
+                    Math.Max(0, Day(o.CollectedAtUtc!.Value).DayNumber - Day(o.CreatedAtUtc).DayNumber)),
+                1,
+                MidpointRounding.AwayFromZero);
+        }
+
         return new RangeReportDto(
             from,
             to,
@@ -83,7 +98,7 @@ public static class RangeReportCalculator
             whole.ByMethod,
             whole.ByCategory,
             Garments(from, to, lineList),
-            new OrderStatsDto(whole.OrdersTaken, whole.OrdersTakenValue, whole.Cancelled, null, null),
+            new OrderStatsDto(whole.OrdersTaken, whole.OrdersTakenValue, whole.Cancelled, collectedCount, averageDays),
             previous);
     }
 

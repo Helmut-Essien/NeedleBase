@@ -111,10 +111,31 @@ Destructive and money actions use a Bootstrap confirm modal naming the record an
 
 ## Staff
 
-- Invitations (pending/accepted)  
-- Role assignment with plain-language permission summary  
-- Profiles; order assignment counts  
-- Owner language: “Manager runs the shop day to day. Tailors see work assigned to them.”
+Built today: `/Staff` (Owner) invites, changes roles, turns access off/on and reassigns orders. Owner language stays: “Manager runs the shop day to day. Tailors see work assigned to them.”
+
+## Team overview (designed 8 Dec 2026)
+
+Review work for Owner/Manager. Not a sidebar item. Same desk as Regulars: title row, text links (no tabs), white cards and tables. Phone Staff stays as it is. Copy and fields are in [web-staff-plan.md](../needlebase-plans/web-staff-plan.md). **S1 built 8 Dec 2026** (completion timestamps + backfill). S2–S4 build this page.
+
+**Route and entry.** `/Staff/Overview`. “Team overview” sits beside the Staff title only for Owner or Manager on every paid plan. A Tailor has no link; a direct URL shows “Only the owner or a manager can see the team overview.” A read-only shop can still view. Back link: “Back to staff”.
+
+**Title row.** “Team overview”. Subtitle under the title: “Who is working on what, and what has been finished.” Download CSV sits beside the title only on Finished when there are rows and the plan has office tools. No primary create button.
+
+**Section links (not tabs).** Three links under the title, like Regulars / Not seen lately: **Right now**, **Finished**, **Who can do what**. Query `?view=now` (default), `?view=finished`, `?view=permissions`. `aria-current="page"` on the active link. Starter keeps Finished as a link that opens the Workshop note on that view (same upsell pattern as Regulars on Starter).
+
+**Right now (Starter+).** Everyone currently on the team, plus **Unassigned** first when any active order has no assignee. Per person: name, role, active orders, pieces, overdue count, due this week, next due date (`dd MMM yyyy`). Card text: “{n} active orders · {m} pieces · {o} overdue · Next due {dd MMM yyyy}” (omit “Next due” when none). From **1024px**: cards, three per row. Under 1024px: one table (Person, Role, Active, Pieces, Overdue, Due this week, Next due); under 768px the table becomes cards. Each person (and Unassigned) links to `/Orders` filtered to that assignee. Empty shop: “It's just you for now. Invite staff from the Staff page.” Deactivated people are not on Right now.
+
+**Workload balance (Workshop+ `OfficeTools`, on Right now).** Under the cards/table: one horizontal bar per person of active pieces vs the shop average, with the number on the bar. “Busy” plain text when above 1.5× average; help: “More than one and a half times the team's average.” “Reassign…” opens `/Orders` filtered to that person (bulk assign is already on Orders). Starter: no balance block (Finished/balance need office tools).
+
+**Finished (Workshop+ `OfficeTools`).** Period bar on the filter row: This month (default), Last month, Last 3 months, or Custom (from/to, Accra days, at most 12 months). Apply sits at the end. Table: Person · Ready · Collected · Pieces · On time · Average days. Note under the table: “Counts orders by the person they were assigned to when they became Ready.” When some history is missing: “Figures start from {dd MMM yyyy}.” Former staff appear labelled “(no longer on the team)”. Empty period: “Nobody finished an order in this period.” Starter or no office tools: `_ShowUpsell` Workshop note, no table. CSV: same columns, UTF-8 with BOM, Workshop+.
+
+**Who can do what (Starter+).** Read-only table of Owner, Manager and Tailor permissions, generated from the role rules so it never drifts. No filters. No CSV.
+
+**Out of the page.** Pay, commissions, attendance, time tracking, public ranking, per-person targets. No tabs. No sidebar entry. Phone UI unchanged.
+
+**Print.** Finished prints as the plain document (shop, title, period, table). Right now and permissions may print the visible table; balance bars print their numbers as text. Buttons, links, upsell and the period picker stay off the page.
+
+**Fields the page needs (S1).** `Order.ReadyAtUtc` (set when status becomes Ready; cleared if moved earlier; set again when Ready again), `Order.CollectedAtUtc` (when Collected), `Order.ReadyByUserId` (assignee at Ready — credit for Finished). Server-set; phones ignore on push; pull may carry them as optional. Morning “Ready but not collected” sorts by `ReadyAtUtc` once present.
 
 ---
 
@@ -141,7 +162,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately (C3 built 8 Dec 2026), Import wizard (C5 built 8 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
-| Team overview | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
+| Team overview (designed 8 Dec 2026; S1 timestamps next) | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [Team overview](#team-overview-designed-8-dec-2026) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
 
 ## Web patterns

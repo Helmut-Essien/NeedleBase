@@ -160,8 +160,8 @@ public sealed record GarmentStatDto(string Template, int Pieces, decimal Value)
 }
 
 /// <summary>
-/// Orders in the range. <see cref="Collected"/> and <see cref="AverageDaysToCollected"/> stay null until orders
-/// record when they were collected (<c>CollectedAtUtc</c>, staff plan).
+/// Orders in the range. <see cref="Collected"/> and <see cref="AverageDaysToCollected"/> use
+/// <c>CollectedAtUtc</c> (staff S1); both stay null when no order in the range has that stamp.
 /// </summary>
 public sealed record OrderStatsDto(int Taken, decimal TakenValue, int Cancelled, int? Collected, decimal? AverageDaysToCollected)
 {

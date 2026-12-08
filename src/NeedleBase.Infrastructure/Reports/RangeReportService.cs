@@ -96,7 +96,7 @@ public sealed class RangeReportService
 
         var orderRows = await _db.Orders.AsNoTracking()
             .Where(o => o.BusinessId == businessId && o.CreatedAtUtc < endExclusive)
-            .Select(o => new { o.Id, o.Status, o.TotalAmount, o.CreatedAtUtc, o.DisplayRef, o.CustomerId })
+            .Select(o => new { o.Id, o.Status, o.TotalAmount, o.CreatedAtUtc, o.DisplayRef, o.CustomerId, o.CollectedAtUtc })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var paymentRows = await _db.Payments.AsNoTracking()
             .Where(p => p.BusinessId == businessId && p.RecordedAtUtc < endExclusive)
@@ -116,7 +116,7 @@ public sealed class RangeReportService
         var report = RangeReportCalculator.Build(
             from,
             to,
-            orderRows.Select(o => new ReportOrderRow(o.Status, o.TotalAmount, o.CreatedAtUtc, 0m, o.Id)),
+            orderRows.Select(o => new ReportOrderRow(o.Status, o.TotalAmount, o.CreatedAtUtc, 0m, o.Id, o.CollectedAtUtc)),
             paymentRows.Select(p => new ReportPaymentRow(p.Amount, p.Method, p.RecordedAtUtc, p.IsVoided, p.OrderId)),
             expenseRows.Select(e => new ReportExpenseRow(e.Amount, e.Category, e.SpentOn, e.IsVoided)),
             lines);

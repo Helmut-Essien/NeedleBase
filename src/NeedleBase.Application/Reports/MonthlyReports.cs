@@ -157,8 +157,8 @@ public static class ReportRules
         $"{from.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GH"))} to {to.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GH"))}";
 }
 
-/// <summary>An order created in the report window. <see cref="PaidToDate"/> = all its non-voided payments, any date. <see cref="Id"/> links payments for "still owed at month end".</summary>
-public sealed record ReportOrderRow(string Status, decimal TotalAmount, DateTimeOffset CreatedAtUtc, decimal PaidToDate, string? Id = null);
+/// <summary>An order created in the report window. <see cref="PaidToDate"/> = all its non-voided payments, any date. <see cref="Id"/> links payments for "still owed at month end". <see cref="CollectedAtUtc"/> is staff S1 (optional).</summary>
+public sealed record ReportOrderRow(string Status, decimal TotalAmount, DateTimeOffset CreatedAtUtc, decimal PaidToDate, string? Id = null, DateTimeOffset? CollectedAtUtc = null);
 
 /// <summary>A payment. Voided rows are ignored by the totals; the accountant pack still lists them.</summary>
 public sealed record ReportPaymentRow(decimal Amount, string Method, DateTimeOffset RecordedAtUtc, bool IsVoided = false, string? OrderId = null);
