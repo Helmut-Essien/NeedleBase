@@ -5,10 +5,14 @@
     ViewData["Title"] = "Customers";
 }
 <div class="nb-title-row mb-3">
-    <h1 class="nb-page-title mb-0 me-auto">Customers</h1>
+    <h1 class="nb-page-title mb-0">Customers</h1>
+    @if (Model.CanInsights)
+    {
+        <a class="btn nb-btn-outline" asp-page="/Customers/Insights">Regulars</a>
+    }
     @if (Model.CanCreate)
     {
-        <a class="btn nb-btn-primary" asp-page="/Customers/New">New customer</a>
+        <a class="btn nb-btn-primary ms-auto" asp-page="/Customers/New">New customer</a>
     }
 </div>
 <form method="get" class="nb-filters" role="search" aria-label="Find customers">
@@ -84,7 +88,13 @@
                 @foreach (var c in r.Data)
                 {
                     <tr role="row">
-                        <td role="cell" data-label="Name"><a asp-page="/Customers/Details" asp-route-id="@c.Id"><strong>@c.Name</strong></a></td>
+                        <td role="cell" data-label="Name">
+                            <a asp-page="/Customers/Details" asp-route-id="@c.Id"><strong>@c.Name</strong></a>
+                            @if (c.IsRegular)
+                            {
+                                <span class="nb-meta ms-2">Regular</span>
+                            }
+                        </td>
                         <td role="cell" data-label="Phone"><a href="tel:@c.Phone">@NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(c.Phone)</a></td>
                         <td role="cell" data-label="Last visit" class="d-none d-md-table-cell d-print-table-cell">@(c.LastVisitDisplay ?? "No visit yet.")</td>
                         <td role="cell" data-label="Orders" class="d-none d-md-table-cell d-print-table-cell text-end">@c.OrderCount</td>

@@ -233,7 +233,7 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     {
         var previous = _factory.Api.Customers;
         _factory.Api.Customers = () => ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Customers.CustomerListItemDto>>.Ok(
-            Data.Page([new NeedleBase.Application.Contracts.Customers.CustomerListItemDto("c1", "Efua Mensah", "+233245550123", Data.Modified, LastVisitDate: new DateOnly(2026, 12, 1), OrderCount: 2, Owes: 150m)]));
+            Data.Page([new NeedleBase.Application.Contracts.Customers.CustomerListItemDto("c1", "Efua Mensah", "+233245550123", Data.Modified, LastVisitDate: new DateOnly(2026, 12, 1), OrderCount: 2, Owes: 150m, IsRegular: true)]));
         try
         {
             var (ownerStatus, owner) = await GetAsync("/Customers?owes=true", BusinessRole.Owner);
@@ -245,15 +245,21 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             Assert.Contains(">Has an active order<", owner);
             Assert.Contains("class=\"nb-filters__more\" open", owner);
             Assert.Contains("/Customers/Details/c1", owner);
+            Assert.Contains("/Customers/Insights", owner);
+            Assert.Contains(">Regulars<", owner);
             Assert.Contains("01 Dec 2026", owner);
+            Assert.Contains(">Regular<", owner);
             Assert.Contains("150.00", WebUtility.HtmlDecode(owner));
 
             var (tailorStatus, tailor) = await GetAsync("/Customers?sort=spend&owes=true", BusinessRole.Tailor);
             Assert.Equal(HttpStatusCode.OK, tailorStatus);
             Assert.Contains("Last visit", tailor);
             Assert.DoesNotContain("Owes money", tailor);
+            Assert.DoesNotContain("/Customers/Insights", tailor);
+            Assert.DoesNotContain(">Regulars<", tailor);
             Assert.DoesNotContain("Amount spent", tailor);
             Assert.DoesNotContain("Amount owed", tailor);
+            Assert.Contains(">Regular<", tailor);
             Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
             Assert.DoesNotContain("150.00", tailor);
         }
@@ -294,6 +300,44 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.DoesNotContain("efua@example.test", tailor);
         Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
         Assert.DoesNotContain("150.00", tailor);
+    }
+
+    [Fact]
+    public async Task Regulars_page_renders_for_an_owner_and_refuses_a_tailor()
+    {
+        var (ownerStatus, owner) = await GetAsync("/Customers/Insights", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, ownerStatus);
+        Assert.Contains("<h1 class=\"nb-page-title mb-0\">Regulars</h1>", owner);
+        Assert.Contains("No regulars yet", owner);
+        Assert.Contains("Not seen lately", owner);
+        Assert.Contains("Back to customers", owner);
+        Assert.DoesNotContain("Download CSV", owner);
+
+        var (lapsedStatus, lapsed) = await GetAsync("/Customers/Insights?kind=lapsed&days=30", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, lapsedStatus);
+        Assert.Contains("Everyone has been back in the last 90 days.", lapsed);
+        Assert.Contains("name=\"days\"", lapsed);
+        Assert.Contains(">Apply<", lapsed);
+
+        var (tailorStatus, tailor) = await GetAsync("/Customers/Insights", BusinessRole.Tailor);
+        Assert.Equal(HttpStatusCode.OK, tailorStatus);
+        Assert.Contains("Only the owner or a manager can see regulars.", tailor);
+        Assert.DoesNotContain("Not seen lately", tailor);
+        Assert.DoesNotContain("Office tools aren't on your plan", tailor);
+
+        var previous = _factory.Api.CustomerSummary;
+        _factory.Api.CustomerSummary = id => ApiResult<NeedleBase.Application.Contracts.Customers.CustomerSummaryDto>.Ok(
+            Data.CustomerSummary(id) with { IsRegular = true });
+        try
+        {
+            var (detailStatus, detail) = await GetAsync("/Customers/Details/c1", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, detailStatus);
+            Assert.Contains(">Regular<", detail);
+        }
+        finally
+        {
+            _factory.Api.CustomerSummary = previous;
+        }
     }
 
     [Fact]

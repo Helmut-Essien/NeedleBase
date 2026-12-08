@@ -136,6 +136,24 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken cancellationToken = default) =>
         SendAsync<CustomerSummaryDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(id)}/summary", null, cancellationToken);
 
+    public Task<ApiResult<PaginatedResponse<CustomerInsightRowDto>>> CustomerInsightsAsync(
+        string kind,
+        int? days,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var url = new StringBuilder("api/customers/insights?page=").Append(Math.Max(1, page))
+            .Append("&pageSize=").Append(Math.Clamp(pageSize, 1, PaginationDefaults.MaxPageSize));
+        Append(url, "kind", string.IsNullOrWhiteSpace(kind) ? null : kind.Trim());
+        if (days is { } chosen)
+        {
+            url.Append("&days=").Append(chosen.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return SendAsync<PaginatedResponse<CustomerInsightRowDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
+    }
+
     public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default)
     {
         var url = new StringBuilder("api/customers/phone-matches?phone=").Append(Uri.EscapeDataString(phone.Trim()));

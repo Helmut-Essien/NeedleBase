@@ -132,7 +132,8 @@ public sealed class CustomerService : ICustomerService
             pageRows = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         }
 
-        var items = pageRows.Select(c => ToListItem(c, figures.GetValueOrDefault(c.Id), seeMoney)).ToList();
+        var regularIds = await RegularIdsAsync(pageRows.Select(c => c.Id).ToList(), cancellationToken).ConfigureAwait(false);
+        var items = pageRows.Select(c => ToListItem(c, figures.GetValueOrDefault(c.Id), seeMoney, regularIds.Contains(c.Id))).ToList();
         return CustomerListOutcome.Ok(PaginatedResponse<CustomerListItemDto>.Create(items, total, page, pageSize));
     }
 
@@ -463,6 +464,8 @@ public sealed class CustomerService : ICustomerService
 
         var lastDay = last is { } at ? Accra(at) : (DateOnly?)null;
         var firstDay = first is { } from ? Accra(from) : (DateOnly?)null;
+        var window = CustomerInsightRules.RegularWindowStart(BusinessTime.Today(_clock.UtcNow));
+        var isRegular = orders.Count(o => o.Status != OrderStatus.Cancelled && o.CreatedAtUtc >= window) >= CustomerInsightRules.RegularOrders;
         return new CustomerSummaryDto(
             id,
             firstDay,
@@ -478,7 +481,8 @@ public sealed class CustomerService : ICustomerService
             orders.Count,
             paymentPage,
             seeMoney ? payments.Count : 0,
-            measureRows);
+            measureRows,
+            isRegular);
     }
 
     private async Task<Dictionary<string, Figure>> LoadFiguresAsync(
@@ -568,7 +572,223 @@ public sealed class CustomerService : ICustomerService
         return result;
     }
 
-    private static CustomerListItemDto ToListItem(CustomerRow customer, Figure figure, bool seeMoney) =>
+    public Task<CustomerInsightsOutcome> InsightsAsync(
+        string? kind,
+        int? days,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        InsightsCoreAsync(kind, days, page, pageSize, export: false, maxRows: 0, cancellationToken);
+
+    public Task<CustomerInsightsOutcome> InsightsExportAsync(
+        string? kind,
+        int? days,
+        int maxRows,
+        CancellationToken cancellationToken = default) =>
+        InsightsCoreAsync(kind, days, 1, maxRows, export: true, maxRows, cancellationToken);
+
+    private async Task<CustomerInsightsOutcome> InsightsCoreAsync(
+        string? kind,
+        int? days,
+        int page,
+        int pageSize,
+        bool export,
+        int maxRows,
+        CancellationToken cancellationToken)
+    {
+        EnsureBusiness();
+        if (!PaymentRules.CanManage(_currentUser.Role))
+        {
+            return CustomerInsightsOutcome.Fail(CustomerInsightRules.ForbiddenCode);
+        }
+
+        if (!await _plans.HasOfficeToolsAsync(_currentUser.BusinessId!, cancellationToken).ConfigureAwait(false))
+        {
+            return CustomerInsightsOutcome.Fail(OfficeToolsRules.NotAllowedCode);
+        }
+
+        if (!CustomerInsightRules.TryKind(kind, out var normalized))
+        {
+            return CustomerInsightsOutcome.Fail(RecordErrorMessages.Validation);
+        }
+
+        int? usedDays = null;
+        if (normalized == CustomerInsightRules.Lapsed)
+        {
+            if (!CustomerInsightRules.TryDays(days, out var parsed))
+            {
+                return CustomerInsightsOutcome.Fail(RecordErrorMessages.Validation);
+            }
+
+            usedDays = parsed;
+        }
+
+        var today = BusinessTime.Today(_clock.UtcNow);
+        var picks = await LoadPicksAsync(normalized, today, usedDays, cancellationToken).ConfigureAwait(false);
+        if (export)
+        {
+            var take = Math.Max(1, maxRows);
+            var slice = picks.Take(take).ToList();
+            var rows = await ToInsightRowsAsync(slice, loadConsent: false, cancellationToken).ConfigureAwait(false);
+            return CustomerInsightsOutcome.Export(rows, picks.Count, normalized, usedDays);
+        }
+
+        (page, pageSize) = PaginatedResponse<CustomerInsightRowDto>.Normalize(page, pageSize);
+        var pagePicks = picks.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var pageRows = await ToInsightRowsAsync(pagePicks, loadConsent: true, cancellationToken).ConfigureAwait(false);
+        return CustomerInsightsOutcome.Ok(
+            PaginatedResponse<CustomerInsightRowDto>.Create(pageRows, picks.Count, page, pageSize),
+            normalized,
+            usedDays);
+    }
+
+    private async Task<List<CustomerInsightPick>> LoadPicksAsync(
+        string kind,
+        DateOnly today,
+        int? days,
+        CancellationToken cancellationToken)
+    {
+        var window = CustomerInsightRules.RegularWindowStart(today);
+        var recent = await _db.Orders.AsNoTracking()
+            .Where(o => o.Status != OrderStatus.Cancelled && o.CreatedAtUtc >= window)
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var lifetime = await _db.Orders.AsNoTracking()
+            .Where(o => o.Status != OrderStatus.Cancelled)
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var lastOrders = await _db.Orders.AsNoTracking()
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new { Id = g.Key, Last = g.Max(o => (DateTimeOffset?)o.CreatedAtUtc) })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var pays = await _db.Payments.AsNoTracking()
+            .Where(p => !p.IsVoided)
+            .GroupBy(p => p.CustomerId)
+            .Select(g => new { Id = g.Key, Spend = g.Sum(p => p.Amount), Last = g.Max(p => (DateTimeOffset?)p.RecordedAtUtc) })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var recentMap = recent.ToDictionary(x => x.Id, x => x.Count);
+        var lifetimeMap = lifetime.ToDictionary(x => x.Id, x => x.Count);
+        var lastOrderMap = lastOrders.ToDictionary(x => x.Id, x => x.Last);
+        var payMap = pays.ToDictionary(x => x.Id);
+
+        List<string> ids;
+        if (kind == CustomerInsightRules.Lapsed)
+        {
+            var cut = CustomerInsightRules.LapsedBefore(today, days ?? CustomerInsightRules.DefaultDays);
+            ids = lifetimeMap
+                .Where(kv => kv.Value >= 1)
+                .Select(kv => kv.Key)
+                .Where(id =>
+                {
+                    payMap.TryGetValue(id, out var pay);
+                    lastOrderMap.TryGetValue(id, out var lastOrder);
+                    var last = Later(lastOrder, pay?.Last);
+                    return last is { } at && at < cut;
+                })
+                .ToList();
+        }
+        else
+        {
+            ids = recentMap.Where(kv => kv.Value >= CustomerInsightRules.RegularOrders).Select(kv => kv.Key).ToList();
+        }
+
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var people = await _db.Customers.AsNoTracking()
+            .Where(c => ids.Contains(c.Id))
+            .Select(c => new { c.Id, c.Name, c.Phone })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var inputs = new List<CustomerInsightInput>(people.Count);
+        foreach (var person in people)
+        {
+            payMap.TryGetValue(person.Id, out var pay);
+            lastOrderMap.TryGetValue(person.Id, out var lastOrder);
+            inputs.Add(new CustomerInsightInput(
+                person.Id,
+                person.Name,
+                person.Phone,
+                recentMap.GetValueOrDefault(person.Id),
+                lifetimeMap.GetValueOrDefault(person.Id),
+                Later(lastOrder, pay?.Last),
+                pay?.Spend ?? 0m));
+        }
+
+        return CustomerInsightRules.Select(kind, kind == CustomerInsightRules.Lapsed
+            ? CustomerInsightRules.LapsedBefore(today, days ?? CustomerInsightRules.DefaultDays)
+            : null, inputs);
+    }
+
+    private async Task<List<CustomerInsightRowDto>> ToInsightRowsAsync(
+        IReadOnlyList<CustomerInsightPick> picks,
+        bool loadConsent,
+        CancellationToken cancellationToken)
+    {
+        if (picks.Count == 0)
+        {
+            return [];
+        }
+
+        HashSet<string> agreed = [];
+        if (loadConsent)
+        {
+            var ids = picks.Select(p => p.Id).ToList();
+            var opted = await _db.WhatsAppConsents.AsNoTracking()
+                .Where(w => ids.Contains(w.CustomerId) && w.OptedIn)
+                .Select(w => w.CustomerId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            agreed = opted.ToHashSet(StringComparer.Ordinal);
+        }
+
+        return picks.Select(p =>
+        {
+            var day = p.LastVisit is { } at ? Accra(at) : (DateOnly?)null;
+            return new CustomerInsightRowDto(
+                p.Id,
+                p.Name,
+                p.Phone,
+                p.OrderCount,
+                p.Spend,
+                Money.Format(p.Spend),
+                day,
+                day is { } shown ? Day(shown) : null,
+                agreed.Contains(p.Id));
+        }).ToList();
+    }
+
+    private async Task<HashSet<string>> RegularIdsAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var window = CustomerInsightRules.RegularWindowStart(BusinessTime.Today(_clock.UtcNow));
+        var counts = await _db.Orders.AsNoTracking()
+            .Where(o => ids.Contains(o.CustomerId) && o.Status != OrderStatus.Cancelled && o.CreatedAtUtc >= window)
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return counts
+            .Where(c => c.Count >= CustomerInsightRules.RegularOrders)
+            .Select(c => c.Id)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static CustomerListItemDto ToListItem(CustomerRow customer, Figure figure, bool seeMoney, bool isRegular) =>
         new(
             customer.Id,
             customer.Name,
@@ -577,7 +797,8 @@ public sealed class CustomerService : ICustomerService
             null,
             figure.LastVisit is { } at ? Accra(at) : null,
             figure.OrderCount,
-            seeMoney ? figure.Owes : null);
+            seeMoney ? figure.Owes : null,
+            isRegular);
 
     private static DateTimeOffset? Later(DateTimeOffset? left, DateTimeOffset? right) =>
         left is null ? right : right is null || left >= right ? left : right;

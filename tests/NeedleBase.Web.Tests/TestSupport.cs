@@ -183,6 +183,16 @@ public sealed class FakeApi : INeedleBaseApi
     public Func<string, ApiResult<CustomerSummaryDto>> CustomerSummary { get; set; } = id => ApiResult<CustomerSummaryDto>.Ok(Data.CustomerSummary(id));
     public Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken c = default)
     { Calls.Enqueue("summary:" + id); return Task.FromResult(CustomerSummary(id)); }
+    public (string Kind, int? Days, int Page)? LastInsights { get; private set; }
+    public Func<string, int?, int, ApiResult<PaginatedResponse<CustomerInsightRowDto>>> Insights { get; set; } =
+        (_, _, _) => ApiResult<PaginatedResponse<CustomerInsightRowDto>>.Ok(Data.Page<CustomerInsightRowDto>([]));
+    public Task<ApiResult<PaginatedResponse<CustomerInsightRowDto>>> CustomerInsightsAsync(
+        string kind, int? days, int page, int pageSize, CancellationToken c = default)
+    {
+        Calls.Enqueue("insights:" + kind + ":" + days + ":" + page);
+        LastInsights = (kind, days, page);
+        return Task.FromResult(Insights(kind, days, page));
+    }
     public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken c = default)
     { Calls.Enqueue("phone-matches"); return Task.FromResult(PhoneMatches(phone, excludeId)); }
     public Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken c = default)

@@ -13,7 +13,8 @@ public sealed record CustomerListItemDto(
     string? LocalSyncState = null,
     DateOnly? LastVisitDate = null,
     int OrderCount = 0,
-    decimal? Owes = null)
+    decimal? Owes = null,
+    bool IsRegular = false)
 {
     /// <summary>Device only (never sent by the server): this row's queued sync state, see LocalSyncBadge.</summary>
     public string? SyncBadge => NeedleBase.Application.Common.LocalSyncBadge.Text(LocalSyncState);
@@ -172,7 +173,23 @@ public sealed record CustomerSummaryDto(
     int OrderTotal,
     IReadOnlyList<CustomerSummaryPaymentDto> Payments,
     int PaymentTotal,
-    IReadOnlyList<CustomerSummaryMeasureDto> Measurements);
+    IReadOnlyList<CustomerSummaryMeasureDto> Measurements,
+    bool IsRegular = false);
+
+/// <summary>
+/// One row of Regulars or Not seen lately. Spend is lifetime payments that were not voided.
+/// <see cref="OrderCount"/> is the 12-month count for regulars, and the lifetime count (cancelled left out) for not seen lately.
+/// </summary>
+public sealed record CustomerInsightRowDto(
+    string Id,
+    string Name,
+    string Phone,
+    int OrderCount,
+    decimal Spend,
+    string SpendDisplay,
+    DateOnly? LastVisitDate,
+    string? LastVisitDisplay,
+    bool WhatsAppAgreed);
 
 public sealed record CustomerSummaryOrderDto(
     string Id,

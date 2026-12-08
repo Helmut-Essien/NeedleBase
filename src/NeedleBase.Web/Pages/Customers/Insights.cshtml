@@ -1,0 +1,92 @@
+@page
+@using NeedleBase.Application.Common
+@using NeedleBase.Web.Services
+@model NeedleBase.Web.Pages.Customers.InsightsModel
+@{
+    ViewData["Title"] = "Regulars";
+}
+<a class="nb-back nb-no-print" href="/Customers"><span aria-hidden="true">←</span> Back to customers</a>
+<div class="nb-title-row mb-3">
+    <h1 class="nb-page-title mb-0">Regulars</h1>
+    @if (Model.Result is { Data.Count: > 0 })
+    {
+        <a class="btn nb-btn-outline ms-auto nb-no-print" href="@Model.CsvUrl()">Download CSV</a>
+    }
+</div>
+<partial name="_PageState" model="Model" />
+@if (Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.OfficeTools(User.Role())" />
+}
+@if (Model.PageError is null && !Model.NeedsUpgrade)
+{
+    <p class="d-flex flex-wrap gap-3 mb-3">
+        <a asp-page="/Customers/Insights" aria-current="@(Model.IsRegulars ? "page" : null)">Regulars</a>
+        <a asp-page="/Customers/Insights" asp-route-kind="lapsed" asp-route-days="@Model.SelectedDays" aria-current="@(!Model.IsRegulars ? "page" : null)">Not seen lately</a>
+    </p>
+    @if (!Model.IsRegulars)
+    {
+        <form method="get" class="nb-filters" aria-label="How long since the last visit">
+            <input type="hidden" name="kind" value="lapsed" />
+            <div>
+                <label for="days" class="form-label">Not seen for</label>
+                <select id="days" name="days" class="form-select">
+                    @foreach (var choice in Model.DayChoices)
+                    {
+                        <option value="@choice" selected="@(choice == Model.SelectedDays ? "selected" : null)">@choice days</option>
+                    }
+                </select>
+            </div>
+            <div class="nb-filters__actions">
+                <button type="submit" class="btn nb-btn-primary">Apply</button>
+            </div>
+        </form>
+    }
+}
+@if (Model.Result is { } r)
+{
+    @if (r.Data.Count == 0 && r.TotalCount > 0)
+    {
+        <p class="nb-empty">This page is past the end of the list. <a href="@Model.PageUrl()">Go to the first page</a>.</p>
+    }
+    else if (r.Data.Count == 0)
+    {
+        <p class="nb-empty">@Model.EmptyText</p>
+    }
+    else
+    {
+        <p class="nb-meta nb-no-print">@Model.ShowingText.</p>
+        <table class="table nb-table nb-table--cards" role="table">
+            <caption class="visually-hidden">@(Model.IsRegulars ? "Regulars" : "Not seen lately")</caption>
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th role="columnheader" scope="col">Name</th>
+                    <th role="columnheader" scope="col">Phone</th>
+                    <th role="columnheader" scope="col" class="text-end">Orders</th>
+                    <th role="columnheader" scope="col" class="text-end">Spent</th>
+                    <th role="columnheader" scope="col">Last visit</th>
+                    <th role="columnheader" scope="col">WhatsApp</th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @foreach (var c in r.Data)
+                {
+                    <tr role="row">
+                        <td role="cell" data-label="Name"><a asp-page="/Customers/Details" asp-route-id="@c.Id"><strong>@c.Name</strong></a></td>
+                        <td role="cell" data-label="Phone"><a href="tel:@c.Phone">@CustomerSearchKeys.FormatPhone(c.Phone)</a></td>
+                        <td role="cell" data-label="Orders" class="text-end">@c.OrderCount</td>
+                        <td role="cell" data-label="Spent" class="text-end nb-money">@c.SpendDisplay</td>
+                        <td role="cell" data-label="Last visit">@(c.LastVisitDisplay ?? "No visit yet.")</td>
+                        <td role="cell" data-label="WhatsApp">
+                            @if (Model.WhatsAppHref(c) is { } href)
+                            {
+                                <a href="@href" target="_blank" rel="noopener">WhatsApp</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <partial name="_Pager" model="Model.Pager" />
+    }
+}

@@ -36,6 +36,9 @@ public class IndexModel : AppPageModel
     /// <summary>Owner/Manager on Workshop or Production. Amount spent is a sort only then.</summary>
     public bool CanSpendSort { get; private set; }
 
+    /// <summary>Owner/Manager on Workshop or Production. The Regulars link beside the title. A tailor does not get it.</summary>
+    public bool CanInsights { get; private set; }
+
     /// <summary>Sort sent to the Api. Null means name (the default, omitted from the query).</summary>
     public string? ApiSort { get; private set; }
 
@@ -94,6 +97,7 @@ public class IndexModel : AppPageModel
         CanCreate = WriteAccess.CanWrite(status);
         CanOwes = User.CanSeePayments();
         CanSpendSort = CanOwes && status?.CanOfficeTools == true;
+        CanInsights = CanSpendSort;
 
         if (!CustomerListRules.TryNormalize(Sort, out var sort))
         {

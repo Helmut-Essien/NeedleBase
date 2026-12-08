@@ -58,6 +58,17 @@ public interface INeedleBaseApi
     /// <summary>History for the customer page (C2): figures, newest orders and payments, latest measurement per garment.</summary>
     Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Regulars (<paramref name="kind"/> <c>regulars</c>) or not seen lately (<c>lapsed</c>, <paramref name="days"/> 90, 180 or 365).
+    /// Owner/Manager and office tools.
+    /// </summary>
+    Task<ApiResult<PaginatedResponse<CustomerInsightRowDto>>> CustomerInsightsAsync(
+        string kind,
+        int? days,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Customers with the same number (any formatting), for the non-blocking duplicate warning (WC2).</summary>
     Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default);
 

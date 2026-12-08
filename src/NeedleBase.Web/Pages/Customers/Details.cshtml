@@ -10,7 +10,13 @@
 @if (Model.Customer is { } named)
 {
     <div class="nb-title-row">
-        <h1 class="nb-page-title mb-0 me-auto">@named.Name</h1>
+        <h1 class="nb-page-title mb-0 me-auto">
+            @named.Name
+            @if (Model.Summary?.IsRegular == true)
+            {
+                <span class="nb-meta ms-2">Regular</span>
+            }
+        </h1>
         @if (Model.CanEdit)
         {
             <a class="btn nb-btn-primary" href="/Orders/New?customer=@Uri.EscapeDataString(named.Id)">New order</a>

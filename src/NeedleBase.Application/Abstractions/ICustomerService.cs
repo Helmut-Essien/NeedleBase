@@ -16,6 +16,21 @@ public interface ICustomerService
 
     Task<CustomerSummaryDto?> GetSummaryAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>Regulars or not seen lately, one page. Owner/Manager and office tools.</summary>
+    Task<CustomerInsightsOutcome> InsightsAsync(
+        string? kind,
+        int? days,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>The same list for a CSV: at most <paramref name="maxRows"/> rows, with the real total.</summary>
+    Task<CustomerInsightsOutcome> InsightsExportAsync(
+        string? kind,
+        int? days,
+        int maxRows,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CustomerListItemDto>> FindByPhoneAsync(
         string? phone,
         string? excludeId,
@@ -41,6 +56,27 @@ public sealed record CustomerListOutcome(PaginatedResponse<CustomerListItemDto>?
     public static CustomerListOutcome Ok(PaginatedResponse<CustomerListItemDto> page) => new(page, null);
 
     public static CustomerListOutcome Fail(string code) => new(null, code);
+}
+
+/// <summary>
+/// An insights page or CSV, or a stable error code
+/// (<c>INSIGHTS_FORBIDDEN</c>, <c>OFFICE_TOOLS_NOT_ALLOWED</c>, <c>VALIDATION_FAILED</c>).
+/// </summary>
+public sealed record CustomerInsightsOutcome(
+    PaginatedResponse<CustomerInsightRowDto>? Page,
+    IReadOnlyList<CustomerInsightRowDto>? Rows,
+    int TotalCount,
+    string? ErrorCode,
+    string? Kind,
+    int? Days)
+{
+    public static CustomerInsightsOutcome Ok(PaginatedResponse<CustomerInsightRowDto> page, string kind, int? days) =>
+        new(page, page.Data, page.TotalCount, null, kind, days);
+
+    public static CustomerInsightsOutcome Export(IReadOnlyList<CustomerInsightRowDto> rows, int total, string kind, int? days) =>
+        new(null, rows, total, null, kind, days);
+
+    public static CustomerInsightsOutcome Fail(string code) => new(null, null, 0, code, null, null);
 }
 
 public enum CustomerDeleteResult
