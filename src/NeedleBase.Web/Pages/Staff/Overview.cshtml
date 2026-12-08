@@ -1,0 +1,111 @@
+@page
+@model NeedleBase.Web.Pages.Staff.OverviewModel
+@using NeedleBase.Application.Staff
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = "Team overview";
+}
+<a class="nb-back nb-no-print" href="/Staff"><span aria-hidden="true">←</span> Back to staff</a>
+<div class="nb-title-row mb-2">
+    <h1 class="nb-page-title mb-0">Team overview</h1>
+</div>
+<p class="nb-meta">@StaffTeamRules.Subtitle</p>
+<partial name="_PageState" model="Model" />
+
+@if (Model.PageError is null)
+{
+    <p class="d-flex flex-wrap gap-3 mb-3 nb-no-print">
+        <a asp-page="/Staff/Overview" asp-route-view="now" aria-current="@(Model.IsNow ? "page" : null)">Right now</a>
+        <a asp-page="/Staff/Overview" asp-route-view="finished" aria-current="@(Model.IsFinished ? "page" : null)">Finished</a>
+        <a asp-page="/Staff/Overview" asp-route-view="permissions" aria-current="@(Model.IsPermissions ? "page" : null)">Who can do what</a>
+    </p>
+}
+
+@if (Model.IsFinished && Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.OfficeTools(User.Role())" />
+}
+else if (Model.IsFinished && Model.Loaded)
+{
+    <p class="nb-empty">Finished figures come next. Use Right now to see who has work today.</p>
+}
+
+@if (Model.IsNow && Model.Now is { } now)
+{
+    @if (now.JustYou || now.People.Count == 0)
+    {
+        <p class="nb-empty">@StaffTeamRules.EmptyNow</p>
+    }
+    else
+    {
+        <div class="nb-team-cards nb-no-print">
+            @foreach (var p in now.People)
+            {
+                <a class="nb-team-card" asp-page="/Orders/Index" asp-route-assigned="@Model.AssignedFilter(p)" asp-route-status="open">
+                    <strong>@p.Name</strong>
+                    @if (!string.IsNullOrEmpty(p.Role))
+                    {
+                        <span class="nb-meta">@p.Role</span>
+                    }
+                    <span class="nb-meta">@Model.CardLine(p)</span>
+                </a>
+            }
+        </div>
+        <table class="table nb-table nb-table--cards nb-team-table" role="table">
+            <caption class="visually-hidden">Who has active work right now</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Person</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Active</th>
+                    <th scope="col">Pieces</th>
+                    <th scope="col">Overdue</th>
+                    <th scope="col">Due this week</th>
+                    <th scope="col">Next due</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in now.People)
+                {
+                    <tr>
+                        <td role="cell" data-label="Person">
+                            <a asp-page="/Orders/Index" asp-route-assigned="@Model.AssignedFilter(p)" asp-route-status="open"><strong>@p.Name</strong></a>
+                        </td>
+                        <td role="cell" data-label="Role">@(string.IsNullOrEmpty(p.Role) ? "—" : p.Role)</td>
+                        <td role="cell" data-label="Active">@p.ActiveOrders</td>
+                        <td role="cell" data-label="Pieces">@p.Pieces</td>
+                        <td role="cell" data-label="Overdue">@p.Overdue</td>
+                        <td role="cell" data-label="Due this week">@p.DueThisWeek</td>
+                        <td role="cell" data-label="Next due">@Model.NextDueText(p)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@if (Model.IsPermissions && Model.Permissions is { } perms)
+{
+    <table class="table nb-table" role="table">
+        <caption class="visually-hidden">What each role can do</caption>
+        <thead>
+            <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Manager</th>
+                <th scope="col">Tailor</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in perms.Rows)
+            {
+                <tr>
+                    <th scope="row">@row.Action</th>
+                    <td>@(row.Owner ? "Yes" : "No")</td>
+                    <td>@(row.Manager ? "Yes" : "No")</td>
+                    <td>@(row.Tailor ? "Yes" : "No")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

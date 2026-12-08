@@ -115,7 +115,7 @@ Built today: `/Staff` (Owner) invites, changes roles, turns access off/on and re
 
 ## Team overview (designed 8 Dec 2026)
 
-Review work for Owner/Manager. Not a sidebar item. Same desk as Regulars: title row, text links (no tabs), white cards and tables. Phone Staff stays as it is. Copy and fields are in [web-staff-plan.md](../needlebase-plans/web-staff-plan.md). **S1 built 8 Dec 2026** (completion timestamps + backfill). S2–S4 build this page.
+Review work for Owner/Manager. Not a sidebar item. Same desk as Regulars: title row, text links (no tabs), white cards and tables. Phone Staff stays as it is. Copy and fields are in [web-staff-plan.md](../needlebase-plans/web-staff-plan.md). **S1–S2 built 8 Dec 2026** (completion timestamps + Right now + Who can do what). S3–S4 remain (Finished + balance).
 
 **Route and entry.** `/Staff/Overview`. “Team overview” sits beside the Staff title only for Owner or Manager on every paid plan. A Tailor has no link; a direct URL shows “Only the owner or a manager can see the team overview.” A read-only shop can still view. Back link: “Back to staff”.
 
@@ -162,7 +162,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately (C3 built 8 Dec 2026), Import wizard (C5 built 8 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
-| Team overview (designed 8 Dec 2026; S1 timestamps next) | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [Team overview](#team-overview-designed-8-dec-2026) |
+| Team overview (S1–S2 built 8 Dec 2026; S3–S4 next) | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [Team overview](#team-overview-designed-8-dec-2026) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
 
 ## Web patterns

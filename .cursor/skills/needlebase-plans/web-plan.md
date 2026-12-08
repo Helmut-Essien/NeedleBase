@@ -271,7 +271,7 @@ Write it in the feature plan and in needlebase-uiux: [web-screens.md](../needleb
 | Group | First chunk waits on | What exists today |
 |-------|----------------------|-------------------|
 | Shop display (P6) | The display page and the Settings screen that creates and revokes a display | Bullets in [web-production-plan.md](web-production-plan.md) §1, §3 and §4 |
-| Team overview (S1–S4) | **Designed 8 Dec 2026; S1 built 8 Dec 2026** — S2 next | [web-screens.md § Team overview](../needlebase-uiux/web-screens.md#team-overview-designed-8-dec-2026); [web-staff-plan.md](web-staff-plan.md) |
+| Team overview (S1–S4) | **Designed 8 Dec 2026; S1–S2 built 8 Dec 2026** — S3 Finished next | [web-screens.md § Team overview](../needlebase-uiux/web-screens.md#team-overview-designed-8-dec-2026); [web-staff-plan.md](web-staff-plan.md) |
 | Expenses extras (E1) | The range, CSV and print on the expenses list | The delta in §7.1 of this file |
 | Order photos | The phone order screen and the web order card, before photos chunk 1 | Product decisions in [photos-plan.md](photos-plan.md) §5.5, §6 and §9 |
 
@@ -286,7 +286,7 @@ Write it in the feature plan and in needlebase-uiux: [web-screens.md](../needleb
 | 5 | **Reports range, charts, accountant pack** (R1–R6) — **built 7 Dec 2026** | L | D1 |
 | 6 | **Production calendar, workload, job sheets** (P1–P5) — **built 7 Dec 2026**; shop display P6 later, and only after its screen design | M (+M) | D1; `ReadyAtUtc` from S1 nice-to-have; P6 screen design |
 | 7 | **Customers: details, regulars, import** (C1–C6). **Built 7–8 Dec 2026** (group complete; J11 run; import Privacy/Terms still PROPOSED) | L | D1; owes API (lifetime/balance); WC2 customer form |
-| 8 | **Staff overview** (S1–S4). Screen designed 8 Dec 2026; **S1 built 8 Dec 2026** | M | S2 Right now + permissions next |
+| 8 | **Staff overview** (S1–S4). Screen designed 8 Dec 2026; **S1–S2 built 8 Dec 2026** | M | S3 Finished + CSV next |
 | 9 | **Expenses extras** (E1). Screen design before the code | S | D1, R1, and the expenses screen design |
 | 10 | Docs, journeys J8–J12 (+ J8b), legal (after sign-off) | S | each group |
 

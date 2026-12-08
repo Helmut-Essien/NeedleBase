@@ -10,7 +10,7 @@ description: >-
   (web-plan.md: OfficeTools/ShopDisplay flags, web create forms) decided
   1 Dec 2026; D1–D3, Who owes me, Create on the web, Orders O1–O4, morning view M1–M2
   and reports R1–R6 built; production P1–P5 built (shop display P6 not started);
-  customer screens designed 7 Dec 2026, C1–C6 built (group complete; import Privacy/Terms still PROPOSED); team overview designed 8 Dec 2026, S1 completion timestamps built; S2–S4 and expenses extras not started.
+  customer screens designed 7 Dec 2026, C1–C6 built (group complete; import Privacy/Terms still PROPOSED); team overview designed 8 Dec 2026, S1–S2 built (completion timestamps + Right now + permissions); S3–S4 and expenses extras not started.
   A remaining chunk that shows a screen, or feeds one, gets a thorough UI/UX
   write-up in the skills before any code (web-plan.md, Screen design before a chunk). Privacy/Terms updated 26 November 2026 for customer
   email. Use when talking about Free, Starter, Workshop or Production,
@@ -118,7 +118,7 @@ When the user asks for a remaining chunk that shows a screen, or that adds data 
 
 Already written: the customer list, the customer page, Regulars and Import ([web-screens.md](../needlebase-uiux/web-screens.md)). C1–C6 built 7–8 Dec 2026 (group complete; import Privacy/Terms stay PROPOSED). A gap found while building is filled in the skills before the code.
 
-Team overview designed 8 Dec 2026 (no tabs); S1 may start. Still a product sketch, so the screen is written before the first chunk: shop display (P6), expenses extras (E1), and order photos (before chunk 1).
+Team overview designed 8 Dec 2026 (no tabs); S1–S2 built. Still a product sketch, so the screen is written before the first chunk: shop display (P6), expenses extras (E1), and order photos (before chunk 1).
 
 ## Related
 

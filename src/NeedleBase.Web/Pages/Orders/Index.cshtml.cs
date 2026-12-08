@@ -418,9 +418,12 @@ public class IndexModel : AppPageModel
         MinTotal = MinTotalValue?.ToString(CultureInfo.InvariantCulture);
         MaxTotal = MaxTotalValue?.ToString(CultureInfo.InvariantCulture);
 
-        Assigned = string.Equals(Assigned?.Trim(), "me", StringComparison.OrdinalIgnoreCase)
+        var assignedToken = Assigned?.Trim();
+        Assigned = string.Equals(assignedToken, "me", StringComparison.OrdinalIgnoreCase)
             ? "me"
-            : Staff.FirstOrDefault(s => string.Equals(s.UserId, Assigned?.Trim(), StringComparison.Ordinal))?.UserId;
+            : string.Equals(assignedToken, OrderListQuery.UnassignedAssignee, StringComparison.OrdinalIgnoreCase)
+                ? OrderListQuery.UnassignedAssignee
+                : Staff.FirstOrDefault(s => string.Equals(s.UserId, assignedToken, StringComparison.Ordinal))?.UserId;
 
         if (!ShowBalanceFilter)
         {

@@ -491,6 +491,78 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.DoesNotContain("style=\"", html);
     }
 
+    [Fact]
+    public async Task Team_overview_renders_for_owner_and_refuses_a_tailor()
+    {
+        var previousNow = _factory.Api.StaffNow;
+        _factory.Api.StaffNow = () => ApiResult<StaffNowOverviewDto>.Ok(new StaffNowOverviewDto(
+        [
+            new StaffNowPersonDto(null, "Unassigned", string.Empty, 1, 2, 0, 1, new DateOnly(2026, 12, 10)),
+            new StaffNowPersonDto("u2", "Kofi Boateng", BusinessRole.Tailor, 2, 3, 1, 1, new DateOnly(2026, 12, 9))
+        ], JustYou: false));
+        try
+        {
+            var (ownerStatus, owner) = await GetAsync("/Staff/Overview", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, ownerStatus);
+            Assert.Contains("<h1 class=\"nb-page-title mb-0\">Team overview</h1>", owner);
+            Assert.Contains("Right now", owner);
+            Assert.Contains("Who can do what", owner);
+            Assert.Contains("Back to staff", owner);
+            Assert.Contains("Kofi Boateng", owner);
+            Assert.Contains("Unassigned", owner);
+            Assert.Contains("nb-team-cards", owner);
+            Assert.DoesNotContain("style=\"", owner);
+
+            var (staffStatus, staff) = await GetAsync("/Staff", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, staffStatus);
+            Assert.Contains("/Staff/Overview", staff);
+            Assert.Contains(">Team overview<", staff);
+
+            var (permStatus, perm) = await GetAsync("/Staff/Overview?view=permissions", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, permStatus);
+            Assert.Contains("Invite people and change roles", perm);
+            Assert.Contains(">Owner<", perm);
+
+            var (finishedStatus, finished) = await GetAsync("/Staff/Overview?view=finished", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, finishedStatus);
+            Assert.Contains("Finished figures come next", finished);
+
+            var previousSub = _factory.Api.Subscription;
+            var cache = _factory.Services.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+            _factory.Api.Subscription = () => ApiResult<NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto>.Ok(new()
+            {
+                State = NeedleBase.Application.Licensing.SubscriptionStates.Active,
+                PlanCode = NeedleBase.Application.Licensing.PlanCodes.Starter,
+                PlanDisplayName = "Starter",
+                CanOfficeTools = false
+            });
+            try
+            {
+                cache.Remove("nb-sub:u1");
+                var (starterStatus, starter) = await GetAsync("/Staff/Overview?view=finished", BusinessRole.Owner);
+                Assert.Equal(HttpStatusCode.OK, starterStatus);
+                var starterText = WebUtility.HtmlDecode(starter);
+                Assert.Contains("Office tools aren't on your plan", starterText);
+                Assert.DoesNotContain("Finished figures come next", starterText);
+            }
+            finally
+            {
+                _factory.Api.Subscription = previousSub;
+                cache.Remove("nb-sub:u1");
+            }
+
+            var (tailorStatus, tailor) = await GetAsync("/Staff/Overview", BusinessRole.Tailor);
+            Assert.Equal(HttpStatusCode.OK, tailorStatus);
+            Assert.Contains("Only the owner or a manager can see the team overview.", tailor);
+            Assert.DoesNotContain("Who can do what", tailor);
+            Assert.DoesNotContain("nb-team-cards", tailor);
+        }
+        finally
+        {
+            _factory.Api.StaffNow = previousNow;
+        }
+    }
+
     [Theory]
     [InlineData("/Dashboard")]
     [InlineData("/Production")]

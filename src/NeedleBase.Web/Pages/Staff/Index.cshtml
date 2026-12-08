@@ -6,7 +6,13 @@
 @{
     ViewData["Title"] = "Staff";
 }
-<h1 class="nb-page-title">Staff</h1>
+<div class="nb-title-row mb-2">
+    <h1 class="nb-page-title mb-0">Staff</h1>
+    @if (Model.CanSeeOverview)
+    {
+        <a class="btn nb-btn-outline" asp-page="/Staff/Overview">Team overview</a>
+    }
+</div>
 <p class="nb-meta">Manager runs the shop day to day. Tailors see work assigned to them.</p>
 <partial name="_PageState" model="Model" />
 

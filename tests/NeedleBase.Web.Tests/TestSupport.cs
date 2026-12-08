@@ -46,6 +46,20 @@ public sealed class FakeApi : INeedleBaseApi
     public Func<CreateInvitationRequest, ApiResult<CreatedInvitationDto>>? Invite { get; set; }
     public Func<NeedleBase.Application.Contracts.Auth.ChangePasswordRequest, ApiResult<AuthSessionPayload>>? ChangePassword { get; set; }
     public Task<ApiResult<StaffOverviewDto>> GetStaffAsync(CancellationToken c = default) { Calls.Enqueue("staff"); return Task.FromResult(StaffOverview()); }
+    public Func<ApiResult<StaffNowOverviewDto>> StaffNow { get; set; } = () =>
+        ApiResult<StaffNowOverviewDto>.Ok(new StaffNowOverviewDto([], JustYou: true));
+    public Func<ApiResult<StaffPermissionsDto>> StaffPermissions { get; set; } = () =>
+        ApiResult<StaffPermissionsDto>.Ok(NeedleBase.Application.Staff.StaffTeamRules.Permissions());
+    public Task<ApiResult<StaffNowOverviewDto>> GetStaffOverviewNowAsync(CancellationToken c = default)
+    {
+        Calls.Enqueue("staff-now");
+        return Task.FromResult(StaffNow());
+    }
+    public Task<ApiResult<StaffPermissionsDto>> GetStaffPermissionsAsync(CancellationToken c = default)
+    {
+        Calls.Enqueue("staff-permissions");
+        return Task.FromResult(StaffPermissions());
+    }
     public Task<ApiResult<CreatedInvitationDto>> InviteAsync(CreateInvitationRequest r, CancellationToken c = default) { Calls.Enqueue("invite"); return Task.FromResult(Invite?.Invoke(r) ?? throw new InvalidOperationException("Invite not stubbed")); }
     public Task<ApiResult<bool>> RevokeInviteAsync(string id, CancellationToken c = default) { Calls.Enqueue("revoke:" + id); return Task.FromResult(ApiResult<bool>.Ok(true)); }
     public Task<ApiResult<StaffMemberDto>> ChangeStaffRoleAsync(string userId, string role, CancellationToken c = default) { Calls.Enqueue($"role:{userId}:{role}"); throw new InvalidOperationException("Role not stubbed"); }

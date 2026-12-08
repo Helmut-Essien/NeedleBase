@@ -4,13 +4,14 @@ using Microsoft.EntityFrameworkCore;
 using NeedleBase.Api.Http;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Contracts.Staff;
+using NeedleBase.Application.Staff;
 using NeedleBase.Infrastructure.Persistence;
 
 namespace NeedleBase.Api.Controllers;
 
 /// <summary>
 /// Staff directory (names for assignees, any member) and the Staff screen: Owner/Manager can view; only the Owner
-/// invites, changes roles and turns access off/on.
+/// invites, changes roles and turns access off/on. Team overview (Right now / permissions) is Owner/Manager.
 /// </summary>
 [ApiController]
 [Authorize(Policy = "RequireStaff")]
@@ -21,12 +22,15 @@ public sealed class StaffController : ControllerBase
     private readonly ApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IStaffService _staff;
+    private readonly IStaffTeamOverviewService _team;
 
-    public StaffController(ApplicationDbContext db, ICurrentUser currentUser, IStaffService staff)
+    public StaffController(
+        ApplicationDbContext db, ICurrentUser currentUser, IStaffService staff, IStaffTeamOverviewService team)
     {
         _db = db;
         _currentUser = currentUser;
         _staff = staff;
+        _team = team;
     }
 
     [HttpGet("names")]
@@ -57,6 +61,24 @@ public sealed class StaffController : ControllerBase
         string.IsNullOrEmpty(_currentUser.BusinessId)
             ? ApiProblems.SessionInvalid(HttpContext)
             : Ok(await _staff.GetOverviewAsync(cancellationToken));
+
+    /// <summary>Team overview → Right now (active orders per person + Unassigned). Owner/Manager; every paid plan.</summary>
+    [HttpGet("overview/now")]
+    [Authorize(Policy = "RequireManagerOrOwner")]
+    [ProducesResponseType(typeof(StaffNowOverviewDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> OverviewNow(CancellationToken cancellationToken) =>
+        string.IsNullOrEmpty(_currentUser.BusinessId)
+            ? ApiProblems.SessionInvalid(HttpContext)
+            : Ok(await _team.GetNowAsync(cancellationToken));
+
+    /// <summary>Team overview → Who can do what (static from role rules). Owner/Manager; every paid plan.</summary>
+    [HttpGet("permissions")]
+    [Authorize(Policy = "RequireManagerOrOwner")]
+    [ProducesResponseType(typeof(StaffPermissionsDto), StatusCodes.Status200OK)]
+    public IActionResult Permissions() =>
+        string.IsNullOrEmpty(_currentUser.BusinessId)
+            ? ApiProblems.SessionInvalid(HttpContext)
+            : Ok(_team.GetPermissions());
 
     /// <summary>Creates an invite; the response carries the one-time code to share (it is not stored).</summary>
     [HttpPost("invitations")]

@@ -1,6 +1,6 @@
 # Staff on the web: who does what, orders finished and workload
 
-**Status: plan written 1 Dec 2026; Team overview screen designed 8 Dec 2026; S1 built 8 Dec 2026.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can also create orders and record payments, online-only (§5A, WC1–WC7 built); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 8th group after customers. Orders created and payments recorded on the web are attributed to the signed-in user in the activity log, as on the phone; "finished" figures don't depend on which device made the order. Part of [web-plan.md](web-plan.md). Screen design (no tabs — three links like Regulars) is in [web-screens.md § Team overview](../needlebase-uiux/web-screens.md#team-overview-designed-8-dec-2026). S1 completion timestamps are built; S2–S4 build the overview page.
+**Status: plan written 1 Dec 2026; Team overview screen designed 8 Dec 2026; S1–S2 built 8 Dec 2026.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can also create orders and record payments, online-only (§5A, WC1–WC7 built); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 8th group after customers. Orders created and payments recorded on the web are attributed to the signed-in user in the activity log, as on the phone; "finished" figures don't depend on which device made the order. Part of [web-plan.md](web-plan.md). Screen design (no tabs — three links like Regulars) is in [web-screens.md § Team overview](../needlebase-uiux/web-screens.md#team-overview-designed-8-dec-2026). S1–S2 built; S3–S4 remain.
 
 Why: the web Staff page (Owner) already does invite, role change, deactivate/reactivate and reassign orders — and the phone has the same in More → Staff. What's missing is the *overview*: who has what right now, who finished what, and whether work is spread fairly. That is review work, so it belongs on the big screen.
 
@@ -90,7 +90,7 @@ About two thirds of Ready/Collected rows have a Ready event to backfill; Collect
 ## 8. Chunks
 
 1. **S1 Completion timestamps + backfill** (M). **Built 8 Dec 2026.** `Order.ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` on `SetStatus`; migration `OrderCompletionTimes` + audit backfill; sync pull optional fields (phone ignores); morning ready list sorts by `ReadyAtUtc`; range reports use `CollectedAtUtc` for collected count and average days. Domain + `OrderCompletionApiTests` + RangeReport tests. Dev DB backfill: ~2,329 ReadyAtUtc, ~2,086 CollectedAtUtc; first Ready 22 Oct 2026; ~1,123 Ready/Collected still null (no audit).
-2. **S2 Overview "Right now" + permissions table** (S).
+2. **S2 Overview "Right now" + permissions table** (S). **Built 8 Dec 2026.** `GET api/staff/overview/now`, `GET api/staff/permissions`; `/Staff/Overview` (Right now + Who can do what; Finished link shows Workshop upsell or a short stub until S3); "Team overview" beside Staff title; Orders list accepts `assigned=unassigned`.
 3. **S3 "Finished" + CSV** (M, needs D1).
 4. **S4 Balance + reassign link, docs, J12** (S).
 

@@ -24,6 +24,9 @@ public class IndexModel : AppPageModel
 
     public bool CanManage => User.CanManageStaff();
 
+    /// <summary>Owner/Manager: Team overview link (Right now + permissions on every paid plan).</summary>
+    public bool CanSeeOverview => User.CanSeeStaff();
+
     /// <summary>The just-created invite and its one-time code.</summary>
     public CreatedInvitationDto? NewInvite { get; private set; }
 

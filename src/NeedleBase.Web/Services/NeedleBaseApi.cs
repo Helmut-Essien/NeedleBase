@@ -315,6 +315,12 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<StaffOverviewDto>> GetStaffAsync(CancellationToken cancellationToken = default) =>
         SendAsync<StaffOverviewDto>(HttpMethod.Get, "api/staff", null, cancellationToken);
 
+    public Task<ApiResult<StaffNowOverviewDto>> GetStaffOverviewNowAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<StaffNowOverviewDto>(HttpMethod.Get, "api/staff/overview/now", null, cancellationToken);
+
+    public Task<ApiResult<StaffPermissionsDto>> GetStaffPermissionsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<StaffPermissionsDto>(HttpMethod.Get, "api/staff/permissions", null, cancellationToken);
+
     public Task<ApiResult<CreatedInvitationDto>> InviteAsync(CreateInvitationRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<CreatedInvitationDto>(HttpMethod.Post, "api/staff/invitations", request, cancellationToken);
 

@@ -966,3 +966,16 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 @media (max-width: 1023.98px) {
   .nb-savebar { position: sticky; bottom: 0; background: var(--nb-base); padding: 0.75rem 0; }
 }
+
+/* Team overview → Right now (S2): cards from 1024px; table (→ cards under 768) below that. */
+.nb-team-cards { display: none; }
+.nb-team-card {
+  display: flex; flex-direction: column; gap: 0.25rem;
+  padding: 0.875rem 1rem; border: 1px solid var(--nb-edge); border-radius: 16px;
+  box-shadow: var(--nb-raise); background: var(--nb-surface); color: inherit; text-decoration: none;
+}
+.nb-team-card:hover { border-color: var(--nb-primary-dark, #247A2B); }
+@media (min-width: 1024px) {
+  .nb-team-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .nb-team-table { display: none; }
+}

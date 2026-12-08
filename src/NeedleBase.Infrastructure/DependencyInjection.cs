@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IStaffService, NeedleBase.Infrastructure.Staff.StaffService>();
+        services.AddScoped<NeedleBase.Application.Staff.IStaffTeamOverviewService, NeedleBase.Application.Staff.StaffTeamOverviewService>();
         services.AddSingleton<LoginThrottle>();
         services.AddSingleton<ResetRequestIpCap>();
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
