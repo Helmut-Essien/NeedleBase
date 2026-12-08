@@ -4998,3 +4998,52 @@ No `.cursor/ralph/` directory and no sentinel files were created. Postgres was a
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. No code change in the review. Notes: class B was not measured (no harness), and the pages were rendered in the web test host, not clicked in a live browser. Slice committed `4100450`. This log committed separately. Not pushed. Next chunk: C4 (spreadsheet import), only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C4 import API)
+
+### Snapshot
+Branch `PlanNameCatalogue` at `cbf7b03` when the review started. Working tree was the uncommitted C4 slice (import entity, parser, service, controller, migration, Application/Api tests, skill rules and status). `.vscode` was clean. Postgres `needlebase-postgres-1` was already listening on port 5435. Commit authorized by this Ralph prompt.
+
+```
+ M .cursor/skills/needlebase-plans/web-customers-plan.md
+ M .cursor/skills/needlebase-plans/web-plan.md
+ M .cursor/skills/needlebase-uiux/content-and-states.md
+ M src/NeedleBase.Api/Http/ApiProblems.cs
+ M src/NeedleBase.Application/Abstractions/IApplicationDbContext.cs
+ M src/NeedleBase.Application/Audit/AuditActions.cs
+ M src/NeedleBase.Infrastructure/DependencyInjection.cs
+ M src/NeedleBase.Infrastructure/Persistence/ApplicationDbContext.cs
+?? CustomerImport* service/rules/file/DTOs/controller/entity/tests/migration
+```
+
+After finishing the migration and tests, and fixing the audit action codes, the slice was committed as `d138698`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:27.69) after the audit fix |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. The warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; Domain 116, Application 636, Web 434, Mobile 466, Api 465 (2,117). Import slice: Application 30 + Api 9 |
+| Perf | PASS (class A, measured in Api test) | `Five_thousand_row_commit_finishes_under_thirty_seconds` passed inside the Api suite (full import filter suite 7 s). `find . -iname '*Bench*'` empty |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `CustomerImportService` commit/undo/validate; ran Api import tests | P1: audit codes `customers.*` failed `AuditMaskTests` | One transaction for commit; second commit returns stored result (`CustomerImportService.cs:189-197`). Undo twice is idempotent (Api test) |
+| 2 Edge cases | PASS | Application CSV/xlsx/1252/ɛ tests; size codes | — | Empty → `IMPORT_EMPTY`; >5,000 → `IMPORT_TOO_BIG`; `.xls` → `IMPORT_FILE_TYPE` (`CustomerImportRulesTests`) |
+| 3 Security | PASS | Grep sync stamp + AuditCapture; Api tailor/other-shop/read-only tests; `CleanFileName` | — | `CustomerImport` not in sync list (`ApplicationDbContext.cs:737`). No AuditCapture case for imports. `Path.GetFileName` strips paths (`CustomerImportRules.cs:197`). Consent rows stay null (Api round-trip test) |
+| 4 Senior | PASS | Migration `20261208100506_CustomerImports`; DI registration; status skills | P1 fixed as above | Migration creates `CustomerImports` with tenant FK and index. No new NuGet package |
+| 5 UI | N/A | `git diff` / file list — no Razor or MAUI files in the slice | — | Import page remains C5 (`web-screens.md:71` still "not built") |
+
+### Findings
+- **Fixed (P1):** `customers.imported` / `customers.import_undone` did not match Activity group prefix `customer.` (`AuditMaskTests.EveryActionHasAGroup_AndADisplayName`). Renamed to `customer.imported` / `customer.import_undone` (`AuditActions.cs`) and updated the customers plan. Evidence: Application tests then PASS (636).
+- **Fixed (test integrity):** read-only test lapsed a keyless shop (never locks). Attach a licence before lapse (`CustomerImportApiTests.AttachPlanAsync`). Undo keep-test scoped Ama by `BusinessId`.
+- **Dismissed:** zip/xlsx reader only covers the first sheet with shared/inline/cached values. Documented in Import rules; formulas are not run. Corrupt files use `IMPORT_FILE_TYPE`.
+- **Recorded (P3):** no live browser — C4 has no new page. Wizard is C5.
+- **Out of scope:** Import wizard UI (C5), legal wording (C6), shop display P6, photos.
+
+### Teardown
+No `.cursor/ralph/` directory and no sentinel files were created. Postgres was already running; this run did not start or stop it. Backups: `~/.cache/needlebase-ci/backups/c4-import-20261208-095333`, `c4-import-fix-20261208-101408`, `c4-review-20261208-101941`. Slice committed `d138698`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Perf class A measured by the 5,000-row Api test. Notes: no browser (no page in C4); xlsx reader is first-sheet only by design. Next chunk: C5 (import wizard), only when the user asks.
