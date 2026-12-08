@@ -48,12 +48,20 @@ public sealed class FakeApi : INeedleBaseApi
     public Task<ApiResult<StaffOverviewDto>> GetStaffAsync(CancellationToken c = default) { Calls.Enqueue("staff"); return Task.FromResult(StaffOverview()); }
     public Func<ApiResult<StaffNowOverviewDto>> StaffNow { get; set; } = () =>
         ApiResult<StaffNowOverviewDto>.Ok(new StaffNowOverviewDto([], JustYou: true));
+    public Func<DateOnly, DateOnly, ApiResult<StaffFinishedOverviewDto>> StaffFinished { get; set; } =
+        (from, to) => ApiResult<StaffFinishedOverviewDto>.Ok(new StaffFinishedOverviewDto([], from, to, null));
     public Func<ApiResult<StaffPermissionsDto>> StaffPermissions { get; set; } = () =>
         ApiResult<StaffPermissionsDto>.Ok(NeedleBase.Application.Staff.StaffTeamRules.Permissions());
     public Task<ApiResult<StaffNowOverviewDto>> GetStaffOverviewNowAsync(CancellationToken c = default)
     {
         Calls.Enqueue("staff-now");
         return Task.FromResult(StaffNow());
+    }
+    public Task<ApiResult<StaffFinishedOverviewDto>> GetStaffOverviewFinishedAsync(
+        DateOnly from, DateOnly to, CancellationToken c = default)
+    {
+        Calls.Enqueue($"staff-finished:{from:yyyy-MM-dd}:{to:yyyy-MM-dd}");
+        return Task.FromResult(StaffFinished(from, to));
     }
     public Task<ApiResult<StaffPermissionsDto>> GetStaffPermissionsAsync(CancellationToken c = default)
     {

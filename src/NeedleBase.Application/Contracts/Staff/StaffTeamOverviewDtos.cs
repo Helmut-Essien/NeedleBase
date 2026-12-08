@@ -22,3 +22,29 @@ public sealed record StaffPermissionRowDto(string Action, bool Owner, bool Manag
 
 /// <summary>Static permissions table for Team overview.</summary>
 public sealed record StaffPermissionsDto(IReadOnlyList<StaffPermissionRowDto> Rows);
+
+/// <summary>
+/// One person on Team overview → Finished for a period. <see cref="OnTimeEligible"/> is Ready orders
+/// that had a due date; <see cref="OnTimeCount"/> were Ready on or before that date.
+/// </summary>
+public sealed record StaffFinishedPersonDto(
+    string? UserId,
+    string Name,
+    string Role,
+    bool IsFormer,
+    int Ready,
+    int Collected,
+    int Pieces,
+    int OnTimeCount,
+    int OnTimeEligible,
+    double? AverageDays);
+
+/// <summary>
+/// Finished figures for Accra dates <see cref="From"/>–<see cref="To"/> inclusive.
+/// <see cref="FiguresStartDate"/> is the earliest Ready on record (null when none yet).
+/// </summary>
+public sealed record StaffFinishedOverviewDto(
+    IReadOnlyList<StaffFinishedPersonDto> People,
+    DateOnly From,
+    DateOnly To,
+    DateOnly? FiguresStartDate);

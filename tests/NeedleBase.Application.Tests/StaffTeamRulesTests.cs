@@ -65,4 +65,43 @@ public class StaffTeamRulesTests
         Assert.Contains("Next due 10 Dec 2026", StaffTeamRules.CardLine(withDue));
         Assert.DoesNotContain("Next due", StaffTeamRules.CardLine(without));
     }
+
+    [Fact]
+    public void Finished_presets_and_custom_max_12_months()
+    {
+        var today = new DateOnly(2026, 12, 8);
+        Assert.True(StaffTeamRules.TryResolveFinishedPeriod(
+            StaffTeamRules.PresetThisMonth, null, null, today, out var preset, out var from, out var to));
+        Assert.Equal(StaffTeamRules.PresetThisMonth, preset);
+        Assert.Equal(new DateOnly(2026, 12, 1), from);
+        Assert.Equal(today, to);
+
+        Assert.True(StaffTeamRules.TryResolveFinishedPeriod(
+            StaffTeamRules.PresetLast3Months, null, null, today, out _, out from, out to));
+        Assert.Equal(new DateOnly(2026, 10, 1), from);
+        Assert.Equal(today, to);
+
+        Assert.True(StaffTeamRules.TryResolveFinishedPeriod(
+            StaffTeamRules.PresetCustom, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 1), today, out _, out from, out to));
+        Assert.Equal(new DateOnly(2026, 1, 1), from);
+        Assert.Equal(new DateOnly(2026, 12, 1), to);
+
+        Assert.False(StaffTeamRules.TryResolveFinishedPeriod(
+            StaffTeamRules.PresetCustom, new DateOnly(2024, 1, 1), new DateOnly(2025, 2, 1), today, out _, out _, out _));
+    }
+
+    [Fact]
+    public void Finished_display_helpers()
+    {
+        var row = new NeedleBase.Application.Contracts.Staff.StaffFinishedPersonDto(
+            "u1", "Kofi Boateng", BusinessRole.Tailor, true, 2, 1, 3, 1, 2, 4.5);
+        Assert.Equal($"Kofi Boateng {StaffTeamRules.FormerLabel}", StaffTeamRules.PersonLabel(row));
+        Assert.Equal("50%", StaffTeamRules.OnTimeDisplay(row));
+        Assert.Equal("4.5", StaffTeamRules.AverageDaysDisplay(row));
+        Assert.Equal("—", StaffTeamRules.OnTimeDisplay(row with { OnTimeEligible = 0 }));
+        Assert.Equal("Figures start from 22 Oct 2026.", StaffTeamRules.FiguresStartNote(new DateOnly(2026, 10, 22)));
+        Assert.Equal(
+            ReportRules.RangeLabel(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)),
+            StaffTeamRules.PeriodLabel(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)));
+    }
 }

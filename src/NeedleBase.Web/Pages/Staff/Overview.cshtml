@@ -8,6 +8,10 @@
 <a class="nb-back nb-no-print" href="/Staff"><span aria-hidden="true">←</span> Back to staff</a>
 <div class="nb-title-row mb-2">
     <h1 class="nb-page-title mb-0">Team overview</h1>
+    @if (Model.IsFinished && Model.Finished is { People.Count: > 0 })
+    {
+        <a class="btn btn-sm nb-btn-outline ms-auto nb-no-print" href="@Model.CsvUrl()">Download CSV</a>
+    }
 </div>
 <p class="nb-meta">@StaffTeamRules.Subtitle</p>
 <partial name="_PageState" model="Model" />
@@ -27,7 +31,85 @@
 }
 else if (Model.IsFinished && Model.Loaded)
 {
-    <p class="nb-empty">Finished figures come next. Use Right now to see who has work today.</p>
+    @if (Model.RangeError is { } rangeError)
+    {
+        <p class="alert alert-danger nb-no-print" role="alert">@rangeError</p>
+    }
+    <form method="get" class="nb-section d-flex flex-wrap align-items-end gap-2 nb-no-print" role="search">
+        <input type="hidden" name="view" value="finished" />
+        <div>
+            <label class="form-label" for="preset">Period</label>
+            <select class="form-select" id="preset" name="preset">
+                @foreach (var option in StaffTeamRules.FinishedPresets)
+                {
+                    if (Model.FinishedPreset == option.Value)
+                    {
+                        <option value="@option.Value" selected>@option.Label</option>
+                    }
+                    else
+                    {
+                        <option value="@option.Value">@option.Label</option>
+                    }
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="from">From</label>
+            <input class="form-control" type="date" id="from" name="from" value="@Model.FinishedFrom" />
+        </div>
+        <div>
+            <label class="form-label" for="to">To</label>
+            <input class="form-control" type="date" id="to" name="to" value="@Model.FinishedTo" />
+        </div>
+        <button class="btn nb-btn-outline" type="submit">Apply</button>
+    </form>
+
+    @if (Model.PeriodLabel is { } period)
+    {
+        <p class="nb-section-title">@period</p>
+    }
+
+    @if (Model.Finished is { } finished)
+    {
+        @if (finished.People.Count == 0)
+        {
+            <p class="nb-empty">@StaffTeamRules.EmptyFinished</p>
+        }
+        else
+        {
+            <table class="table nb-table nb-table--cards nb-print-clean" role="table">
+                <caption class="visually-hidden">Orders finished in this period</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Person</th>
+                        <th scope="col">Ready</th>
+                        <th scope="col">Collected</th>
+                        <th scope="col">Pieces</th>
+                        <th scope="col">On time</th>
+                        <th scope="col">Average days</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in finished.People)
+                    {
+                        <tr>
+                            <td role="cell" data-label="Person"><strong>@Model.PersonLabel(p)</strong></td>
+                            <td role="cell" data-label="Ready">@p.Ready</td>
+                            <td role="cell" data-label="Collected">@p.Collected</td>
+                            <td role="cell" data-label="Pieces">@p.Pieces</td>
+                            <td role="cell" data-label="On time">@Model.FinishedOnTime(p)</td>
+                            <td role="cell" data-label="Average days">@Model.FinishedAverageDays(p)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="nb-meta">@StaffTeamRules.CreditNote</p>
+            @if (Model.FiguresNote is { } figures)
+            {
+                <p class="nb-meta">@figures</p>
+            }
+        }
+    }
 }
 
 @if (Model.IsNow && Model.Now is { } now)

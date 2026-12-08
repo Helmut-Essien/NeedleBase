@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Staff;
+using NeedleBase.Application.Licensing;
 using NeedleBase.Domain.Enums;
 
 namespace NeedleBase.Application.Staff;
@@ -13,18 +14,39 @@ public interface IStaffTeamOverviewService
 
     /// <summary>Static Who can do what table (no database).</summary>
     StaffPermissionsDto GetPermissions();
+
+    /// <summary>
+    /// Finished figures for Accra <paramref name="from"/>–<paramref name="to"/> inclusive (Workshop+).
+    /// Error codes: <see cref="OfficeToolsRules.NotAllowedCode"/>, <see cref="StaffTeamRules.RangeInvalidCode"/>.
+    /// </summary>
+    Task<StaffFinishedCall> GetFinishedAsync(
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken = default);
 }
 
-/// <summary>Team overview → Right now (S2). Tenant-filtered; deactivated members are omitted.</summary>
+/// <summary>Finished overview result, or a stable error code.</summary>
+public sealed record StaffFinishedCall(string? ErrorCode, StaffFinishedOverviewDto? Overview)
+{
+    public static StaffFinishedCall Ok(StaffFinishedOverviewDto overview) => new(null, overview);
+    public static StaffFinishedCall Fail(string code) => new(code, null);
+}
+
+/// <summary>Team overview → Right now and Finished (S2–S3). Tenant-filtered.</summary>
 public sealed class StaffTeamOverviewService : IStaffTeamOverviewService
 {
     private readonly IApplicationDbContext _db;
     private readonly IClock _clock;
+    private readonly IPlanAccess _plans;
+    private readonly ICurrentUser _currentUser;
 
-    public StaffTeamOverviewService(IApplicationDbContext db, IClock clock)
+    public StaffTeamOverviewService(
+        IApplicationDbContext db, IClock clock, IPlanAccess plans, ICurrentUser currentUser)
     {
         _db = db;
         _clock = clock;
+        _plans = plans;
+        _currentUser = currentUser;
     }
 
     public StaffPermissionsDto GetPermissions() => StaffTeamRules.Permissions();
@@ -79,6 +101,140 @@ public sealed class StaffTeamOverviewService : IStaffTeamOverviewService
         return new StaffNowOverviewDto(justYou ? [] : people, justYou);
     }
 
+    public async Task<StaffFinishedCall> GetFinishedAsync(
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(_currentUser.BusinessId))
+        {
+            return StaffFinishedCall.Fail(StaffTeamRules.RangeInvalidCode);
+        }
+
+        if (!await _plans.HasOfficeToolsAsync(_currentUser.BusinessId, cancellationToken).ConfigureAwait(false))
+        {
+            return StaffFinishedCall.Fail(OfficeToolsRules.NotAllowedCode);
+        }
+
+        var today = BusinessTime.Today(_clock.UtcNow);
+        // No dates → this Accra month; otherwise both ends required (custom ≤ 12 months).
+        var preset = from is null && to is null ? StaffTeamRules.PresetThisMonth : StaffTeamRules.PresetCustom;
+        if (!StaffTeamRules.TryResolveFinishedPeriod(preset, from, to, today, out _, out var rangeFrom, out var rangeTo))
+        {
+            return StaffFinishedCall.Fail(StaffTeamRules.RangeInvalidCode);
+        }
+
+        var (fromUtc, toUtc) = FilterDates.UtcWindow(rangeFrom, rangeTo);
+
+        var readyRows = await _db.Orders.AsNoTracking()
+            .Where(o => o.ReadyAtUtc != null && o.ReadyAtUtc >= fromUtc && o.ReadyAtUtc < toUtc)
+            .Select(o => new ReadyRow(o.Id, o.ReadyByUserId, o.ReadyAtUtc!.Value, o.CreatedAtUtc, o.DueDate))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var collectedByUser = await _db.Orders.AsNoTracking()
+            .Where(o => o.CollectedAtUtc != null && o.CollectedAtUtc >= fromUtc && o.CollectedAtUtc < toUtc)
+            .GroupBy(o => o.ReadyByUserId ?? string.Empty)
+            .Select(g => new { UserId = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var figuresStartUtc = await _db.Orders.AsNoTracking()
+            .Where(o => o.ReadyAtUtc != null)
+            .OrderBy(o => o.ReadyAtUtc)
+            .Select(o => o.ReadyAtUtc)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        DateOnly? figuresStart = figuresStartUtc is { } first
+            ? DateOnly.FromDateTime(BusinessTime.ToLocal(first).DateTime)
+            : null;
+
+        var piecesByOrder = await PiecesAsync(readyRows.Select(r => r.Id).ToList(), cancellationToken)
+            .ConfigureAwait(false);
+
+        var collectedMap = collectedByUser.ToDictionary(x => x.UserId, x => x.Count, StringComparer.Ordinal);
+
+        var userIds = readyRows.Select(r => r.ReadyByUserId)
+            .Concat(collectedByUser.Select(c => string.IsNullOrEmpty(c.UserId) ? null : c.UserId))
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Cast<string>()
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var memberships = await _db.StaffMemberships.AsNoTracking()
+            .Where(m => userIds.Contains(m.UserId))
+            .Select(m => new { m.UserId, m.Role, m.IsActive })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var membershipById = memberships.ToDictionary(m => m.UserId, StringComparer.Ordinal);
+        var names = await _db.MemberNamesAsync(userIds, cancellationToken).ConfigureAwait(false);
+
+        var readyByUser = readyRows
+            .GroupBy(r => r.ReadyByUserId ?? string.Empty, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+        var keys = readyByUser.Keys
+            .Concat(collectedMap.Keys)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var people = new List<StaffFinishedPersonDto>(keys.Count);
+        foreach (var key in keys)
+        {
+            readyByUser.TryGetValue(key, out var ready);
+            ready ??= [];
+            collectedMap.TryGetValue(key, out var collected);
+
+            var pieces = 0;
+            var onTime = 0;
+            var eligible = 0;
+            double daySum = 0;
+            foreach (var row in ready)
+            {
+                pieces += piecesByOrder.GetValueOrDefault(row.Id);
+                daySum += (row.ReadyAtUtc - row.CreatedAtUtc).TotalDays;
+                if (row.DueDate is { } due)
+                {
+                    eligible++;
+                    var readyDay = DateOnly.FromDateTime(BusinessTime.ToLocal(row.ReadyAtUtc).DateTime);
+                    if (readyDay <= due)
+                    {
+                        onTime++;
+                    }
+                }
+            }
+
+            double? averageDays = ready.Count > 0
+                ? Math.Round(daySum / ready.Count, 1, MidpointRounding.AwayFromZero)
+                : null;
+
+            if (string.IsNullOrEmpty(key))
+            {
+                people.Add(new StaffFinishedPersonDto(
+                    null, StaffTeamRules.UnassignedName, string.Empty, false,
+                    ready.Count, collected, pieces, onTime, eligible, averageDays));
+                continue;
+            }
+
+            membershipById.TryGetValue(key, out var membership);
+            var isFormer = membership is null || !membership.IsActive;
+            var role = membership?.Role ?? string.Empty;
+            var name = names.TryGetValue(key, out var display) && display.Length > 0
+                ? display
+                : "Team member";
+            people.Add(new StaffFinishedPersonDto(
+                key, name, role, isFormer,
+                ready.Count, collected, pieces, onTime, eligible, averageDays));
+        }
+
+        people = people
+            .OrderBy(p => p.UserId is null ? 0 : 1)
+            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return StaffFinishedCall.Ok(new StaffFinishedOverviewDto(people, rangeFrom, rangeTo, figuresStart));
+    }
+
     private static StaffNowPersonDto ToPerson(
         string? userId,
         string name,
@@ -119,6 +275,9 @@ public sealed class StaffTeamOverviewService : IStaffTeamOverviewService
     }
 
     private sealed record OpenOrder(string Id, string? AssignedToUserId, DateOnly? DueDate);
+
+    private sealed record ReadyRow(
+        string Id, string? ReadyByUserId, DateTimeOffset ReadyAtUtc, DateTimeOffset CreatedAtUtc, DateOnly? DueDate);
 
     private async Task<Dictionary<string, int>> PiecesAsync(IReadOnlyList<string> orderIds, CancellationToken cancellationToken)
     {

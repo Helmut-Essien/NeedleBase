@@ -523,9 +523,30 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             Assert.Contains("Invite people and change roles", perm);
             Assert.Contains(">Owner<", perm);
 
-            var (finishedStatus, finished) = await GetAsync("/Staff/Overview?view=finished", BusinessRole.Owner);
-            Assert.Equal(HttpStatusCode.OK, finishedStatus);
-            Assert.Contains("Finished figures come next", finished);
+            var previousFinished = _factory.Api.StaffFinished;
+            _factory.Api.StaffFinished = (from, to) => ApiResult<StaffFinishedOverviewDto>.Ok(new StaffFinishedOverviewDto(
+            [
+                new StaffFinishedPersonDto("u2", "Kofi Boateng", BusinessRole.Tailor, false, 2, 1, 3, 1, 2, 4.5),
+                new StaffFinishedPersonDto("u3", "Akua Mensah", BusinessRole.Tailor, true, 1, 1, 1, 1, 1, 2)
+            ], from, to, new DateOnly(2026, 10, 22)));
+            try
+            {
+                var (finishedStatus, finished) = await GetAsync("/Staff/Overview?view=finished", BusinessRole.Owner);
+                Assert.Equal(HttpStatusCode.OK, finishedStatus);
+                Assert.Contains("Download CSV", finished);
+                Assert.Contains("Kofi Boateng", finished);
+                Assert.Contains("(no longer on the team)", finished);
+                Assert.Contains("Counts orders by the person they were assigned to when they became Ready.", finished);
+                Assert.Contains("Figures start from 22 Oct 2026.", finished);
+                Assert.Contains("name=\"preset\"", finished);
+                Assert.Contains("nb-print-clean", finished);
+                Assert.Contains("nb-section-title", finished);
+                Assert.DoesNotContain("Finished figures come next", finished);
+            }
+            finally
+            {
+                _factory.Api.StaffFinished = previousFinished;
+            }
 
             var previousSub = _factory.Api.Subscription;
             var cache = _factory.Services.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
@@ -543,7 +564,7 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
                 Assert.Equal(HttpStatusCode.OK, starterStatus);
                 var starterText = WebUtility.HtmlDecode(starter);
                 Assert.Contains("Office tools aren't on your plan", starterText);
-                Assert.DoesNotContain("Finished figures come next", starterText);
+                Assert.DoesNotContain("Download CSV", starterText);
             }
             finally
             {

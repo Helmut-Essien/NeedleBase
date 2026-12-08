@@ -318,6 +318,16 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<StaffNowOverviewDto>> GetStaffOverviewNowAsync(CancellationToken cancellationToken = default) =>
         SendAsync<StaffNowOverviewDto>(HttpMethod.Get, "api/staff/overview/now", null, cancellationToken);
 
+    public Task<ApiResult<StaffFinishedOverviewDto>> GetStaffOverviewFinishedAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var path = "api/staff/overview/finished?from="
+            + from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            + "&to="
+            + to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return SendAsync<StaffFinishedOverviewDto>(HttpMethod.Get, path, null, cancellationToken);
+    }
+
     public Task<ApiResult<StaffPermissionsDto>> GetStaffPermissionsAsync(CancellationToken cancellationToken = default) =>
         SendAsync<StaffPermissionsDto>(HttpMethod.Get, "api/staff/permissions", null, cancellationToken);
 

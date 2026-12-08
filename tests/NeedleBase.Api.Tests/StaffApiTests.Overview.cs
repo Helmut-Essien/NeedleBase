@@ -1,15 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Customers;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Contracts.Staff;
+using NeedleBase.Application.Licensing;
+using NeedleBase.Application.Reports;
 using NeedleBase.Application.Staff;
 using NeedleBase.Domain.Enums;
 
 namespace NeedleBase.Api.Tests;
 
-/// <summary>Staff S2: Team overview Right now + permissions.</summary>
+/// <summary>Staff S2–S3: Team overview Right now, permissions, Finished + CSV.</summary>
 public sealed partial class StaffApiTests
 {
     [Fact]
@@ -90,7 +93,93 @@ public sealed partial class StaffApiTests
         Assert.Contains(dto.Rows, r => r.Action == "See and record payments" && r.Owner && r.Manager && !r.Tailor);
     }
 
-    private async Task CreateOrderWithDueAsync(string token, string? assignee, DateOnly? due, int quantity)
+    [Fact]
+    public async Task Overview_finished_credits_ready_by_and_labels_former_staff()
+    {
+        var owner = await RegisterAsync("s3fin");
+        var (kofiId, _) = await AddMemberAsync(owner.Token, BusinessRole.Tailor);
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+        var due = today.AddDays(7);
+
+        var onTimeId = await CreateOrderWithDueAsync(owner.Token, kofiId, due, quantity: 2);
+        var lateId = await CreateOrderWithDueAsync(owner.Token, kofiId, today.AddDays(-1), quantity: 1);
+        Assert.Equal(HttpStatusCode.OK, await SetStatusAsync(owner.Token, onTimeId, OrderStatus.Ready));
+        Assert.Equal(HttpStatusCode.OK, await SetStatusAsync(owner.Token, lateId, OrderStatus.Ready));
+        Assert.Equal(HttpStatusCode.OK, await SetStatusAsync(owner.Token, onTimeId, OrderStatus.Collected));
+
+        await AssertStatus(HttpStatusCode.OK, HttpMethod.Post, $"/api/staff/{kofiId}/deactivate", owner.Token);
+
+        var from = FilterDates.Format(ReportRules.FirstOfMonth(today));
+        var to = FilterDates.Format(today);
+        using var response = await SendAsync(HttpMethod.Get, $"/api/staff/overview/finished?from={from}&to={to}", owner.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = (await response.Content.ReadFromJsonAsync<StaffFinishedOverviewDto>(JsonOptions))!;
+        var kofi = Assert.Single(dto.People, p => p.UserId == kofiId);
+        Assert.True(kofi.IsFormer);
+        Assert.Equal(2, kofi.Ready);
+        Assert.Equal(1, kofi.Collected);
+        Assert.Equal(3, kofi.Pieces);
+        Assert.Equal(1, kofi.OnTimeCount);
+        Assert.Equal(2, kofi.OnTimeEligible);
+        Assert.NotNull(dto.FiguresStartDate);
+    }
+
+    [Fact]
+    public async Task Overview_finished_forbids_starter_and_tailor_and_csv_lists_former_label()
+    {
+        var owner = await RegisterAsync("s3csv");
+        var (kofiId, tailor) = await AddMemberAsync(owner.Token, BusinessRole.Tailor);
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+        var orderId = await CreateOrderWithDueAsync(owner.Token, kofiId, today.AddDays(3), quantity: 1);
+        Assert.Equal(HttpStatusCode.OK, await SetStatusAsync(owner.Token, orderId, OrderStatus.Ready));
+
+        await AssertStatus(HttpStatusCode.Forbidden, HttpMethod.Get, "/api/staff/overview/finished", tailor.AccessToken!);
+
+        await AssertStatus(HttpStatusCode.OK, HttpMethod.Post, $"/api/staff/{kofiId}/deactivate", owner.Token);
+
+        await SetPlanAsync(owner.BusinessId, PlanCodes.Starter);
+        using (var starter = await SendAsync(HttpMethod.Get, "/api/staff/overview/finished", owner.Token))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, starter.StatusCode);
+            Assert.Equal(OfficeToolsRules.NotAllowedCode, await CodeAsync(starter));
+        }
+
+        await SetPlanAsync(owner.BusinessId, PlanCodes.Workshop);
+        var from = FilterDates.Format(ReportRules.FirstOfMonth(today));
+        var to = FilterDates.Format(today);
+        using var csv = await SendAsync(HttpMethod.Get, $"/api/staff/overview/finished.csv?from={from}&to={to}", owner.Token);
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        var text = Encoding.UTF8.GetString(await csv.Content.ReadAsByteArrayAsync());
+        Assert.Contains("Person,Ready,Collected,Pieces,On time,Average days", text);
+        Assert.Contains(StaffTeamRules.FormerLabel, text);
+        Assert.Contains("100%", text);
+    }
+
+    [Fact]
+    public async Task Overview_finished_rejects_a_range_longer_than_12_months()
+    {
+        var owner = await RegisterAsync("s3rng");
+        using var response = await SendAsync(
+            HttpMethod.Get,
+            "/api/staff/overview/finished?from=2024-01-01&to=2025-02-01",
+            owner.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(StaffTeamRules.RangeInvalidCode, await CodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Overview_finished_rejects_malformed_dates()
+    {
+        var owner = await RegisterAsync("s3bad");
+        using var response = await SendAsync(
+            HttpMethod.Get,
+            "/api/staff/overview/finished?from=not-a-date&to=2026-12-01",
+            owner.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(StaffTeamRules.RangeInvalidCode, await CodeAsync(response));
+    }
+
+    private async Task<string> CreateOrderWithDueAsync(string token, string? assignee, DateOnly? due, int quantity)
     {
         var phone = "+23324" + Random.Shared.Next(1000000, 9999999).ToString();
         using var customerResponse = await SendAsync(HttpMethod.Post, "/api/customers", token,
@@ -117,5 +206,7 @@ public sealed partial class StaffApiTests
             ]
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<OrderDetailDto>(JsonOptions))!;
+        return created.Id;
     }
 }

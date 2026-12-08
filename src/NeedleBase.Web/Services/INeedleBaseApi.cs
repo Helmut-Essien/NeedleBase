@@ -124,6 +124,10 @@ public interface INeedleBaseApi
     /// <summary>Team overview → Right now (Owner/Manager).</summary>
     Task<ApiResult<StaffNowOverviewDto>> GetStaffOverviewNowAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Team overview → Finished for Accra from/to (Owner/Manager, Workshop+).</summary>
+    Task<ApiResult<StaffFinishedOverviewDto>> GetStaffOverviewFinishedAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
     /// <summary>Team overview → Who can do what (Owner/Manager).</summary>
     Task<ApiResult<StaffPermissionsDto>> GetStaffPermissionsAsync(CancellationToken cancellationToken = default);
 
