@@ -139,6 +139,43 @@ Review work for Owner/Manager. Not a sidebar item. Same desk as Regulars: title 
 
 ---
 
+## Expenses (extras designed 8 Dec 2026; E1 built 8 Dec 2026)
+
+The list, create and detail screens are already built (expenses-plan chunks 8–9). **E1 built 8 Dec 2026:** date range, Print, Download CSV and Spent by month on `/Expenses`. Phone Expenses stay month-only. Product sketch: [web-plan.md §7.1](../needlebase-plans/web-plan.md). Expenses themselves need Workshop+ reports (`CanReports`); Print and CSV need office tools (`CanOfficeTools`) like Orders CSV. Starter never reaches this page (upgrade card already).
+
+**Route and entry.** `/Expenses` stays in the sidebar for Owner/Manager. A Tailor has no link; a direct URL shows the forbidden sentence. A read-only shop can still view, print and download; Record and Void stay hidden.
+
+**Title row.** “Expenses”. Subtitle: “Money the shop paid out: fabric, staff pay, rent and other costs (Accra time). Voided expenses stay listed but don't count.” Primary: **Record expense** when the shop can write. Quiet actions beside the title when there are rows and office tools: **Print**, **Download CSV**. No second upsell when Print/CSV are missing — Starter never sees the page; a Workshop shop without office tools is not a real plan combo (Unlimited and Workshop both have both flags). Order-filtered view (`?orderId=`) keeps “All expenses ×” and “Open order”; Print and CSV still follow the current filter (that order).
+
+**Period (in addition to month).** Default remains **this Accra month** with Earlier / Later and the month picker (unchanged). Under the period row, or as a second mode: **Custom dates** — From and To (`yyyy-MM-dd` inputs, Accra days). Rules match reports: from ≤ to, not before January 2020, not after today, at most **24 months** apart (`ReportRules.TryResolveRange`). When `from` and `to` are set, they win over `month`; the Earlier/Later month nav hides and the period label shows e.g. “1 Jan 2026 – 8 Dec 2026”. Clear custom returns to this month. Bad or reversed dates: stay on the page with “Choose a start date before the end date, up to 24 months apart.” Category chips and Include voided stay as they are. Order view still ignores month and range (all months for that order).
+
+**Summary.** Spent total, Recorded count, Biggest cost (when not filtered by category) — for the active period or order. Same money cards as today.
+
+**Totals by category.** Keep the category filter chips. For print and the desk, show a small **Totals by category** table (Category · Amount · Count) under the money cards when more than one category has spend in the period. Voided never count in totals. This table prints; the chip bar does not.
+
+**By month (Workshop+).** Expandable `<details>` under the totals: “Spent by month” — last 12 Accra months (or the months that fall inside a custom range, capped at 12) × category columns (or Category · Month · Amount rows if width is tight). Numbers reuse the same spent maths as reports (voided ignored). Closed by default. Starter never sees expenses; Tailor never sees the page. Phone unchanged (no by-month grid).
+
+**Table.** Same columns: Date, Category, Amount, Note, Order, Recorded by (from 1024px / `d-lg`), Status. Under 768px: cards via `nb-table--cards`. Empty period: keep “No expenses in {period}…” / order empties. Filtered empty by category: keep “No {category} expenses…”.
+
+**CSV (`GET api/expenses.csv`, Workshop+ `OfficeTools`).** Current filter (month or from/to, category, orderId, include voided), not one page, at most 10,000 rows, `X-NeedleBase-Truncated` when cut. Columns: Date (`yyyy-MM-dd`), Category, Amount (plain number), Order (display ref or blank), Note, Recorded by, Voided (Yes/No), Void reason. UTF-8 with BOM, formula guard. Audit `export.csv_downloaded`. Lapsed shop may download. Starter → 403 `EXPENSES_NOT_ALLOWED` (plan gate before OfficeTools). Tailor → 403 expenses forbidden (never reaches CSV). Another shop’s rows never appear.
+
+**Print.** Plain document: shop name, title, period (or order title), money summary, Totals by category, then the expense table (`nb-print-clean`). Status as words (“Voided” / “Counted”), not a chip. Buttons, filters, Record, pager, licence banner and the by-month `<details>` stay off the page (or print only when open — prefer off). Amounts right-aligned.
+
+**Out of the page.** No web edit of an expense (append-only; void and record again). No phone change. No new sidebar item.
+
+**Copy**
+
+| Key | Text |
+|-----|------|
+| Custom dates | “Custom dates” · labels “From”, “To” · Apply |
+| Range error | “Choose a start date before the end date, up to 24 months apart.” |
+| Totals heading | “Totals by category” |
+| By month | “Spent by month” (summary on `<details>`) |
+| Print / CSV | “Print”, “Download CSV” |
+| Empty range | “No expenses in this period. Record fabric, staff pay, rent and other costs to see your profit.” |
+
+---
+
 ## Settings & licence
 
 - Business profile  
@@ -147,7 +184,7 @@ Review work for Owner/Manager. Not a sidebar item. Same desk as Regulars: title 
 - **License (built):** the Owner attaches a licence key and sees status on `Settings/License`. Usage meters and upgrade prompts are decided but **not built** (see [needlebase-plans](../needlebase-plans/SKILL.md)).  
 - Sync diagnostics + link to pending/conflicts  
 - A lapsed shop becomes read-only and can still export (export itself is not built yet). See [offline-sync.md](offline-sync.md).
-
+  
 ---
 
 ## Planned screens (web portal extras — decided 1 Dec 2026; Who owes me group built)
@@ -163,6 +200,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately (C3 built 8 Dec 2026), Import wizard (C5 built 8 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Team overview (S1–S4 built 8 Dec 2026; group complete; J12 not run) | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [Team overview](#team-overview-designed-8-dec-2026) |
+| Expenses extras (E1 built 8 Dec 2026) | [web-plan.md §7.1](../needlebase-plans/web-plan.md) · [Expenses](#expenses-extras-designed-8-dec-2026) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
 
 ## Web patterns

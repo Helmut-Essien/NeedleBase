@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -18,6 +19,7 @@ using NeedleBase.Application.Contracts.Expenses;
 using NeedleBase.Application.Contracts.Licensing;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Licensing;
+using NeedleBase.Application.Reports;
 using NeedleBase.Domain.Entities;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Infrastructure.Identity;
@@ -441,6 +443,57 @@ public class ExpensesApiTests : IClassFixture<NeedleBaseApiFactory>
         using var response = await SendAsync(HttpMethod.Post, $"/api/expenses/{id}/void", token, new VoidExpenseRequest { Reason = reason, BaseModifiedUtc = baseModified });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<ExpenseDto>(JsonOptions))!;
+    }
+
+    [Fact]
+    public async Task List_CustomRange_FiltersAndCsv_NeedsOfficeTools()
+    {
+        var (token, businessId, _) = await RegisterAsync("E1rng");
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        await RecordAsync(token, new RecordExpenseRequest
+        {
+            Amount = 50m, Category = ExpenseCategory.Transport, SpentOn = new DateOnly(2026, 1, 15)
+        });
+        await RecordAsync(token, new RecordExpenseRequest
+        {
+            Amount = 80m, Category = ExpenseCategory.Materials, SpentOn = new DateOnly(2026, 6, 1)
+        });
+        await RecordAsync(token, new RecordExpenseRequest
+        {
+            Amount = 10m, Category = ExpenseCategory.Other, SpentOn = new DateOnly(2025, 6, 1)
+        });
+
+        var list = await ListAsync(token, "from=2026-01-01&to=2026-06-30");
+        Assert.Null(list.Month);
+        Assert.Equal(new DateOnly(2026, 1, 1), list.From);
+        Assert.Equal(new DateOnly(2026, 6, 30), list.To);
+        Assert.Equal(130m, list.Total);
+        Assert.Equal(2, list.Count);
+        Assert.NotNull(list.ByMonth);
+        Assert.True(list.ByMonth!.Count >= 1);
+
+        using (var bad = await SendAsync(HttpMethod.Get, "/api/expenses?from=2024-01-01&to=2026-02-01", token))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal("EXPENSE_FILTER_INVALID", await CodeAsync(bad));
+            using var doc = JsonDocument.Parse(await bad.Content.ReadAsStringAsync());
+            Assert.Equal("Check the filter", doc.RootElement.GetProperty("title").GetString());
+            Assert.Equal(ReportRules.RangeInvalidMessage, doc.RootElement.GetProperty("detail").GetString());
+        }
+
+        using var csv = await SendAsync(HttpMethod.Get, "/api/expenses.csv?from=2026-01-01&to=2026-06-30", token);
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        var text = Encoding.UTF8.GetString(await csv.Content.ReadAsByteArrayAsync());
+        Assert.Contains("Date,Category,Amount,Order,Note,Recorded by,Voided,Void reason", text);
+        Assert.Contains("2026-06-01", text);
+        Assert.Contains("80.00", text);
+        Assert.DoesNotContain("2025-06-01", text);
+
+        // Starter has no expenses entitlement — AccessAsync fails before the OfficeTools check.
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        using var starterCsv = await SendAsync(HttpMethod.Get, "/api/expenses.csv?month=" + MonthKey(Today), token);
+        Assert.Equal(HttpStatusCode.Forbidden, starterCsv.StatusCode);
+        Assert.Equal("EXPENSES_NOT_ALLOWED", await CodeAsync(starterCsv));
     }
 
     private async Task<ExpenseDto> GetAsync(string token, string id)

@@ -141,7 +141,9 @@ public static class ApiProblems
             NeedleBase.Application.Common.RecordError.Stale => (StatusCodes.Status409Conflict, "Changed by someone else"),
             NeedleBase.Application.Common.RecordError.ExpenseForbidden => (StatusCodes.Status403Forbidden, "No access to expenses"),
             NeedleBase.Application.Common.RecordError.ExpensesNotAllowed => (StatusCodes.Status403Forbidden, "Expenses aren't on this plan"),
+            NeedleBase.Application.Common.RecordError.OfficeToolsNotAllowed => (StatusCodes.Status403Forbidden, "Office tools not on this plan"),
             NeedleBase.Application.Common.RecordError.SubscriptionReadOnly => (StatusCodes.Status403Forbidden, "Changes are paused"),
+            NeedleBase.Application.Common.RecordError.ExpenseFilterInvalid => (StatusCodes.Status400BadRequest, "Check the filter"),
             _ => (StatusCodes.Status400BadRequest, "Couldn't save the expense")
         };
         return Create(ctx, status, RecordErrorMessages.Code(error), title,

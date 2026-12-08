@@ -7,6 +7,7 @@ using NeedleBase.Application.Contracts.Expenses;
 using NeedleBase.Application.Contracts.Licensing;
 using NeedleBase.Application.Expenses;
 using NeedleBase.Application.Licensing;
+using NeedleBase.Application.Reports;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Web.Services;
 using ExpenseCreate = NeedleBase.Web.Pages.Expenses.CreateModel;
@@ -59,6 +60,74 @@ public class ExpensesPageModelTests
         await current.OnGetAsync(default);
         Assert.Equal("2026-11", current.MonthKey);
         Assert.Null(current.NextMonthKey);
+    }
+
+    [Fact]
+    public async Task Custom_range_binds_and_csv_url_uses_from_to()
+    {
+        var api = new FakeApi
+        {
+            Expenses = q => ApiResult<ExpenseListResponse>.Ok(Data.ExpenseList(
+                [Data.Expense("e1")], month: null) with { From = new DateOnly(2026, 1, 1), To = new DateOnly(2026, 3, 31) }),
+            Subscription = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked)
+        };
+        var page = Pages.With(new ExpensesIndex(api)
+        {
+            From = "2026-01-01",
+            To = "2026-03-31",
+            UtcNow = () => Now
+        }, BusinessRole.Owner);
+        Assert.IsType<PageResult>(await page.OnGetAsync(default));
+        Assert.True(page.IsCustomRange);
+        Assert.True(page.CanOfficeTools);
+        Assert.True(page.ShowPrintCsv);
+        Assert.Contains("from=2026-01-01", page.CsvUrl());
+        Assert.Contains("to=2026-03-31", page.CsvUrl());
+        Assert.Contains("handler=Csv", page.CsvUrl());
+        var q = Assert.Single(api.ExpenseQueries);
+        Assert.Equal(new DateOnly(2026, 1, 1), q.From);
+        Assert.Equal(new DateOnly(2026, 3, 31), q.To);
+        Assert.Null(q.Month);
+
+        var bad = Pages.With(new ExpensesIndex(api) { From = "2024-01-01", To = "2026-02-01", UtcNow = () => Now }, BusinessRole.Owner);
+        await bad.OnGetAsync(default);
+        Assert.Equal(ReportRules.RangeInvalidMessage, bad.RangeError);
+        Assert.Null(bad.Result);
+    }
+
+    [Fact]
+    public async Task Csv_streams_current_filters_and_starter_is_redirected()
+    {
+        var api = new FakeApi();
+        var page = Pages.With(new ExpensesIndex(api)
+        {
+            From = "2026-01-01",
+            To = "2026-03-31",
+            Category = ExpenseCategory.Transport,
+            IncludeVoided = false,
+            UtcNow = () => Now
+        }, BusinessRole.Owner);
+
+        var file = Assert.IsType<FileContentResult>(await page.OnGetCsvAsync(default));
+        Assert.Equal("needlebase-expenses.csv", file.FileDownloadName);
+        var call = Assert.Single(api.Calls, c => c.StartsWith("document:", StringComparison.Ordinal));
+        Assert.Contains("api/expenses.csv?", call);
+        Assert.Contains("from=2026-01-01", call);
+        Assert.Contains("to=2026-03-31", call);
+        Assert.Contains("category=Transport", call);
+        Assert.Contains("includeVoided=false", call);
+        Assert.DoesNotContain("month=", call);
+
+        var starter = new FakeApi
+        {
+            Subscription = () => ApiResult<SubscriptionStatusDto>.Ok(SubscriptionStatusDto.Unlocked with { CanOfficeTools = false })
+        };
+        var starterPage = Pages.With(new ExpensesIndex(starter) { UtcNow = () => Now }, BusinessRole.Owner);
+        Assert.IsType<RedirectToPageResult>(await starterPage.OnGetCsvAsync(default));
+        Assert.DoesNotContain(starter.Calls, c => c.StartsWith("document:", StringComparison.Ordinal));
+
+        var tailor = Pages.With(new ExpensesIndex(new FakeApi()) { UtcNow = () => Now }, BusinessRole.Tailor);
+        Assert.IsType<ForbidResult>(await tailor.OnGetCsvAsync(default));
     }
 
     [Fact]
@@ -335,7 +404,53 @@ public class ExpensesRenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("Voided", html);
         Assert.Contains("Record expense", html);
         Assert.Contains("Include voided", html);
+        Assert.Contains("Custom dates", html);
+        Assert.Contains("name=\"from\"", html);
+        Assert.Contains("name=\"to\"", html);
+        Assert.Contains("data-nb-print", html);
+        Assert.Contains("Download CSV", html);
+        Assert.Contains("handler=Csv", html);
+        Assert.Contains("nb-print-clean", html);
         Assert.DoesNotContain("style=\"", html);
+    }
+
+    [Fact]
+    public async Task Custom_range_shows_period_print_csv_and_spent_by_month()
+    {
+        var previous = _factory.Api.Expenses;
+        _factory.Api.Expenses = q => ApiResult<ExpenseListResponse>.Ok(Data.ExpenseList(
+            [Data.Expense("e1"), Data.Expense("e2", 80m, ExpenseCategory.RentAndBills)], month: null) with
+        {
+            From = new DateOnly(2026, 1, 1),
+            To = new DateOnly(2026, 3, 31),
+            ByMonth =
+            [
+                new MonthSpendDto("2026-03", "March 2026", 80m,
+                    [new CategoryTotalDto(ExpenseCategory.RentAndBills, 80m, 1)]),
+                new MonthSpendDto("2026-01", "January 2026", 120m,
+                    [new CategoryTotalDto(ExpenseCategory.Materials, 120m, 1)])
+            ]
+        });
+        try
+        {
+            var (status, html) = await GetAsync("/Expenses?from=2026-01-01&to=2026-03-31", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Contains("01 Jan 2026 to 31 Mar 2026", html);
+            Assert.Contains("This month", html);
+            Assert.Contains("data-nb-print", html);
+            Assert.Contains("Download CSV", html);
+            Assert.Contains("from=2026-01-01", html);
+            Assert.Contains("to=2026-03-31", html);
+            Assert.Contains("Spent by month", html);
+            Assert.Contains("March 2026", html);
+            Assert.Contains("January 2026", html);
+            Assert.Contains("Totals by category", html);
+            Assert.DoesNotContain("style=\"", html);
+        }
+        finally
+        {
+            _factory.Api.Expenses = previous;
+        }
     }
 
     [Fact]

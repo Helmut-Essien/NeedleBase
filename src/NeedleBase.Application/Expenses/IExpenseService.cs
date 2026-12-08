@@ -1,5 +1,6 @@
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Expenses;
+using NeedleBase.Application.Documents;
 
 namespace NeedleBase.Application.Expenses;
 
@@ -7,6 +8,10 @@ namespace NeedleBase.Application.Expenses;
 public interface IExpenseService
 {
     Task<RecordResult<ExpenseListResponse>> ListAsync(ExpenseListQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>CSV of the current filter (web-plan E1). Workshop+ <c>OfficeTools</c>; a lapsed shop may still download.</summary>
+    Task<RecordResult<ExpenseCsvExport>> CsvAsync(
+        ExpenseListQuery query, CancellationToken cancellationToken = default, int maxRows = CsvWriter.DefaultMaxRows);
 
     Task<RecordResult<ExpenseDto>> GetAsync(string id, CancellationToken cancellationToken = default);
 

@@ -487,6 +487,8 @@ public sealed class NeedleBaseApi : INeedleBaseApi
             .Append("&pageSize=").Append(Math.Clamp(query.PageSize, 1, PaginationDefaults.MaxPageSize))
             .Append("&includeVoided=").Append(query.IncludeVoided ? "true" : "false");
         Append(url, "month", query.Month);
+        Append(url, "from", query.From is { } f ? FilterDates.Format(f) : null);
+        Append(url, "to", query.To is { } t ? FilterDates.Format(t) : null);
         Append(url, "category", query.Category);
         Append(url, "orderId", query.OrderId);
         return SendAsync<ExpenseListResponse>(HttpMethod.Get, url.ToString(), null, cancellationToken);

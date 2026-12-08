@@ -37,25 +37,45 @@ public sealed record CategoryTotalDto(string Category, decimal Total, int Count)
     public string TotalDisplay => Money.Format(Total);
 }
 
+/// <summary>Non-voided spend for one Accra month (E1 Spent by month).</summary>
+public sealed record MonthSpendDto(
+    string MonthKey,
+    string Label,
+    decimal Total,
+    IReadOnlyList<CategoryTotalDto> ByCategory)
+{
+    public string TotalDisplay => Money.Format(Total);
+}
+
 /// <summary>
 /// A page of expenses plus totals over the whole filter (voided excluded from totals, even when listed).
-/// <see cref="Month"/> is <c>yyyy-MM</c>, or null when listing one order across all months.
+/// <see cref="Month"/> is <c>yyyy-MM</c> when a single month is selected; <see cref="From"/>/<see cref="To"/>
+/// are set for a custom Accra day range (E1). Both null when listing one order with no period.
 /// </summary>
 public sealed record ExpenseListResponse(
     PaginatedResponse<ExpenseDto> Items,
     decimal Total,
     int Count,
     IReadOnlyList<CategoryTotalDto> ByCategory,
-    string? Month)
+    string? Month,
+    DateOnly? From = null,
+    DateOnly? To = null,
+    IReadOnlyList<MonthSpendDto>? ByMonth = null)
 {
     public string TotalDisplay => Money.Format(Total);
 }
 
-/// <summary>Filters for <c>GET /api/expenses</c>.</summary>
+/// <summary>Filters for <c>GET /api/expenses</c> (and <c>GET /api/expenses.csv</c>).</summary>
 public sealed class ExpenseListQuery
 {
     /// <summary><c>yyyy-MM</c> Accra month; blank = this month (or every month when <see cref="OrderId"/> is set).</summary>
     public string? Month { get; set; }
+
+    /// <summary>Custom Accra from date (E1). When both <see cref="From"/> and <see cref="To"/> are set, they win over <see cref="Month"/>.</summary>
+    public DateOnly? From { get; set; }
+
+    /// <summary>Custom Accra to date (E1), inclusive.</summary>
+    public DateOnly? To { get; set; }
 
     public string? Category { get; set; }
 
@@ -67,6 +87,21 @@ public sealed class ExpenseListQuery
 
     public int PageSize { get; set; } = PaginationDefaults.DefaultPageSize;
 }
+
+/// <summary>CSV rows for the current expense filter (E1). Names are resolved; note is always included for Owner/Manager callers.</summary>
+public sealed record ExpenseCsvExport(
+    IReadOnlyList<ExpenseCsvRow> Rows,
+    int TotalCount);
+
+public sealed record ExpenseCsvRow(
+    DateOnly SpentOn,
+    string Category,
+    decimal Amount,
+    string? OrderDisplayRef,
+    string? Note,
+    string RecordedBy,
+    bool IsVoided,
+    string? VoidReason);
 
 public sealed class RecordExpenseRequest
 {

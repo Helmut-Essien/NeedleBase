@@ -131,7 +131,7 @@ From [web-plan.md](../needlebase-plans/web-plan.md). **Built and planned mix** �
 | **Production calendar** (`/Production/Calendar`), **Workload** (`/Production/Workload`), job sheets, board improvements | Production | Workload Owner/Manager | Board basics Starter; calendar/workload/job sheets `OfficeTools` | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
 | **Shop display** (token link on a TV) | Settings → Shop display | Owner creates/revokes | `ShopDisplay` (Production), built last | web-production-plan |
 | **Team overview** (`/Staff/Overview`). Screen design 8 Dec 2026. Not tabs — three links (Right now, Finished, Who can do what). Not a sidebar item; link beside Staff title | Staff | Owner/Manager | Right now + permissions Starter+; Finished/balance `OfficeTools` | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [web-screens.md § Team overview](web-screens.md#team-overview-designed-8-dec-2026) |
-| Expenses date range + CSV + print | Expenses | Owner/Manager | Workshop+ | web-plan §7 |
+| Expenses date range + CSV + print (E1 built 8 Dec 2026) | Expenses | Owner/Manager | Workshop+ (`CanReports` + CSV/Print `OfficeTools`) | web-plan §7.1 · web-screens Expenses |
 
 ### Web responsive nav
 
