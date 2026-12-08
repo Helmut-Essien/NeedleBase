@@ -5169,3 +5169,36 @@ No `.cursor/ralph/` directory created. Journey scripts remain under `/tmp/c6-j11
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: J11 phone UI not clicked (sync pull + API order/undo instead); Unlimited stands in for Starter; import legal stays PROPOSED until sign-off; one named J11 customer left in dev DB.
+
+## Ralph Balanced — S1 completion timestamps — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S1 working tree on `PlanNameCatalogue` (HEAD was `4edaba3`): Domain Order completion fields, migration `OrderCompletionTimes`, sync/dashboard/range report wiring, Team overview screen design in UI skills, tests. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s1-team-overview-design-20261208-112500/`, `s1-completion-times-20261208-113000/`, `s1-ralph-20261208-113700/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:20.77) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 637, Web 446, Mobile 466, Api 468 (2,138) — all PASS |
+| Perf | N/A (class B) | Morning `TakeAsync` OrderBy column change and SetStatus write path; no `*Bench*` harness (`find` empty historically). No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Order.SetStatus` / `ApplyCompletionTimes`; SyncService apply path; backfill SQL + psql invariants | P2: dashboard comment claimed null ReadyAt rows sort after stamped ones; code uses `ReadyAtUtc ?? DateModifiedUtc` | Sync push never writes ReadyAt from DTO (only `UpdateStatusAsync` → SetStatus). Backfill: 0 ReadyAt on non-Ready/Collected; 0 CollectedAt on non-Collected |
+| 2 Edge cases | PASS | Domain tests; RangeReport average-days; psql backfill counts | P2: average days could go negative if CollectedAtUtc < CreatedAtUtc | Jump New→Collected leaves ReadyAt null (plan). Same-status Ready does not re-stamp. Cancel clears |
+| 3 Security | PASS | `git diff` secrets grep; migration SQL static; tenancy on status API tests | — | Match was only test password fixture pattern (`Passw0rd!`). No injection in static backfill SQL. ReadyByUserId is assignee id string |
+| 4 Senior | PASS | Migration Up/Down; SyncOrderDto optional trailing; LocalDbContext Ignore; skills/P-7 | — | Additive API/sync fields. Phone ignores columns. Perf class B, no harness → N/A |
+| 5 UI | N/A | `git diff --name-only` — no cshtml/xaml/css; web-screens.md design docs only | — | S1 is data layer; overview page is S2–S4 |
+
+### Findings
+- **Fixed (P2):** `DashboardService.cs` ReadyAt comment aligned with `OrderBy(ReadyAtUtc ?? DateModifiedUtc)` (not “nulls after stamped”).
+- **Fixed (P2):** `RangeReportCalculator.cs` clamps day delta with `Math.Max(0, …)` before averaging.
+- **Dismissed:** Sync clients forging ReadyAtUtc — ApplyOrder only calls `UpdateStatusAsync` with Status; completion derived server-side (`SyncService.cs` statusChanged path).
+- **Recorded (P3):** Backfill `ReadyByUserId` = current assignee (best effort); most Ready/Collected rows remain null assignee. ~1,123 Ready/Collected still null ReadyAt (no audit) — “Figures start from 22 Oct 2026”.
+- **Out of scope:** S2–S4 Team overview page, P6, photos, E1; Range.cshtml does not yet surface Collected/AverageDays tiles.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `077287a`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; ReadyByUserId backfill approximate; overview UI remains S2+.
