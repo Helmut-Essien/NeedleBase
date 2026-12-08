@@ -154,6 +154,64 @@ public sealed class NeedleBaseApi : INeedleBaseApi
         return SendAsync<PaginatedResponse<CustomerInsightRowDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
+    public async Task<ApiResult<ImportPreviewDto>> PreviewCustomerImportAsync(
+        Stream content, string fileName, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var client = _factory.CreateClient(ClientName);
+            using var form = new MultipartFormDataContent();
+            var streamContent = new StreamContent(content);
+            form.Add(streamContent, "file", string.IsNullOrWhiteSpace(fileName) ? "customers.csv" : Path.GetFileName(fileName));
+            using var response = await client.PostAsync("api/customers/imports", form, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var problem = await ApiProblem.ReadAsync(response, cancellationToken).ConfigureAwait(false);
+                return IsUnreachable(problem)
+                    ? ApiResult<ImportPreviewDto>.Offline()
+                    : ApiResult<ImportPreviewDto>.Fail(problem);
+            }
+
+            var value = await response.Content.ReadFromJsonAsync<ImportPreviewDto>(Json, cancellationToken).ConfigureAwait(false);
+            return value is null
+                ? ApiResult<ImportPreviewDto>.Fail(new ApiProblem((int)response.StatusCode, null, null, null, new Dictionary<string, string[]>()))
+                : ApiResult<ImportPreviewDto>.Ok(value);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogDebug("Api call POST api/customers/imports cancelled: the browser closed the request");
+            return ApiResult<ImportPreviewDto>.Offline();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _logger.LogWarning(ex, "Api call POST api/customers/imports failed");
+            return ApiResult<ImportPreviewDto>.Offline();
+        }
+    }
+
+    public Task<ApiResult<ImportValidationDto>> ValidateCustomerImportAsync(
+        string importId, ImportMappingRequest mapping, CancellationToken cancellationToken = default) =>
+        SendAsync<ImportValidationDto>(
+            HttpMethod.Post,
+            $"api/customers/imports/{Uri.EscapeDataString(importId)}/validate",
+            mapping,
+            cancellationToken);
+
+    public Task<ApiResult<ImportCommitDto>> CommitCustomerImportAsync(
+        string importId, string? duplicates, CancellationToken cancellationToken = default) =>
+        SendAsync<ImportCommitDto>(
+            HttpMethod.Post,
+            $"api/customers/imports/{Uri.EscapeDataString(importId)}/commit",
+            new ImportCommitRequest { Duplicates = duplicates },
+            cancellationToken);
+
+    public Task<ApiResult<ImportUndoDto>> UndoCustomerImportAsync(string importId, CancellationToken cancellationToken = default) =>
+        SendAsync<ImportUndoDto>(
+            HttpMethod.Post,
+            $"api/customers/imports/{Uri.EscapeDataString(importId)}/undo",
+            null,
+            cancellationToken);
+
     public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default)
     {
         var url = new StringBuilder("api/customers/phone-matches?phone=").Append(Uri.EscapeDataString(phone.Trim()));

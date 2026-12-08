@@ -69,6 +69,18 @@ public interface INeedleBaseApi
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Upload a CSV/XLSX for customer import (C5). Multipart field name is <c>file</c>.</summary>
+    Task<ApiResult<ImportPreviewDto>> PreviewCustomerImportAsync(
+        Stream content, string fileName, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<ImportValidationDto>> ValidateCustomerImportAsync(
+        string importId, ImportMappingRequest mapping, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<ImportCommitDto>> CommitCustomerImportAsync(
+        string importId, string? duplicates, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<ImportUndoDto>> UndoCustomerImportAsync(string importId, CancellationToken cancellationToken = default);
+
     /// <summary>Customers with the same number (any formatting), for the non-blocking duplicate warning (WC2).</summary>
     Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default);
 

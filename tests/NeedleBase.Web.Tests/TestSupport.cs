@@ -193,6 +193,47 @@ public sealed class FakeApi : INeedleBaseApi
         LastInsights = (kind, days, page);
         return Task.FromResult(Insights(kind, days, page));
     }
+    public string? LastImportFileName { get; private set; }
+    public ImportMappingRequest? LastImportMapping { get; private set; }
+    public string? LastImportDuplicates { get; private set; }
+    public Func<string?, ApiResult<ImportPreviewDto>> PreviewImport { get; set; } =
+        name => ApiResult<ImportPreviewDto>.Ok(new ImportPreviewDto(
+            "imp1",
+            name ?? "customers.csv",
+            ["Name", "Phone", "Email", "Notes"],
+            new ImportMappingDto(0, 1, 2, 3),
+            [],
+            new ImportStatsDto(2, 4)));
+    public Func<string, ImportMappingRequest, ApiResult<ImportValidationDto>> ValidateImport { get; set; } =
+        (id, _) => ApiResult<ImportValidationDto>.Ok(new ImportValidationDto(id, 2, 0, 0, []));
+    public Func<string, string?, ApiResult<ImportCommitDto>> CommitImport { get; set; } =
+        (id, _) => ApiResult<ImportCommitDto>.Ok(new ImportCommitDto(id, 2, 0, 0, 0, "2 customers added. 0 skipped (already in NeedleBase). 0 not added (problems)."));
+    public Func<string, ApiResult<ImportUndoDto>> UndoImport { get; set; } =
+        id => ApiResult<ImportUndoDto>.Ok(new ImportUndoDto(id, 2, 0, "2 customers removed. 0 kept because they already have orders or measurements."));
+    public Task<ApiResult<ImportPreviewDto>> PreviewCustomerImportAsync(Stream content, string fileName, CancellationToken c = default)
+    {
+        Calls.Enqueue("import-preview");
+        LastImportFileName = fileName;
+        _ = content;
+        return Task.FromResult(PreviewImport(fileName));
+    }
+    public Task<ApiResult<ImportValidationDto>> ValidateCustomerImportAsync(string importId, ImportMappingRequest mapping, CancellationToken c = default)
+    {
+        Calls.Enqueue("import-validate:" + importId);
+        LastImportMapping = mapping;
+        return Task.FromResult(ValidateImport(importId, mapping));
+    }
+    public Task<ApiResult<ImportCommitDto>> CommitCustomerImportAsync(string importId, string? duplicates, CancellationToken c = default)
+    {
+        Calls.Enqueue("import-commit:" + importId);
+        LastImportDuplicates = duplicates;
+        return Task.FromResult(CommitImport(importId, duplicates));
+    }
+    public Task<ApiResult<ImportUndoDto>> UndoCustomerImportAsync(string importId, CancellationToken c = default)
+    {
+        Calls.Enqueue("import-undo:" + importId);
+        return Task.FromResult(UndoImport(importId));
+    }
     public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken c = default)
     { Calls.Enqueue("phone-matches"); return Task.FromResult(PhoneMatches(phone, excludeId)); }
     public Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken c = default)
@@ -416,6 +457,7 @@ internal static class Pages
         var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Cookies")) };
         http.Request.Path = path;
         http.Request.QueryString = new QueryString(query);
+        http.Features.Set<Microsoft.AspNetCore.Http.Features.ISessionFeature>(new TestSessionFeature());
         page.PageContext = new PageContext(new Microsoft.AspNetCore.Mvc.ActionContext(http, new RouteData(), new Microsoft.AspNetCore.Mvc.RazorPages.CompiledPageActionDescriptor()));
         page.TempData = new TempDataDictionary(http, new NullTempDataProvider());
         return page;
@@ -425,5 +467,26 @@ internal static class Pages
     {
         public IDictionary<string, object> LoadTempData(HttpContext context) => new Dictionary<string, object>();
         public void SaveTempData(HttpContext context, IDictionary<string, object> values) { }
+    }
+
+    /// <summary>In-memory session for page-model tests (import wizard bags; Cookie TempData is too small for a check result).</summary>
+    private sealed class TestSessionFeature : Microsoft.AspNetCore.Http.Features.ISessionFeature
+    {
+        public ISession Session { get; set; } = new MemorySession();
+    }
+
+    private sealed class MemorySession : ISession
+    {
+        private readonly Dictionary<string, byte[]> _store = new(StringComparer.Ordinal);
+
+        public string Id { get; } = "test-session";
+        public bool IsAvailable => true;
+        public IEnumerable<string> Keys => _store.Keys;
+        public void Clear() => _store.Clear();
+        public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public void Remove(string key) => _store.Remove(key);
+        public void Set(string key, byte[] value) => _store[key] = value;
+        public bool TryGetValue(string key, out byte[] value) => _store.TryGetValue(key, out value!);
     }
 }

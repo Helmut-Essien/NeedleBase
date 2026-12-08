@@ -55,7 +55,40 @@ public static class CustomerImportRules
     public const string TemplateFileName = "needlebase-customers-template.csv";
     public const string ProblemsFileName = "needlebase-import-problems.csv";
 
+    /// <summary>Read-only shop on the import page (C5). The API still uses the usual licence detail.</summary>
+    public const string ReadOnlyPageMessage =
+        "Your plan has ended. You can still view customers, but not import new ones.";
+
+    public const string UploadHelp =
+        "Use a spreadsheet with one customer per row: name and phone are needed; email and notes are optional.";
+
+    public const string UnmappedLabel = "Not in this file";
+
+    public const string SkipLabel = "Skip them";
+    public const string FillLabel = "Fill in missing email or notes only";
+
     public static readonly string[] ProblemHeaders = ["Row", "Name", "Phone", "Email", "Notes", "Problem"];
+
+    public static readonly string[] StepNames = ["Upload", "Match columns", "Check", "Done"];
+
+    public static string StepHeading(int step1Based) =>
+        "Step " + step1Based.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + " of 4: " + StepNames[Math.Clamp(step1Based, 1, 4) - 1];
+
+    public static string CheckCounts(int news, int already, int problems) =>
+        news.ToString(System.Globalization.CultureInfo.InvariantCulture) + " new · "
+        + already.ToString(System.Globalization.CultureInfo.InvariantCulture) + " already in NeedleBase · "
+        + problems.ToString(System.Globalization.CultureInfo.InvariantCulture) + " with problems";
+
+    public static string UndoConfirm(int added) =>
+        "Remove the " + added.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + " customers added by this import? Customers who already have orders or measurements will be kept.";
+
+    /// <summary>True when the check-step table should list the row (invalid, too long, or duplicate in file — not already in NeedleBase).</summary>
+    public static bool IsProblemRow(string? result) =>
+        !string.IsNullOrEmpty(result)
+        && !string.Equals(result, NewResult, StringComparison.Ordinal)
+        && !result.StartsWith("Duplicate (same phone", StringComparison.Ordinal);
 
     private static readonly string[] NameAliases = ["name", "customer", "client", "client name", "customer name", "full name"];
     private static readonly string[] PhoneAliases = ["phone", "mobile", "tel", "telephone", "phone number", "mobile number"];

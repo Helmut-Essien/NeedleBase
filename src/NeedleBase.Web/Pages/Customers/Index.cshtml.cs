@@ -30,6 +30,9 @@ public class IndexModel : AppPageModel
     /// <summary>False while the shop is read-only (no New customer button; the Api refuses writes too).</summary>
     public bool CanCreate { get; private set; }
 
+    /// <summary>Owner/Manager when the shop can write. Import beside New customer; not office tools.</summary>
+    public bool CanImport { get; private set; }
+
     /// <summary>Owner/Manager. The owes column, the owes filter and the amount-owed sort.</summary>
     public bool CanOwes { get; private set; }
 
@@ -96,6 +99,7 @@ public class IndexModel : AppPageModel
         var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
         CanCreate = WriteAccess.CanWrite(status);
         CanOwes = User.CanSeePayments();
+        CanImport = CanOwes && CanCreate;
         CanSpendSort = CanOwes && status?.CanOfficeTools == true;
         CanInsights = CanSpendSort;
 

@@ -116,7 +116,7 @@ Do not start a new plan step until the user asks. Steps 1–6 are enough to laun
 
 When the user asks for a remaining chunk that shows a screen, or that adds data a screen will show, write the UI/UX into the skills first. Start the code only after that write-up is in the docs. The same request can do both, in that order. Do not start a chunk the user has not asked for. The full rule, and which groups are still a sketch, is [web-plan.md](web-plan.md) under "Screen design before a chunk".
 
-Already written, so C5–C6 follow it and are not redesigned: the customer list, the customer page, Regulars and Import ([web-screens.md](../needlebase-uiux/web-screens.md)). C2 built that customer page on 8 Dec 2026. C3 built Regulars on 8 Dec 2026. C4 built the import API on 8 Dec 2026. A gap found while building is filled in the skills before the code.
+Already written, so C6 follows it and is not redesigned: the customer list, the customer page, Regulars and Import ([web-screens.md](../needlebase-uiux/web-screens.md)). C2 built that customer page on 8 Dec 2026. C3 built Regulars on 8 Dec 2026. C4 built the import API on 8 Dec 2026. C5 built the import wizard on 8 Dec 2026. A gap found while building is filled in the skills before the code.
 
 Still a product sketch, so the screen is written before the first chunk: shop display (P6), team overview (S1–S4, before S1), expenses extras (E1), and order photos (before chunk 1).
 

@@ -24,6 +24,7 @@ public class CustomerPageTests
         Assert.True(page.CanOwes);
         Assert.True(page.CanSpendSort);
         Assert.True(page.CanInsights);
+        Assert.True(page.CanImport);
         Assert.Equal("ama", page.Search);
         Assert.Equal(CustomerListRules.LastVisit, page.ApiSort);
         Assert.Equal(("ama", CustomerListRules.LastVisit, true, true), api.LastCustomerList);
@@ -42,6 +43,7 @@ public class CustomerPageTests
         Assert.False(page.CanOwes);
         Assert.False(page.CanSpendSort);
         Assert.False(page.CanInsights);
+        Assert.False(page.CanImport);
         Assert.Null(page.ApiSort);
         Assert.Equal((null, null, false, true), api.LastCustomerList);
         Assert.DoesNotContain(page.SortOptions, o => o.Value is CustomerListRules.Spend or CustomerListRules.Owes);
@@ -61,6 +63,7 @@ public class CustomerPageTests
         Assert.True(page.CanOwes);
         Assert.False(page.CanSpendSort);
         Assert.False(page.CanInsights);
+        Assert.True(page.CanImport);
         Assert.Null(page.ApiSort);
         Assert.Equal((null, null, false, false), api.LastCustomerList);
         Assert.Contains((CustomerListRules.Owes, "Amount owed"), page.SortOptions);

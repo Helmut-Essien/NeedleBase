@@ -323,5 +323,5 @@ Not bugs: features the decided plans need that the code doesn't have yet. Don't 
 | P-7 Orders have no `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` | web-staff S1 | Planned; backfill from the activity log |
 | P-8 Reports are one month only; no range calculator | web-reports R1–R2 | Planned |
 | P-9 No server endpoint for a PDF receipt (PDF made on the phone) | web-plan §5A WC4 | Planned (`api/payments/{id}/receipt.pdf`, Workshop+) |
-| P-10 No customer import | web-customers C4–C5 | Planned; every paid plan |
+| P-10 No customer import | web-customers C4–C5 | C4–C5 built 8 Dec 2026; C6 docs/legal/J11 remain |
 

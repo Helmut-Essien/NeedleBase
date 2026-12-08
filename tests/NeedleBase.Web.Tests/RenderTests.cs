@@ -142,6 +142,7 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     [InlineData("/Payments/Void?paymentId=p1&orderId=o1")]
     [InlineData("/Expenses/Create")]
     [InlineData("/Settings/License")]
+    [InlineData("/Customers/Import")]
     public async Task Every_post_form_carries_an_antiforgery_token(string url)
     {
         // A post form rendered without its token fails only in a real browser (400);
@@ -247,6 +248,8 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             Assert.Contains("/Customers/Details/c1", owner);
             Assert.Contains("/Customers/Insights", owner);
             Assert.Contains(">Regulars<", owner);
+            Assert.Contains("/Customers/Import", owner);
+            Assert.Contains(">Import<", owner);
             Assert.Contains("01 Dec 2026", owner);
             Assert.Contains(">Regular<", owner);
             Assert.Contains("150.00", WebUtility.HtmlDecode(owner));
@@ -257,6 +260,8 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
             Assert.DoesNotContain("Owes money", tailor);
             Assert.DoesNotContain("/Customers/Insights", tailor);
             Assert.DoesNotContain(">Regulars<", tailor);
+            Assert.DoesNotContain("/Customers/Import", tailor);
+            Assert.DoesNotContain(">Import<", tailor);
             Assert.DoesNotContain("Amount spent", tailor);
             Assert.DoesNotContain("Amount owed", tailor);
             Assert.Contains(">Regular<", tailor);
@@ -300,6 +305,25 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.DoesNotContain("efua@example.test", tailor);
         Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
         Assert.DoesNotContain("150.00", tailor);
+    }
+
+    [Fact]
+    public async Task Import_page_renders_for_an_owner_and_refuses_a_tailor()
+    {
+        var (ownerStatus, owner) = await GetAsync("/Customers/Import", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, ownerStatus);
+        Assert.Contains("<h1 class=\"nb-page-title mb-0\">Import customers</h1>", owner);
+        Assert.Contains("Step 1 of 4: Upload", owner);
+        Assert.Contains("Download the template", owner);
+        Assert.Contains("name and phone are needed", owner);
+        Assert.Contains("enctype=\"multipart/form-data\"", owner);
+        Assert.Contains("Back to customers", owner);
+
+        var (tailorStatus, tailor) = await GetAsync("/Customers/Import", BusinessRole.Tailor);
+        Assert.Equal(HttpStatusCode.OK, tailorStatus);
+        Assert.Contains("Only the owner or a manager can import customers.", tailor);
+        Assert.DoesNotContain("multipart/form-data", tailor);
+        Assert.DoesNotContain("Download the template", tailor);
     }
 
     [Fact]

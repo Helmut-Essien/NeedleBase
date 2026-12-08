@@ -58,7 +58,7 @@ Built 7 Dec 2026 in `Dashboard/Index.cshtml`. New order is beside the title. Lef
 
 The list, the customer page, Regulars and Import follow the same desk as Orders: a title row, a short filter bar, white cards, and one column under 768px. Copy is in [web-customers-plan.md §4](../needlebase-plans/web-customers-plan.md). There are no tabs. Measurements stay on the phone. The word "Regular" is plain text beside the name (C3, 8 Dec 2026), on the list and the customer page. It is not a status chip, and it is not on the phone.
 
-**Built 8 Dec 2026 (C2).** `/Customers` is the title row, search, sort, More filters, and the Last visit, Orders and Owes columns. `/Customers/Details/{id}` is the two-column customer page (contact and figures, then orders). New customer and Edit customer stay as they were. Import is not in the markup yet.
+**Built 8 Dec 2026 (C2).** `/Customers` is the title row, search, sort, More filters, and the Last visit, Orders and Owes columns. `/Customers/Details/{id}` is the two-column customer page (contact and figures, then orders). New customer and Edit customer stay as they were. Import is on the title row (C5).
 
 **List (with the list fields).** Title row: "Customers", and New customer when the shop can write. Import sits beside New customer later, not in the sidebar. Search grows. Sort stays on the bar: Name, Last visit. Amount spent is a sort only on Workshop and Production, for an owner or manager. Amount owed is a sort for an owner or manager on every paid plan. More filters holds "Owes money" and "Has an active order", and starts open when one is set. A tailor does not get the owes filter, the owes column or the spend sort.
 
@@ -68,7 +68,7 @@ Columns: Name (opens the customer), Phone, Last visit, Orders, Owes. Owes is rig
 
 **Regulars (built 8 Dec 2026, C3).** Not a sidebar item. "Regulars" sits beside the Customers title only for an owner or a manager when the plan has office tools. Starter keeps the usual Workshop note. The page title is Regulars. Two links: Regulars, and Not seen lately. The second has one field for 90, 180 or 365 days, default 90, and an Apply button. The table is Name, Phone, Orders, Spent, Last visit, and a WhatsApp link (only when they have agreed). Download CSV sits beside the title when there are rows. Empty: "No regulars yet — customers with 3 or more orders in a year show here." and "Everyone has been back in the last {N} days." A tailor does not see this page: "Only the owner or a manager can see regulars." A regular is someone with 3 or more orders that are not cancelled, in the last 12 Accra months. Not seen lately is a last visit strictly before those days, and at least one order that is not cancelled. The rules are in [web-customers-plan.md](../needlebase-plans/web-customers-plan.md).
 
-**Import (not built).** Owner or manager, every paid plan including Starter. A read-only shop sees the usual view message. One white card, four steps, the step announced ("Step 2 of 4: Match columns"). Same form as the rest of the desk: label above the field, one primary button. No marketing wizard. The words for each step are already in the customers plan.
+**Import (C5, built 8 Dec 2026).** `/Customers/Import`. Owner or manager, every paid plan including Starter. A read-only shop sees "Your plan has ended. You can still view customers, but not import new ones." One white card, four steps, the step announced ("Step 2 of 4: Match columns"). Same form as the rest of the desk: label above the field, one primary button. No marketing wizard. The words for each step are in the customers plan.
 
 ---
 
@@ -140,7 +140,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, ready but not collected, top owing; full-width money hero and New order the same day) | web-plan §5–§6 |
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
-| Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately (C3 built 8 Dec 2026), Import wizard (screen design 7 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately (C3 built 8 Dec 2026), Import wizard (C5 built 8 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Team overview | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
 

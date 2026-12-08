@@ -301,6 +301,46 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Customer_import_posts_multipart_and_json_steps()
+    {
+        const string preview = """{"importId":"imp1","fileName":"book.csv","columns":["Name","Phone"],"suggested":{"name":0,"phone":1,"email":null,"notes":null},"rows":[],"stats":{"rowCount":1,"columnCount":2}}""";
+        const string check = """{"importId":"imp1","newCount":1,"alreadyCount":0,"problemCount":0,"rows":[]}""";
+        const string done = """{"importId":"imp1","added":1,"skipped":0,"filled":0,"problems":0,"summary":"1 customer added. 0 skipped (already in NeedleBase). 0 not added (problems)."}""";
+        const string undo = """{"importId":"imp1","removed":1,"kept":0,"summary":"1 customer removed. 0 kept because they already have orders or measurements."}""";
+        var n = 0;
+        var (api, handler, _) = Make(_ =>
+        {
+            n++;
+            return n switch
+            {
+                1 => Json(HttpStatusCode.OK, preview),
+                2 => Json(HttpStatusCode.OK, check),
+                3 => Json(HttpStatusCode.OK, done),
+                _ => Json(HttpStatusCode.OK, undo)
+            };
+        });
+
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("Name,Phone\nAma,024\n"));
+        var previewed = await api.PreviewCustomerImportAsync(stream, "book.csv");
+        Assert.True(previewed.IsSuccess);
+        Assert.Equal("imp1", previewed.Value!.ImportId);
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("api/customers/imports", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Contains("multipart/form-data", handler.Requests[0].Content!.Headers.ContentType!.MediaType);
+
+        await api.ValidateCustomerImportAsync("imp/1", new NeedleBase.Application.Contracts.Customers.ImportMappingRequest { Name = 0, Phone = 1 });
+        Assert.EndsWith("api/customers/imports/imp%2F1/validate", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"name\":0", handler.Bodies[1]);
+
+        await api.CommitCustomerImportAsync("imp1", "fill");
+        Assert.EndsWith("api/customers/imports/imp1/commit", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"duplicates\":\"fill\"", handler.Bodies[2]);
+
+        await api.UndoCustomerImportAsync("imp1");
+        Assert.EndsWith("api/customers/imports/imp1/undo", handler.Requests[3].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task Activity_query_carries_filters_as_iso_dates()
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));

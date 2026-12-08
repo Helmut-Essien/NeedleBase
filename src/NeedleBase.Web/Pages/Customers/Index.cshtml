@@ -10,6 +10,10 @@
     {
         <a class="btn nb-btn-outline" asp-page="/Customers/Insights">Regulars</a>
     }
+    @if (Model.CanImport)
+    {
+        <a class="btn nb-btn-outline" asp-page="/Customers/Import">Import</a>
+    }
     @if (Model.CanCreate)
     {
         <a class="btn nb-btn-primary ms-auto" asp-page="/Customers/New">New customer</a>
