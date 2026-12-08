@@ -104,16 +104,37 @@ public sealed class NeedleBaseApi : INeedleBaseApi
     public Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default) =>
         SendAsync<OrderPaymentsDto>(HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(orderId)}/payments", null, cancellationToken);
 
-    public Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
+    public Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default,
+        string? sort = null,
+        bool owes = false,
+        bool activeOrder = false)
     {
         var url = new StringBuilder("api/customers?page=").Append(Math.Max(1, page))
             .Append("&pageSize=").Append(Math.Clamp(pageSize, 1, PaginationDefaults.MaxPageSize));
         Append(url, "search", search);
+        Append(url, "sort", string.IsNullOrWhiteSpace(sort) || sort.Trim().Equals("name", StringComparison.OrdinalIgnoreCase) ? null : sort);
+        if (owes)
+        {
+            url.Append("&owes=true");
+        }
+
+        if (activeOrder)
+        {
+            url.Append("&activeOrder=true");
+        }
+
         return SendAsync<PaginatedResponse<CustomerListItemDto>>(HttpMethod.Get, url.ToString(), null, cancellationToken);
     }
 
     public Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default) =>
         SendAsync<CustomerDetailDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(id)}", null, cancellationToken);
+
+    public Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerSummaryDto>(HttpMethod.Get, $"api/customers/{Uri.EscapeDataString(id)}/summary", null, cancellationToken);
 
     public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default)
     {

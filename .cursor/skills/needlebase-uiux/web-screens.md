@@ -58,7 +58,7 @@ Built 7 Dec 2026 in `Dashboard/Index.cshtml`. New order is beside the title. Lef
 
 The list, the customer page, Regulars and Import follow the same desk as Orders: a title row, a short filter bar, white cards, and one column under 768px. Copy is in [web-customers-plan.md §4](../needlebase-plans/web-customers-plan.md). There are no tabs. Measurements stay on the phone. The word "Regular" arrives with the insights API, not on the first list.
 
-**Built today:** `/Customers` is still search, name, phone and a link. `/Customers/Details/{id}` is still the contact card. New customer and Edit customer are built. The layout below is the one to build next. It is not in the markup yet.
+**Built 8 Dec 2026 (C2).** `/Customers` is the title row, search, sort, More filters, and the Last visit, Orders and Owes columns. `/Customers/Details/{id}` is the two-column customer page (contact and figures, then orders). New customer and Edit customer stay as they were. Regulars and Import are not in the markup yet.
 
 **List (with the list fields).** Title row: "Customers", and New customer when the shop can write. Import sits beside New customer later, not in the sidebar. Search grows. Sort stays on the bar: Name, Last visit. Amount spent is a sort only on Workshop and Production, for an owner or manager. Amount owed is a sort for an owner or manager on every paid plan. More filters holds "Owes money" and "Has an active order", and starts open when one is set. A tailor does not get the owes filter, the owes column or the spend sort.
 
@@ -140,7 +140,7 @@ See [web-plan.md](../needlebase-plans/web-plan.md) and [information-architecture
 | Orders filters + bulk bar (built); morning view on Dashboard (M1–M2 built 7 Dec 2026: due today, overdue, ready but not collected, top owing; full-width money hero and New order the same day) | web-plan §5–§6 |
 | Reports → Any period (R1–R6 built 7 Dec 2026: charts, PDF, accountant pack) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | Production calendar, workload, job sheets (P1–P5 built 7 Dec 2026); shop display not started | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
-| Customer details, Regulars / Not seen lately, Import wizard (screen design 7 Dec 2026 in [Customers](#customers-designed-7-dec-2026); the list and the contact card are what is built) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| Customer details (C2 built 8 Dec 2026), Regulars / Not seen lately, Import wizard (screen design 7 Dec 2026 in [Customers](#customers-designed-7-dec-2026)) | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
 | Team overview | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
 | Order photos on Order details (view + delete only; no web upload in 7c) | [photos-plan.md](../needlebase-plans/photos-plan.md) D14 |
 
@@ -177,7 +177,7 @@ Reference: box mockup `/workspace/mockup/dashboard.html` (v4) and `/workspace/we
 | Dashboard | [Dashboard](#dashboard-decided-7-dec-2026): New order, full-width Left to collect, two columns of work lists. The October summary cards are gone |
 | Production | Segmented control (Everyone / Assigned to me); columns with inset wells holding cards; overdue = warning left border. Column count follows [Desktop layout](#desktop-layout-decided-7-dec-2026), not a 1200px window |
 | Orders | Title row: New order, Print, Download CSV. Search, assignee and sort on the bar; the rest under More filters. Due and assignee columns on a wide table. Cards under 768px |
-| Customers | Today's list is search, name and phone. The designed list (title row, sort on the bar, More filters, Last visit, Orders, Owes) is in [Customers](#customers-designed-7-dec-2026) and is not built yet. Payments stays a white filter panel and table; under 768px each row is a card |
+| Customers | List and customer page built 8 Dec 2026 (C2): title row, sort on the bar, More filters, Last visit, Orders, Owes, and the two-column customer page ([Customers](#customers-designed-7-dec-2026)). Payments stays a white filter panel and table; under 768px each row is a card |
 | Order details | Back link, title + status chip; 1.4fr/1fr grid of raised cards (Details + View customer, Garments as `.nb-line` cards with inset `.nb-measure` snapshot · Status form, Payments incl. voided struck-through, History); Edit order button (Owner/Manager) |
 | Order edit | Same grid: Garments card with one `.nb-edit-line` fieldset per garment + Add a garment; Details card (due date, notes), Total card (current total, already paid); filled Save + outline Cancel |
 | Activity | Filter panel; raised list; `<details>` opens as an inset well |

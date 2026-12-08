@@ -1,6 +1,6 @@
 # Customers on the web: history, lifetime spend, regulars, lapsed customers and spreadsheet import
 
-**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms + minimal details page built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1 built 7 Dec 2026 (list fields, summary, indexes). C2–C6 are not started. They follow that screen design. Do not redesign it. If a gap shows up, fill the skills before writing code.** Part of [web-plan.md](web-plan.md). Do not start C2 or a later chunk until the user asks.
+**Status: plan written 1 Dec 2026; all decisions taken 1 Dec 2026 (§10; the web can create customers — [web-plan.md §5A](web-plan.md) WC2, forms built 2 Dec 2026). Screen design for the list, the customer page, Regulars and Import written 7 Dec 2026 in [web-screens.md § Customers](../needlebase-uiux/web-screens.md#customers-designed-7-dec-2026) (no tabs; same title row and filter bar as Orders). C1 built 7 Dec 2026 (list fields, summary, indexes). C2 built 8 Dec 2026 (customer page and list upgrades; the WC2 contact card is gone). C3–C6 are not started. They follow that screen design. Do not redesign it. If a gap shows up, fill the skills before writing code.** Part of [web-plan.md](web-plan.md). Do not start C3 or a later chunk until the user asks.
 
 Why: the web Customers page is a searchable list only — there is **no customer details page on the web**. Owners want to see a customer's whole history, who their regulars are, who hasn't been back, and — when a shop switches to NeedleBase — to bring in the customers they already keep in a notebook or spreadsheet without typing each one on a phone.
 
@@ -70,7 +70,7 @@ None required. Imported customers appear on phones after the next sync; the Cust
 ## 7. Chunks
 
 1. **C1 Customer summary API + list fields** (M). **Built 7 Dec 2026.** `GET api/customers` sort, owes and activeOrder; list item LastVisitDate, OrderCount, Owes (null for a tailor). `GET api/customers/{id}/summary`. Indexes on orders and payments. *Accept:* API tests; numbers match order/payment endpoints.
-2. **C2 Web customer details page + list upgrades** (M). *Accept:* Web tests; links from orders/owes/payments go to the new page.
+2. **C2 Web customer details page + list upgrades** (M). **Built 8 Dec 2026.** *Accept:* Web tests; links from orders/owes/payments go to the new page.
 3. **C3 Insights (regulars, lapsed) + CSV** (S, needs D1).
 4. **C4 Import backend** (L): table + migration, parser, validation, commit, undo, audit, template. *Accept:* Api tests incl. idempotency and undo.
 5. **C5 Import wizard UI** (M). *Accept:* J11 on Chrome with a real spreadsheet (LibreOffice and Excel exports).

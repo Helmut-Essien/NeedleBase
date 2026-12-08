@@ -229,6 +229,101 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
+    public async Task Customer_list_renders_sort_and_hides_money_from_a_tailor()
+    {
+        var previous = _factory.Api.Customers;
+        _factory.Api.Customers = () => ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Customers.CustomerListItemDto>>.Ok(
+            Data.Page([new NeedleBase.Application.Contracts.Customers.CustomerListItemDto("c1", "Efua Mensah", "+233245550123", Data.Modified, LastVisitDate: new DateOnly(2026, 12, 1), OrderCount: 2, Owes: 150m)]));
+        try
+        {
+            var (ownerStatus, owner) = await GetAsync("/Customers?owes=true", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, ownerStatus);
+            Assert.Contains("name=\"sort\"", owner);
+            Assert.Contains("Amount spent", owner);
+            Assert.Contains("Amount owed", owner);
+            Assert.Contains(">Owes money<", owner);
+            Assert.Contains(">Has an active order<", owner);
+            Assert.Contains("class=\"nb-filters__more\" open", owner);
+            Assert.Contains("/Customers/Details/c1", owner);
+            Assert.Contains("01 Dec 2026", owner);
+            Assert.Contains("150.00", WebUtility.HtmlDecode(owner));
+
+            var (tailorStatus, tailor) = await GetAsync("/Customers?sort=spend&owes=true", BusinessRole.Tailor);
+            Assert.Equal(HttpStatusCode.OK, tailorStatus);
+            Assert.Contains("Last visit", tailor);
+            Assert.DoesNotContain("Owes money", tailor);
+            Assert.DoesNotContain("Amount spent", tailor);
+            Assert.DoesNotContain("Amount owed", tailor);
+            Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
+            Assert.DoesNotContain("150.00", tailor);
+        }
+        finally
+        {
+            _factory.Api.Customers = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Customer_page_renders_figures_for_an_owner_and_hides_them_from_a_tailor()
+    {
+        var (ownerStatus, owner) = await GetAsync("/Customers/Details/c1", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, ownerStatus);
+        Assert.Contains("Customer since", owner);
+        Assert.Contains("Last visit 01 Dec 2026", owner);
+        Assert.Contains("Spent with you", owner);
+        Assert.Contains("Owes ", owner);
+        Assert.Contains("150.00", WebUtility.HtmlDecode(owner));
+        Assert.Contains(">Statement<", owner);
+        Assert.Contains(">Record payment<", owner);
+        Assert.Contains("/Payments/Record?orderId=o1", owner);
+        Assert.Contains(">New order<", owner);
+        Assert.Contains(">Edit customer<", owner);
+        Assert.Contains("WhatsApp messages: not agreed", owner);
+        Assert.Contains("Email updates: not agreed", owner);
+        Assert.Contains("Taken in the app.", owner);
+        Assert.Contains("Kaba and slit", owner);
+        Assert.Contains("nb-customer", owner);
+
+        var (tailorStatus, tailor) = await GetAsync("/Customers/Details/c1", BusinessRole.Tailor);
+        Assert.Equal(HttpStatusCode.OK, tailorStatus);
+        Assert.Contains("Efua Mensah", tailor);
+        Assert.Contains("#ABCD1234", tailor);
+        Assert.DoesNotContain("Spent with you", tailor);
+        Assert.DoesNotContain("Statement", tailor);
+        Assert.DoesNotContain("Record payment", tailor);
+        Assert.DoesNotContain("efua@example.test", tailor);
+        Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
+        Assert.DoesNotContain("150.00", tailor);
+    }
+
+    [Fact]
+    public async Task Orders_owed_and_payments_link_to_the_customer_page()
+    {
+        var previous = _factory.Api.Owed;
+        _factory.Api.Owed = _ => ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>.Ok(
+            Data.OwedList([Data.OwedCustomer()]));
+        try
+        {
+            var (orderStatus, order) = await GetAsync("/Orders/Details/o1", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, orderStatus);
+            Assert.Contains("/Customers/Details/c1", order);
+            Assert.Contains(">View customer<", order);
+
+            var (owedStatus, owed) = await GetAsync("/Money/Owed", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, owedStatus);
+            Assert.Contains("/Customers/Details/c1", owed);
+
+            var (payStatus, payments) = await GetAsync("/Payments", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, payStatus);
+            Assert.Contains("/Customers/Details/c1\">Ama Mensah<", payments);
+        }
+        finally
+        {
+            _factory.Api.Owed = previous;
+        }
+    }
+
+    [Fact]
     public async Task Signed_in_home_redirects_to_dashboard()
     {
         var (status, _) = await GetAsync("/", BusinessRole.Owner);
@@ -475,11 +570,11 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
-    public async Task Details_shows_spaced_phone_but_searches_by_the_stored_number()
+    public async Task Details_shows_spaced_phone_and_opens_the_customer_page()
     {
         var (_, html) = await GetAsync("/Orders/Details/o1", BusinessRole.Owner);
         Assert.Contains("&#x2B;233 24 555 0123", html); // code-gaps G15b (Razor encodes "+")
-        Assert.Contains("search=%2B233245550123", html);
+        Assert.Contains("/Customers/Details/c1", html);
     }
 
     [Fact]

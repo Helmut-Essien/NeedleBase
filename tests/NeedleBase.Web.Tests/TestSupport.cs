@@ -92,7 +92,10 @@ public sealed class FakeApi : INeedleBaseApi
         return Task.FromResult(BulkAssignee?.Invoke(r) ?? throw new InvalidOperationException("BulkAssignee not stubbed"));
     }
     public Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string id, CancellationToken c = default) { Calls.Enqueue("orderPayments"); return Task.FromResult(OrderPayments()); }
-    public Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? s, int p, int ps, CancellationToken c = default) { Calls.Enqueue("customers"); return Task.FromResult(Customers()); }
+    public (string? Search, string? Sort, bool Owes, bool ActiveOrder)? LastCustomerList { get; private set; }
+    public Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(
+        string? s, int p, int ps, CancellationToken c = default, string? sort = null, bool owes = false, bool activeOrder = false)
+    { Calls.Enqueue("customers"); LastCustomerList = (s, sort, owes, activeOrder); return Task.FromResult(Customers()); }
     public Task<ApiResult<PaginatedResponse<PaymentListItemDto>>> ListPaymentsAsync(int p, int ps, CancellationToken c = default) { Calls.Enqueue("payments"); return Task.FromResult(Payments()); }
     public Task<ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>> GetOwedAsync(NeedleBase.Application.Contracts.Owed.OwedQuery q, CancellationToken c = default)
     { Calls.Enqueue("owed"); OwedQueries.Enqueue(q); return Task.FromResult(Owed(q)); }
@@ -177,6 +180,9 @@ public sealed class FakeApi : INeedleBaseApi
     public UpdateCustomerRequest? LastUpdateCustomer { get; private set; }
     public Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken c = default)
     { Calls.Enqueue("customer:" + id); return Task.FromResult(Customer(id)); }
+    public Func<string, ApiResult<CustomerSummaryDto>> CustomerSummary { get; set; } = id => ApiResult<CustomerSummaryDto>.Ok(Data.CustomerSummary(id));
+    public Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken c = default)
+    { Calls.Enqueue("summary:" + id); return Task.FromResult(CustomerSummary(id)); }
     public Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken c = default)
     { Calls.Enqueue("phone-matches"); return Task.FromResult(PhoneMatches(phone, excludeId)); }
     public Task<ApiResult<CustomerEmailConsentDto>> GetEmailConsentAsync(string customerId, CancellationToken c = default)
@@ -362,6 +368,18 @@ public static class Data
 
     public static CustomerDetailDto Customer(string id, string name = "Efua Mensah", string? notes = null) =>
         new(id, "b1", name, "+233245550123", notes, null, Modified, Modified, 0, "efua@example.test");
+
+    /// <summary>One owing order, one payment and one measurement, for the customer page (C2).</summary>
+    public static CustomerSummaryDto CustomerSummary(string id, decimal balance = 150m) =>
+        new(id,
+            new DateOnly(2026, 1, 15), "15 Jan 2026",
+            new DateOnly(2026, 12, 1), "01 Dec 2026",
+            1, 300m, "Spent with you GH₵ 300.00", balance, balance == 0 ? "Owes nothing" : $"Owes {Money.Format(balance)}",
+            [new CustomerSummaryOrderDto("o1", "ABCD1234", "Sewing", "Sewing", new DateOnly(2026, 12, 18), 450m, balance)],
+            1,
+            [new CustomerSummaryPaymentDto("p1", "o1", "Cash", "Cash", 300m, "GH₵ 300.00", Modified, "20 Oct 2026", false)],
+            1,
+            [new CustomerSummaryMeasureDto("kaba", "Kaba and slit", "cm", new DateOnly(2026, 11, 1), "01 Nov 2026")]);
 
     public static CustomerListItemDto CustomerItem(string id, string name = "Efua Mensah") =>
         new(id, name, "+233245550123", Modified);

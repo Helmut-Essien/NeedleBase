@@ -14,7 +14,7 @@
         <h1 class="nb-page-title mb-0">Order #@o.DisplayRef</h1>
         <partial name="_StatusChip" model="(o.Status, o.IsOverdue)" />
     </div>
-    <p class="nb-meta">@o.CustomerName · @NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(o.CustomerPhone) · <a asp-page="/Customers/Index" asp-route-search="@o.CustomerPhone">View customer</a></p>
+    <p class="nb-meta">@o.CustomerName · @NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(o.CustomerPhone) · <a asp-page="/Customers/Details" asp-route-id="@o.CustomerId">View customer</a></p>
     <p class="d-flex flex-wrap gap-2">
         @if (Model.CanEdit)
         {
@@ -68,7 +68,7 @@
                                 }
                                 else
                                 {
-                                    <p class="mb-0"><a asp-page="/Customers/Index" asp-route-search="@o.CustomerPhone">See the customer's current measurements</a></p>
+                                    <p class="mb-0"><a asp-page="/Customers/Details" asp-route-id="@o.CustomerId">See the customer's current measurements</a></p>
                                 }
                             </div>
                         </li>

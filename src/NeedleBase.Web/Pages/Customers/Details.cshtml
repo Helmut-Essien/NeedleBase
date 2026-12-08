@@ -1,57 +1,173 @@
 @page "/Customers/Details/{id}"
 @using NeedleBase.Application.Common
+@using NeedleBase.Application.Contracts.Payments
 @using NeedleBase.Web.Services
 @model NeedleBase.Web.Pages.Customers.DetailsModel
 @{
     ViewData["Title"] = Model.Customer?.Name ?? "Customer";
 }
-<a class="nb-back" href="/Customers"><span aria-hidden="true">←</span> Back to customers</a>
-@if (Model.Customer is { } c)
+<a class="nb-back nb-no-print" href="/Customers"><span aria-hidden="true">←</span> Back to customers</a>
+@if (Model.Customer is { } named)
 {
-    <h1 class="nb-page-title">@c.Name</h1>
+    <div class="nb-title-row">
+        <h1 class="nb-page-title mb-0 me-auto">@named.Name</h1>
+        @if (Model.CanEdit)
+        {
+            <a class="btn nb-btn-primary" href="/Orders/New?customer=@Uri.EscapeDataString(named.Id)">New order</a>
+            <a class="btn nb-btn-outline" href="/Customers/Edit/@Uri.EscapeDataString(named.Id)">Edit customer</a>
+        }
+    </div>
 }
 else
 {
     <h1 class="nb-page-title">Customer</h1>
 }
+@if (Model.Customer is { } linked)
+{
+    <p class="d-flex flex-wrap gap-3 nb-no-print">
+        @if (Model.SeeMoney)
+        {
+            <a asp-page="/Customers/Statement" asp-route-id="@linked.Id">Statement</a>
+            @if (Model.RecordPaymentHref is { } pay)
+            {
+                <a href="@pay">Record payment</a>
+            }
+        }
+        @if (User.CanSeeActivity())
+        {
+            <a asp-page="/Activity/Index" asp-route-customer="@linked.Id">History</a>
+        }
+        <a href="tel:@linked.Phone">Call</a>
+        @if (Model.WhatsAppUrl is { } wa)
+        {
+            <a href="@wa" target="_blank" rel="noopener">WhatsApp</a>
+        }
+    </p>
+}
 <partial name="_PageState" model="Model" />
-
 @if (Model.FlashMessage is { } flash)
 {
     <div class="alert alert-success" role="status">@flash</div>
 }
-
-@if (Model.Customer is { } customer)
+@if (Model.Customer is { } customer && Model.Summary is { } summary)
 {
-    <section class="nb-card" aria-label="Customer details">
-        <dl class="nb-dl">
-            <dt>Phone</dt><dd><a href="tel:@customer.Phone">@CustomerSearchKeys.FormatPhone(customer.Phone)</a></dd>
-            <dt>Email</dt><dd>@(string.IsNullOrWhiteSpace(customer.Email) ? "Not recorded" : customer.Email)</dd>
-            <dt>Email updates</dt><dd>@Model.EmailUpdatesText</dd>
-            <dt>WhatsApp</dt><dd>@Model.WhatsAppText</dd>
-            <dt>Measurements</dt><dd>@(customer.MeasurementCount == 0 ? "None saved yet — add them in the app." : $"{customer.MeasurementCount} saved — see them in the app.")</dd>
-            @if (!string.IsNullOrWhiteSpace(customer.Notes))
+    <div class="nb-customer">
+        <section class="nb-card" aria-label="Customer">
+            <dl class="nb-dl">
+                <dt>Phone</dt><dd><a href="tel:@customer.Phone">@CustomerSearchKeys.FormatPhone(customer.Phone)</a></dd>
+                @if (Model.SeeMoney)
+                {
+                    <dt>Email</dt><dd>@(string.IsNullOrWhiteSpace(customer.Email) ? "Not recorded" : customer.Email)</dd>
+                }
+            </dl>
+            @if (Model.WhatsAppText is { } whatsApp)
             {
-                <dt>Notes</dt><dd class="text-break nb-prewrap">@customer.Notes</dd>
+                <p class="mb-1 mt-3">@whatsApp</p>
             }
-        </dl>
-        <p class="d-flex flex-wrap gap-2 mb-0">
-            @if (Model.CanEdit)
+            @if (Model.EmailUpdatesText is { } emailUpdates)
             {
-                <a class="btn nb-btn-primary" href="/Customers/Edit/@Uri.EscapeDataString(customer.Id)">Edit customer</a>
-                <a class="btn nb-btn-outline" href="/Orders/New?customer=@Uri.EscapeDataString(customer.Id)">New order</a>
+                <p class="mb-1">@emailUpdates</p>
             }
-            <a class="btn nb-btn-outline" asp-page="/Orders/Index" asp-route-search="@customer.Phone">View orders</a>
-            @if (User.CanSeePayments())
+            <p class="mb-1 mt-3">@Model.CustomerSinceText</p>
+            <p class="mb-1">@Model.LastVisitText</p>
+            <p class="mb-1">@Model.OrdersText</p>
+            @if (Model.SeeMoney)
             {
-                @* Record payment lands on this customer's owing orders (WC4); each row there opens the form. *@
-                <a class="btn nb-btn-outline" href="/Money/Owed?customer=@Uri.EscapeDataString(customer.Name)">Record payment</a>
-                <a class="btn nb-btn-outline" asp-page="/Customers/Statement" asp-route-id="@customer.Id">Statement</a>
+                <p class="mb-1">@summary.LifetimeSpendDisplay</p>
+                <p class="mb-0">@summary.BalanceDisplay</p>
             }
-            @if (User.CanSeeActivity())
+            @if (Model.ShowNotes)
             {
-                <a class="btn nb-btn-outline" asp-page="/Activity/Index" asp-route-customer="@customer.Id">History</a>
+                <p class="mb-0 mt-3 text-break nb-prewrap">@customer.Notes</p>
             }
-        </p>
-    </section>
+            @if (summary.Measurements.Count > 0)
+            {
+                <ul class="nb-list mt-3 mb-0 nb-no-print">
+                    @foreach (var m in summary.Measurements)
+                    {
+                        <li>@m.GarmentDisplay · @m.MeasuredDisplay</li>
+                    }
+                </ul>
+                <p class="nb-meta mb-0 mt-2 nb-no-print">Taken in the app.</p>
+            }
+        </section>
+        <div>
+            @if (summary.Orders.Count == 0)
+            {
+                <p class="nb-empty">No orders yet.</p>
+            }
+            else
+            {
+                <section class="nb-card" aria-labelledby="orders-heading">
+                    <h2 id="orders-heading" class="nb-section-title">Orders</h2>
+                    @if (Model.MoreOrdersText is { } moreOrders)
+                    {
+                        <p class="nb-meta">@moreOrders <a class="nb-no-print" asp-page="/Orders/Index" asp-route-search="@customer.Phone">See all</a></p>
+                    }
+                    <table class="table nb-table nb-table--cards" role="table">
+                        <caption class="visually-hidden">Orders for @customer.Name, newest first</caption>
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th role="columnheader" scope="col">Order</th>
+                                <th role="columnheader" scope="col">Status</th>
+                                <th role="columnheader" scope="col">Due</th>
+                                @if (Model.SeeMoney)
+                                {
+                                    <th role="columnheader" scope="col" class="text-end">Total</th>
+                                    <th role="columnheader" scope="col" class="text-end">Balance</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody role="rowgroup">
+                            @foreach (var o in summary.Orders)
+                            {
+                                <tr role="row">
+                                    <td role="cell" data-label="Order"><a asp-page="/Orders/Details" asp-route-id="@o.Id">#@o.DisplayRef</a></td>
+                                    <td role="cell" data-label="Status"><partial name="_StatusChip" model="(o.Status, Model.OrderOverdue(o))" /></td>
+                                    <td role="cell" data-label="Due">@DetailsModel.DueText(o.DueDate)</td>
+                                    @if (Model.SeeMoney)
+                                    {
+                                        <td role="cell" data-label="Total" class="text-end nb-money">@(o.Total is { } total ? Money.Format(total) : "")</td>
+                                        <td role="cell" data-label="Balance" class="text-end nb-money">@(o.Balance is { } balance ? Money.Format(balance) : "")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
+            @if (Model.SeeMoney && summary.Payments.Count > 0)
+            {
+                <section class="nb-card nb-no-print" aria-labelledby="payments-heading">
+                    <h2 id="payments-heading" class="nb-section-title">Payments</h2>
+                    @if (Model.MorePaymentsText is { } morePayments)
+                    {
+                        <p class="nb-meta">@morePayments</p>
+                    }
+                    <table class="table nb-table nb-table--cards" role="table">
+                        <caption class="visually-hidden">Payments for @customer.Name, newest first</caption>
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th role="columnheader" scope="col">Date</th>
+                                <th role="columnheader" scope="col">Order</th>
+                                <th role="columnheader" scope="col">Method</th>
+                                <th role="columnheader" scope="col" class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody role="rowgroup">
+                            @foreach (var p in summary.Payments)
+                            {
+                                <tr role="row">
+                                    <td role="cell" data-label="Date">@p.RecordedDisplay</td>
+                                    <td role="cell" data-label="Order"><a asp-page="/Orders/Details" asp-route-id="@p.OrderId">Open order</a></td>
+                                    <td role="cell" data-label="Method">@p.MethodDisplay</td>
+                                    <td role="cell" data-label="Amount" class="text-end nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay@(p.IsVoided ? " · Voided" : "")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
+        </div>
+    </div>
 }

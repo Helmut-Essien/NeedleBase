@@ -4,47 +4,94 @@
 @{
     ViewData["Title"] = "Customers";
 }
-<h1 class="nb-page-title">Customers</h1>
-@if (Model.CanCreate)
-{
-    <p><a class="btn nb-btn-primary" asp-page="/Customers/New">New customer</a></p>
-}
-<form method="get" class="nb-filters" role="search">
+<div class="nb-title-row mb-3">
+    <h1 class="nb-page-title mb-0 me-auto">Customers</h1>
+    @if (Model.CanCreate)
+    {
+        <a class="btn nb-btn-primary" asp-page="/Customers/New">New customer</a>
+    }
+</div>
+<form method="get" class="nb-filters" role="search" aria-label="Find customers">
     <div>
         <label for="search" class="form-label">Search</label>
         <input id="search" name="search" value="@Model.Search" class="form-control" maxlength="100" placeholder="Name or phone, e.g. 024 555 0123" />
     </div>
+    <div>
+        <label for="sort" class="form-label">Sort by</label>
+        <select id="sort" name="sort" class="form-select">
+            @foreach (var (value, label) in Model.SortOptions)
+            {
+                <option value="@value" selected="@(value == Model.SelectedSort ? "selected" : null)">@label</option>
+            }
+        </select>
+    </div>
     <div class="nb-filters__actions">
-        <button type="submit" class="btn nb-btn-primary">Search</button>
-        @if (!string.IsNullOrWhiteSpace(Model.Search))
+        <button type="submit" class="btn nb-btn-primary">Apply filters</button>
+        @if (Model.Filtered)
         {
-            <a class="btn nb-btn-outline" asp-page="/Customers/Index">Clear</a>
+            <a class="btn nb-btn-outline" asp-page="/Customers/Index">Clear filters</a>
         }
     </div>
+    <details class="nb-filters__more" open="@(Model.MoreFilters ? "open" : null)">
+        <summary>More filters</summary>
+        <div class="nb-filters__grid">
+            <fieldset class="nb-filter-group">
+                <legend class="form-label">Also</legend>
+                @if (Model.CanOwes)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="owes" name="owes" value="true" checked="@(Model.Owes ? "checked" : null)" />
+                        <label class="form-check-label" for="owes">Owes money</label>
+                    </div>
+                }
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="activeOrder" name="activeOrder" value="true" checked="@(Model.ActiveOrder ? "checked" : null)" />
+                    <label class="form-check-label" for="activeOrder">Has an active order</label>
+                </div>
+            </fieldset>
+        </div>
+    </details>
 </form>
 <partial name="_PageState" model="Model" />
 @if (Model.Result is { } r)
 {
     @if (r.Data.Count == 0 && r.TotalCount > 0)
     {
-        <p class="nb-empty">This page is past the end of the list. <a asp-page="/Customers/Index" asp-route-search="@Model.Search">Go to the first page</a>.</p>
+        <p class="nb-empty">This page is past the end of the list. <a href="@Model.FilterUrl()">Go to the first page</a>.</p>
     }
     else if (r.Data.Count == 0)
     {
-        <p class="nb-empty">@(string.IsNullOrWhiteSpace(Model.Search) ? "No customers yet. Customers added in the NeedleBase app show here." : "No customers match. Try part of the name or the phone number.")</p>
+        <p class="nb-empty">@Model.EmptyText</p>
     }
     else
     {
+        <p class="nb-meta nb-no-print">@Model.ShowingText.</p>
         <table class="table nb-table nb-table--cards" role="table">
             <caption class="visually-hidden">Customers</caption>
-            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Phone</th><th role="columnheader" scope="col" class="text-end">Orders</th></tr></thead>
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th role="columnheader" scope="col">Name</th>
+                    <th role="columnheader" scope="col">Phone</th>
+                    <th role="columnheader" scope="col" class="d-none d-md-table-cell d-print-table-cell">Last visit</th>
+                    <th role="columnheader" scope="col" class="d-none d-md-table-cell d-print-table-cell text-end">Orders</th>
+                    @if (Model.CanOwes)
+                    {
+                        <th role="columnheader" scope="col" class="d-none d-md-table-cell d-print-table-cell text-end">Owes</th>
+                    }
+                </tr>
+            </thead>
             <tbody role="rowgroup">
                 @foreach (var c in r.Data)
                 {
                     <tr role="row">
                         <td role="cell" data-label="Name"><a asp-page="/Customers/Details" asp-route-id="@c.Id"><strong>@c.Name</strong></a></td>
                         <td role="cell" data-label="Phone"><a href="tel:@c.Phone">@NeedleBase.Application.Common.CustomerSearchKeys.FormatPhone(c.Phone)</a></td>
-                        <td role="cell" data-label="Orders" class="text-end"><a asp-page="/Orders/Index" asp-route-search="@c.Phone">View orders</a>@if (User.CanSeeActivity()) {<text> · </text><a asp-page="/Activity/Index" asp-route-customer="@c.Id" aria-label="History for @c.Name">History</a>}</td>
+                        <td role="cell" data-label="Last visit" class="d-none d-md-table-cell d-print-table-cell">@(c.LastVisitDisplay ?? "No visit yet.")</td>
+                        <td role="cell" data-label="Orders" class="d-none d-md-table-cell d-print-table-cell text-end">@c.OrderCount</td>
+                        @if (Model.CanOwes)
+                        {
+                            <td role="cell" data-label="Owes" class="d-none d-md-table-cell d-print-table-cell text-end nb-money">@c.OwesDisplay</td>
+                        }
                     </tr>
                 }
             </tbody>

@@ -605,7 +605,10 @@ a.nb-list__row:hover { color: var(--nb-brand-primary-dark); }
 .nb-dl dd { margin: 0; font-weight: 500; }
 .nb-detail-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 2rem; align-items: start; }
 .nb-detail-grid > div { display: grid; gap: 2rem; align-content: start; }
+.nb-customer { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
+.nb-customer > div { display: grid; gap: 2rem; align-content: start; }
 .nb-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+@media (min-width: 1024px) { .nb-customer { grid-template-columns: minmax(16rem, 0.85fr) minmax(0, 1.4fr); } }
 @media (max-width: 991.98px) { .nb-detail-grid { grid-template-columns: 1fr; } }
 
 /* ---- Chips (status badges) ---- */

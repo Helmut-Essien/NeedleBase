@@ -40,9 +40,23 @@ public interface INeedleBaseApi
 
     Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default);
 
-    Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Customer list. <paramref name="sort"/> is <c>name</c>, <c>lastVisit</c>, <c>spend</c> or <c>owes</c>
+    /// (blank is name). Spend needs office tools. Owes and the owes filter are for Owner/Manager.
+    /// </summary>
+    Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default,
+        string? sort = null,
+        bool owes = false,
+        bool activeOrder = false);
 
     Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>History for the customer page (C2): figures, newest orders and payments, latest measurement per garment.</summary>
+    Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken cancellationToken = default);
 
     /// <summary>Customers with the same number (any formatting), for the non-blocking duplicate warning (WC2).</summary>
     Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default);

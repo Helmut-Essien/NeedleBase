@@ -286,12 +286,16 @@ public class ApiClientTests
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
         await api.GetCustomerAsync("c/1");
+        await api.GetCustomerSummaryAsync("c/1");
         await api.FindCustomersByPhoneAsync(" 024 555 0123 ", "c9");
         await api.GetEmailConsentAsync("c1");
+        await api.ListCustomersAsync("Ama", 1, 20, default, "lastVisit", owes: true, activeOrder: true);
 
         Assert.EndsWith("api/customers/c%2F1", handler.Requests[0].RequestUri!.AbsoluteUri);
-        Assert.EndsWith("api/customers/phone-matches?phone=024%20555%200123&excludeId=c9", handler.Requests[1].RequestUri!.AbsoluteUri);
-        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/c%2F1/summary", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/phone-matches?phone=024%20555%200123&excludeId=c9", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[3].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers?page=1&pageSize=20&search=Ama&sort=lastVisit&owes=true&activeOrder=true", handler.Requests[4].RequestUri!.AbsoluteUri);
     }
 
     [Fact]

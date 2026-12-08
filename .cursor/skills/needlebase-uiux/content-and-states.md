@@ -50,7 +50,7 @@ Never print the licence (expiry, plan, renew, the Licence page link), an upgrade
 
 ### Customer pages (designed 7 Dec 2026)
 
-The list, the customer page, Regulars and Import use the words already fixed in [web-customers-plan.md §4](../needlebase-plans/web-customers-plan.md): "Customer since {dd MMM yyyy}", "Last visit {dd MMM yyyy}", "Spent with you {GH₵ X}", "{n} orders", "Owes {GH₵ X}" or "Owes nothing". Consent is a sentence, not a chip. An empty customer list says "No customers yet." A search with nobody says "No customers match. Try part of the name or the phone number." No visit yet is "No visit yet." The screens themselves are in [web-screens.md § Customers](web-screens.md#customers-designed-7-dec-2026). The list and the contact card on the site today are the older ones.
+The list and the customer page (C2, built 8 Dec 2026) use the words already fixed in [web-customers-plan.md §4](../needlebase-plans/web-customers-plan.md): "Customer since {dd MMM yyyy}", "Last visit {dd MMM yyyy}", "Spent with you {GH₵ X}", "{n} orders", "Owes {GH₵ X}" or "Owes nothing". One order is "1 order". Consent is a sentence, not a chip. An empty customer list says "No customers yet." A search with nobody says "No customers match. Try part of the name or the phone number." Owes or active-order with nobody, and no search, says "No customers match these filters." No visit yet is "No visit yet." The screens are in [web-screens.md § Customers](web-screens.md#customers-designed-7-dec-2026). Regulars and Import are not built.
 
 ## 3. Feedback: which surface
 
