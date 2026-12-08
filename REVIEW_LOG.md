@@ -4890,3 +4890,42 @@ Postgres on port 5435 was already up (`needlebase-postgres-1`, up 10 hours); thi
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. No code change in the review. Notes: class B was not measured (no harness), and there was no browser check because the slice does not change a page. The customer list and the customer page stay the current screens until C2. This log committed separately. Not pushed. Next chunk: C2, only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C2 customer page)
+
+### Snapshot
+Branch `PlanNameCatalogue`. Working tree at the start of the review was the uncommitted C2 slice (customer list, customer page, links from orders / Who owes me / payments, web tests, skill status). `.vscode/api-mobile-preflight.sh` was already dirty and was left untouched. Postgres `needlebase-postgres-1` was already listening on port 5435. Commit authorized by this Ralph prompt.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:28.84) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format or lint step. The warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,053 tests, 0 failed (Domain 116, Application 589, Web 430, Mobile 466, Api 452) |
+| Perf | N/A (class B, no harness) | No `*Bench*` project. The page adds one list call, or five parallel reads on the customer page |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Details.cshtml.cs`, `Index.cshtml.cs`, `CustomerService.GetSummaryAsync`, `Record.cshtml.cs` | P2: Record payment stayed visible when the shop is read-only (`Details.cshtml.cs:79`, fixed) | One owing order opens the payment form. Several open Who owes me by name. None owing uses the newest order. Cancelled orders contribute 0 (`CustomerService.cs:431`) |
+| 2 Edge cases | PASS | Read `CustomerPageTests`, `FilterQuery.Of`, `WriteAccess.CanWrite` | P2: summary fixture always said GH₵ 150.00 (`TestSupport.cs:377`, fixed) | A bad sort becomes name and is omitted. A tailor's owes filter and spend sort are not sent. A missing summary is an error with CanRetry false. Unknown licence status still shows write actions; the Api decides (`WriteAccess.cs:19`) |
+| 3 Security | PASS | Grep `Html.Raw` / `javascript:` on the customer pages; read `CustomersController`, `CustomerEmailController`, `WhatsAppController` | — | No raw HTML. Customer ids are escaped on the API path (`NeedleBaseApi.cs:134-137`). Email and WhatsApp consent reads are `RequireStaff`; changes stay Owner/Manager. Money stays behind `SeeMoney` |
+| 4 Senior | PASS | Read `ListCustomersAsync` signature and `Orders/New.cshtml.cs:472` | — | New list arguments sit after `CancellationToken`, so the new-order search call still compiles. Web still has no SQL |
+| 5 UI | PASS | Read `Index.cshtml`, `Details.cshtml`, `site.css:608-611`, `print.css` | — | Two columns from 1024px. Last visit, Orders and Owes use the same card classes as the orders table. Print hides buttons, filters, payments and measurements. A tailor render has no statement, email address or GH₵ |
+
+### Findings
+- **Fixed (P2):** a read-only shop still showed Record payment. Order details and Who owes me already hide it (`Orders/Details.cshtml.cs:395-396`, `Owed/Index.cshtml.cs:104`). The customer page now requires `CanEdit` (`Details.cshtml.cs:79`). `Details_shows_the_customer_and_hides_edit_when_read_only` asserts the link is null (`CustomerFormTests.cs:248`).
+- **Fixed (P2):** `Data.CustomerSummary` printed "Owes GH₵ 150.00" for every non-zero balance. It now uses `Money.Format` (`TestSupport.cs:377`), the same sentence as `CustomerService.cs:476`.
+- **Dismissed:** a tailor sees the consent sentences and not the email address. The screen says no amounts, payments, statement or notes (`web-screens.md` customer page). Consent reads are allowed for any staff (`CustomerEmailController.cs:25`, `WhatsAppController.cs:52`). The owner render contains "Email updates: not agreed"; the tailor render does not contain `efua@example.test` (`RenderTests.cs`).
+- **Dismissed:** fully paid orders still offer Record payment on the newest order. That is the C2 rule in `Details.cshtml.cs:72-73`. The Record page then refuses a zero balance (`Record.cshtml.cs:77`).
+- **Dismissed:** several owing orders open `/Money/Owed?customer={name}`. Who owes me searches name or phone (`OwedDtos.cs:18`).
+- **Dismissed:** "See all" searches orders by the stored phone. Order search matches phone keys (`Orders/Index.cshtml.cs:14`).
+- **Recorded (P3):** the order page link "See the customer's current measurements" now opens this page, which lists garment and date and says "Taken in the app." The centimetre values stay on the phone, as the customer plan says.
+- **Recorded (P3):** the customer grid is not collapsed in print. Tables still print as tables (`print.css:86-118`). Not checked on paper.
+- **Out of scope:** `.vscode/api-mobile-preflight.sh` was already modified (emulator `setsid`). Not staged.
+
+### Teardown
+No `.cursor/ralph/` directory and no sentinel files were created. Postgres was already running; this run did not start or stop it. Backup of the three edited files: `~/.cache/needlebase-ci/backups/c2-review-20261208-083837`. Slice committed `4dd9bd8`. After that commit, `git status --porcelain` showed only `.vscode/api-mobile-preflight.sh`.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Two P2 fixes are in `4dd9bd8`. Notes: class B was not measured, and the pages were not clicked through in a browser. This log committed separately. Not pushed. `.vscode/api-mobile-preflight.sh` stays uncommitted. Next chunk: C3, only when the user asks.
