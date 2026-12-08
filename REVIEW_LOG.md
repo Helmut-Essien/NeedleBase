@@ -5236,3 +5236,37 @@ No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1`
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; Finished is stub/upsell until S3; orphaned leaver assignments stay off Right now by design.
+
+## Ralph Balanced — S3 Team overview Finished + CSV — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S3 working tree on `PlanNameCatalogue` (HEAD was `de73e55`): Application Finished DTOs/rules/service, API `overview/finished` + `finished.csv`, Web Finished period UI + CSV handler, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s3-finished-20261208-135553/`, `s3-ralph-20261208-141031/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:03:03.92) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 646, Web 447, Mobile 466, Api 475 (2,155) — all PASS |
+| Perf | N/A (class B) | Finished loads Ready/Collected rows in the Accra window + line sums; no `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `StaffTeamOverviewService.GetFinishedAsync`, Overview page model, StaffController CSV | P2: CSV fail-redirect used unset `FinishedPreset` (`Overview.cshtml.cs` OnGetCsvAsync) | Named presets correctly win over stale from/to; credit via `ReadyByUserId`; former = inactive/missing membership |
+| 2 Edge cases | PASS | Api finished tests; `TryResolveFinishedPeriod` unit tests; malformed date check | P2: non-blank malformed `from`/`to` previously became nulls → silent this-month on API | Empty period empty copy; ≤12 months rejected; Tailor 403 before deactivate |
+| 3 Security | PASS | `git diff` secrets grep; `RequireManagerOrOwner` + `OfficeTools`; Razor encoding | — | No secrets (CancellationToken noise only). Starter `OFFICE_TOOLS_NOT_ALLOWED`. CSV audited. Staff names are expected Owner/Manager PII |
+| 4 Senior | PASS | DI already registered; DocumentResponses BOM CSV; FakeApi + skills S3 | P2 High UX: period only in `nb-no-print` form so print lacked dates | Fixed print period + `nb-print-clean`. Perf class B → N/A |
+| 5 UI | PASS | Read Overview.cshtml vs web-screens Finished; compare Orders `nb-print-clean` | P2: print period + plain table; assert period title + print-clean in RenderTests | Upsell path unchanged; `FinishedOnTime` naming avoids Razor `On*` handler trap |
+
+### Findings
+- **Fixed (P2):** Print-visible period via `StaffTeamRules.PeriodLabel` / `nb-section-title` and `nb-print-clean` on Finished table (`Overview.cshtml`).
+- **Fixed (P2):** `OnGetCsvAsync` sets `FinishedPreset` from `TryResolveFinishedDates` before redirect (`Overview.cshtml.cs`).
+- **Fixed (P2):** API rejects non-blank malformed dates with `STAFF_FINISHED_RANGE_INVALID` (`StaffController.TryParseFinishedDates`); test `Overview_finished_rejects_malformed_dates`.
+- **Dismissed:** Always showing “Figures start from…” when any Ready exists — informative for partial backfill; design allows the note when history is incomplete.
+- **Recorded (P3):** Finished materialises Ready/Collected rows for the window in memory (same class as Right now / Production); large shops unmeasured.
+- **Out of scope:** S4 balance bars, P6, photos, E1; Privacy PROPOSED staff-performance line unchanged.
+
+### Teardown
+Removed `.cursor/ralph/` session artifact created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `82ccb35`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; Figures-start note shown whenever earliest Ready exists; S4 balance still open.
