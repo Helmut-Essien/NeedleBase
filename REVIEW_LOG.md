@@ -5137,3 +5137,35 @@ No `.cursor/ralph/` directory created. Postgres left running. Slice committed `b
 
 ### Status
 **COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: no live Chrome J11 (C6); perf class B without a web harness.
+
+## Ralph Balanced — C6 slice (docs, legal flag, J11) — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 11 modified docs/skills on branch `PlanNameCatalogue` (HEAD `548de5c`). Slice: mark customers C1–C6 complete; flag import Privacy/Terms as PROPOSED in `docs/legal/README.md` (published three copies untouched); record J11 Chrome 33/33. No `src/` or test code. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/c6-docs-j11-20261208-105805/`, `c6-ralph-20261208-111757/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:45.39) |
+| Lint | PASS | `.github/workflows/ci.yml` has 0 format/lint matches; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | `dotnet test` Domain 116, Application 636, Web 446, Mobile 466, Api 465 (2,129) — all PASS |
+| Perf | N/A (class C) | Docs/skills only; no Bench harness (`find . -iname '*Bench*'` empty). No hot path |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | `git diff`; grep stale C5/C6 phrasing across skills | P2: §9 said "Do not edit `docs/legal/`" while C6 correctly edits internal README | Fixed wording to published three copies only (`web-customers-plan.md` §9) |
+| 2 Edge cases | PASS | Confirm published privacy/terms unchanged; J11 leftover customer query | — | `git status` only `docs/legal/README.md`; privacy-policy.md / terms-and-conditions.md clean. J11 phone UI not clicked (disclosed in journeys.md) |
+| 3 Security | PASS | Diff secrets scan; legal apply check | — | No secrets in diff. Import Privacy/Terms remain PROPOSED; published pages not rewritten |
+| 4 Senior | PASS | Status consistency across plans/phases/web/api skills; code-gaps P-4/P-10 | — | Status lines agree C1–C6 complete. Perf class C |
+| 5 UI | N/A | Diff is markdown skills/docs only (`git diff --name-only` — no cshtml/xaml/css) | — | No UI files in slice |
+
+### Findings
+- **Fixed (P2):** `web-customers-plan.md` §9 over-broad "Do not edit `docs/legal/`" contradicted the intentional README flag. Now: flag in README; do not edit published three copies until sign-off.
+- **Dismissed:** Stale "C6 not started" / "J11 not run" — none remain after slice (`grep` empty across skill set).
+- **Recorded (P3):** Dev shop still has `J11 Client 002` (+233555722401) with 1 order from the journey keep-leg (`api/customers?q=J11`). Named smoke data; not product code.
+- **Out of scope:** Photos, P6, staff/expenses extras; pre-existing code-gaps rows that still say Planned for already-built D1/OW/WC items.
+
+### Teardown
+No `.cursor/ralph/` directory created. Journey scripts remain under `/tmp/c6-j11/` (outside repo). Pre-existing Api on :5036 left running; Web from the slice run was already stopped. Postgres left running.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: J11 phone UI not clicked (sync pull + API order/undo instead); Unlimited stands in for Starter; import legal stays PROPOSED until sign-off; one named J11 customer left in dev DB.
