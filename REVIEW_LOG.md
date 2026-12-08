@@ -5202,3 +5202,37 @@ No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1`
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; ReadyByUserId backfill approximate; overview UI remains S2+.
+
+## Ralph Balanced — S2 Team overview Right now + permissions — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S2 working tree on `PlanNameCatalogue` (HEAD was `3906d66`): Application `StaffTeamOverviewService`/`StaffTeamRules`, API `overview/now` + `permissions`, Web `/Staff/Overview`, Staff title link, Orders `assigned=unassigned`, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s2-team-overview-20261208-114500/`, `s2-docs-20261208-115500/`, `s2-ralph-20261208-121300/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:13.66 after fixes) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 644, Web 447, Mobile 466, Api 471 (2,149) — all PASS |
+| Perf | N/A (class B) | Right now loads open orders + line sums per shop (same shape as production workload); no `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `StaffTeamOverviewService`, Overview page model, StaffController routes | — | `justYou` clears people when solo; Unassigned first when count>0; Tailor 403 via policy + page `CanSeeStaff` |
+| 2 Edge cases | PASS | Api Overview tests; deactivated staff; Starter Finished path | — | Deactivated omitted from Right now (by design); orders still assigned to leavers stay off Unassigned until reassigned (Staff page still shows open counts) |
+| 3 Security | PASS | `git diff` secrets grep; Authorize policies; Razor `@` encoding | — | No secrets. `RequireManagerOrOwner` on both endpoints; `AllowWhenReadOnly` kept. Names rendered encoded |
+| 4 Senior | PASS | DI registration; FakeApi stubs; route `permissions` vs `{userId}`; skills mark S2 | P2: no RenderTests for `/Staff/Overview` | Fixed: `Team_overview_renders_for_owner_and_refuses_a_tailor`. Perf class B → N/A |
+| 5 UI | PASS | Read Overview.cshtml + site.css team cards; compare Insights table cells | P2: Person was `<th data-label>` but `.nb-table--cards` only labels `td::before` | Fixed: Person (and cells) use `td role="cell" data-label=…` (`Overview.cshtml:71`) |
+
+### Findings
+- **Fixed (P2):** Mobile card table Person column used `th` so `data-label` never showed (`Overview.cshtml:71` now `td role="cell"`).
+- **Fixed (P2):** Added `RenderTests.Team_overview_renders_for_owner_and_refuses_a_tailor` — owner Right now + permissions + Finished stub, Starter Finished upsell, Tailor forbidden, Staff title link.
+- **Dismissed:** Work stuck on deactivated assignees missing from Right now — design: "Deactivated people are not on Right now"; Staff list still shows open assigned counts.
+- **Dismissed:** `NextDue` earliest including overdue — covered by Api test (`today.AddDays(-2)`); card still shows overdue count separately.
+- **Recorded (P3):** Right now materialises all open orders in memory (mirrors Production workload); large shops unmeasured.
+- **Out of scope:** S3 Finished + CSV, S4 balance bars, P6, photos, E1.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `7deca24`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; Finished is stub/upsell until S3; orphaned leaver assignments stay off Right now by design.
