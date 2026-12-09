@@ -5409,3 +5409,35 @@ No `.cursor/ralph/` directory created this run. Postgres left running. Slice com
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; feed cache-hit log volume; size-only ready check.
+
+## Ralph Balanced — Re-verify unpushed landing + OTA — 9 Dec 2026
+Iteration 1 (re-verify). Snapshot: clean working tree on `PlanNameCatalogue`; unpushed `3e2e94e` (landing), `77069ad` (OTA), `af3ad83` (prior REVIEW_LOG). Commit authorization: re-verify may commit REVIEW_LOG only; product code left unchanged (slice clean). Backup: `~/.cache/needlebase-ci/backups/ota-reverify-20261209-085844/`. Postgres `needlebase-postgres-1` already on 5435 (not started/stopped).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (~2m32s) |
+| Lint | PASS | `-warnaserror` warning gate; no separate CI lint → 0 warnings |
+| Test | PASS | Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181); `test-scripts.sh` 84 passed |
+| Perf | N/A (class B) | No `*Bench*` harness; OTA/landing not measured |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | `git show 77069ad` AppUpdateService/UpdatePolicy; UpdatePage ready/metered paths | none new | Prior P2 ready/metered + IsReadyToInstall docs present in committed tree |
+| 2 Edge cases | PASS | Read UpdatePolicy rollout/Required; Feed stale/unavailable path | none new | Prior P3 size-only ready still recorded |
+| 3 Security | PASS | secrets grep on `origin/PlanNameCatalogue...HEAD`; landing.js sink grep | none | Fixture token params; no innerHTML/eval |
+| 4 Senior | PASS | Feed metrics + DI still wired; tests green | none new | Prior P3 cache-hit LogInformation noise |
+| 5 UI | PASS | UpdatePage ready vs metered branches; landing reveal (committed) | none new | — |
+
+### Findings
+- **Fixed:** none (product code unchanged this re-verify).
+- **Dismissed / carried:** same as prior landing+OTA review; no new P0/P1.
+- **Open (P3 residual):** feed cache-hit log volume; size-only `IsReadyToInstall`.
+- **Out of scope:** Play IAU; delta APKs.
+
+### Teardown
+No `.cursor/ralph/` created. Postgres left running. Product commits untouched; this log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; no open P0/P1; residuals unchanged from prior review.
