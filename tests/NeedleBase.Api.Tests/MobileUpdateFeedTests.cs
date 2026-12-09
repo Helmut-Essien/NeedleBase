@@ -47,11 +47,12 @@ public class MobileUpdateFeedTests(NeedleBaseApiFactory factory) : IClassFixture
         public HttpClient CreateClient(string name) => new(handler, false);
     }
 
-    private static MobileUpdateFeed Feed(FakeGitHub gh, Func<DateTimeOffset> now, string? owner = "o", string? token = null) =>
+    private static MobileUpdateFeed Feed(FakeGitHub gh, Func<DateTimeOffset> now, string? owner = "o", string? token = null,
+        IMobileUpdateFeedMetrics? metrics = null) =>
         new(new Factory(gh), new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GitHub:Owner"] = owner, ["GitHub:Repository"] = "r", ["GitHub:Token"] = token
-        }).Build(), NullLogger<MobileUpdateFeed>.Instance, now);
+        }).Build(), NullLogger<MobileUpdateFeed>.Instance, metrics ?? new MobileUpdateFeedMetrics(), now);
 
     [Fact]
     public async Task Serves_update_json_of_the_newest_release_that_has_one_skipping_drafts()
@@ -90,20 +91,41 @@ public class MobileUpdateFeedTests(NeedleBaseApiFactory factory) : IClassFixture
     public async Task Caches_for_five_minutes_then_serves_the_last_good_answer_while_GitHub_is_down_for_up_to_an_hour()
     {
         var gh = new FakeGitHub();
+        var metrics = new MobileUpdateFeedMetrics();
         var now = DateTimeOffset.UtcNow;
-        var feed = Feed(gh, () => now);
+        var feed = Feed(gh, () => now, metrics: metrics);
         Assert.NotNull(await feed.GetManifestJsonAsync(default));
         Assert.NotNull(await feed.GetManifestJsonAsync(default));
         Assert.Equal(2, gh.Calls.Count); // one list + one asset
+        Assert.Equal(2, metrics.Snapshot().ServedOk);
 
         gh.Status = HttpStatusCode.Forbidden; // rate limited
         now += TimeSpan.FromMinutes(6);
         Assert.NotNull(await feed.GetManifestJsonAsync(default));
         Assert.NotNull(await feed.GetManifestJsonAsync(default)); // no retry within a minute
         Assert.Equal(3, gh.Calls.Count);
+        var mid = metrics.Snapshot();
+        Assert.Equal(1, mid.GitHubFailures);
+        Assert.Equal(2, mid.ServedStale);
 
         now += TimeSpan.FromMinutes(60);
         Assert.Null(await feed.GetManifestJsonAsync(default));
+        var end = metrics.Snapshot();
+        Assert.Equal(2, end.GitHubFailures);
+        Assert.Equal(1, end.ServedUnavailable);
+    }
+
+    [Fact]
+    public async Task Metrics_count_unavailable_when_GitHub_never_succeeds()
+    {
+        var metrics = new MobileUpdateFeedMetrics();
+        Assert.Null(await Feed(new FakeGitHub { Status = HttpStatusCode.ServiceUnavailable }, () => DateTimeOffset.UtcNow, metrics: metrics)
+            .GetManifestJsonAsync(default));
+        var snap = metrics.Snapshot();
+        Assert.Equal(1, snap.GitHubFailures);
+        Assert.Equal(1, snap.ServedUnavailable);
+        Assert.Equal(0, snap.ServedOk);
+        Assert.Equal(0, snap.ServedStale);
     }
 
     [Fact]

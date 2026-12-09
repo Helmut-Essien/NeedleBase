@@ -4,8 +4,9 @@
 # release's copy to the app. No GitHub Pages. Needs bash, jq, sha256sum. Tested by test-scripts.sh.
 #
 #   update-manifest.sh manifest --apk F --apk-url https://github.com/O/R/releases/download/mobile-vX/F.apk --version 1.2.0
-#                      --code 42 [--min 0] [--notes FILE] --cert SHA256 [--cert ...] --out update.json
+#                      --code 42 [--min 0] [--rollout 100] [--notes FILE] --cert SHA256 [--cert ...] --out update.json
 #       Writes update.json (schema 1) with the APK's SHA-256, size and signing certificates.
+#       --rollout N (0..100, default 100) sets rolloutPercent for optional staged installs; required updates ignore it.
 #   update-manifest.sh certs --apk F [--apksigner PATH]    (or: certs --from FILE, parse saved output only)
 #       Prints the APK's signing-certificate SHA-256 fingerprints (lowercase hex, one per line, de-duplicated).
 #       Reads `apksigner verify --print-certs` in every known wording (build-tools <=36 "Signer #1 certificate
@@ -17,12 +18,13 @@ die() { echo "update-manifest: $*" >&2; exit 2; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "update-manifest: $1 not found" >&2; exit 127; }; }
 
 cmd="${1:-}"; [[ $# -gt 0 ]] && shift
-apk="" version="" code="" min="0" notes="" out="" published="" apksigner="" from="" apkurl=""
+apk="" version="" code="" min="0" rollout="100" notes="" out="" published="" apksigner="" from="" apkurl=""
 certs=()
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 ]] || die "missing value for $1"
   case "$1" in
     --apk) apk="$2" ;; --version) version="$2" ;; --code) code="$2" ;; --min) min="$2" ;;
+    --rollout) rollout="$2" ;;
     --notes) notes="$2" ;; --out) out="$2" ;;
     --cert) certs+=("$2") ;; --published) published="$2" ;;
     --apksigner) apksigner="$2" ;; --apk-url) apkurl="$2" ;; --from) from="$2" ;;
@@ -72,6 +74,8 @@ case "$cmd" in
     [[ "$code" =~ ^[1-9][0-9]{0,8}$ ]] || die "--code must be 1..999999999"
     [[ "$min" =~ ^[0-9]{1,9}$ ]] || die "--min must be a whole number"
     (( 10#$min <= 10#$code )) || die "--min ($min) must not be above --code ($code)"
+    [[ "$rollout" =~ ^[0-9]{1,3}$ ]] || die "--rollout must be 0..100"
+    (( 10#$rollout <= 100 )) || die "--rollout ($rollout) must be 0..100"
     [[ ${#certs[@]} -gt 0 ]] || die "at least one --cert (signing certificate SHA-256) is required"
     norm=()
     for c in "${certs[@]}"; do
@@ -89,10 +93,11 @@ case "$cmd" in
     if [[ -n "$notes" && -f "$notes" ]]; then text=$(head -c 2000 "$notes" | tr -d '\r'); fi
     published="${published:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
     jq -n --arg v "$version" --argjson c "$((10#$code))" --argjson m "$((10#$min))" \
+      --argjson rollout "$((10#$rollout))" \
       --arg apk "$apkurl" --arg sha "$sha" --argjson size "$size" \
       --arg notes "$text" --arg pub "$published" --args '{
         schema: 1, packageName: "com.helmutcode.needlebase", versionName: $v, versionCode: $c,
-        minSupportedVersionCode: $m, apkUrl: $apk, sha256: $sha, size: $size,
+        minSupportedVersionCode: $m, rolloutPercent: $rollout, apkUrl: $apk, sha256: $sha, size: $size,
         signingCertSha256: $ARGS.positional, releaseNotes: $notes, publishedAt: $pub }' "${norm[@]}" > "$out"
     ;;
 

@@ -25,6 +25,7 @@ public sealed class AppUpdateService
     internal const string LastCheckKey = "updates.last_check_utc";
     internal const string SkippedKey = "updates.skipped_version_code";
     internal const string CachedManifestKey = "updates.manifest_json";
+    internal const string LastErrorKey = "updates.last_error";
 
     private static readonly TimeSpan ManifestTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan BeforeInstallTimeout = TimeSpan.FromSeconds(20);
@@ -56,6 +57,26 @@ public sealed class AppUpdateService
 
     public string CurrentVersionDescription => _installer.IsSupported ? $"build {_installer.CurrentVersionCode}" : string.Empty;
 
+    public bool IsMeteredNetwork => UpdateNetwork.IsMetered(_connectivity);
+    public bool IsUnmeteredNetwork => UpdateNetwork.IsUnmetered(_connectivity);
+
+    /// <summary>
+    /// True when a same-size APK for this manifest is already on disk (UI can say Install now).
+    /// Install still re-checks SHA-256 and signing via <see cref="DownloadAndInstallAsync"/>.
+    /// </summary>
+    public bool IsReadyToInstall(UpdateManifest manifest)
+    {
+        try
+        {
+            var path = UpdateDownloader.FinalPath(_installer.DownloadDirectory, manifest);
+            return File.Exists(path) && new FileInfo(path).Length == manifest.Size;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// Automatic (manual=false) or "Check for updates" (manual=true). Automatic checks inside the interval, or while
     /// offline, re-evaluate the last downloaded manifest so a required update is still enforced without network.
@@ -79,17 +100,23 @@ public sealed class AppUpdateService
 
         try
         {
+            var installId = UpdateRollout.GetOrCreateInstallId(_preferences);
             var due = UpdatePolicy.IsCheckDue(ReadLastCheck(), _now(), manual);
             if (!due || _connectivity.NetworkAccess != NetworkAccess.Internet)
             {
                 var cached = ReadCachedManifest();
-                var kind = UpdatePolicy.Evaluate(_installer.CurrentVersionCode, cached, ReadSkipped(), manual);
+                var kind = UpdatePolicy.Evaluate(_installer.CurrentVersionCode, cached, ReadSkipped(), manual, installId);
                 if (!manual && kind == UpdateKind.Optional)
                 {
                     kind = UpdateKind.None; // optional prompts only after a real check, not on every return to the app
                 }
 
                 var error = due ? "You're offline. Connect to the internet and try again." : null;
+                if (error is not null)
+                {
+                    SetLastError(error);
+                }
+
                 return new UpdateCheckResult(kind, kind == UpdateKind.None ? null : cached, error, FromCache: true);
             }
 
@@ -98,15 +125,21 @@ public sealed class AppUpdateService
             {
                 // Keep enforcing a known required update even when the server can't be read.
                 var cached = ReadCachedManifest();
-                var kind = UpdatePolicy.Evaluate(_installer.CurrentVersionCode, cached, ReadSkipped(), manual);
+                var kind = UpdatePolicy.Evaluate(_installer.CurrentVersionCode, cached, ReadSkipped(), manual, installId);
+                if (fetchError is not null)
+                {
+                    SetLastError(fetchError);
+                }
+
                 return new UpdateCheckResult(kind == UpdateKind.Required ? kind : UpdateKind.None,
                     kind == UpdateKind.Required ? cached : null, fetchError, FromCache: true);
             }
 
             _preferences.Set(CachedManifestKey, json!);
             _preferences.Set(LastCheckKey, _now().ToUnixTimeSeconds());
+            ClearLastError();
             CleanupOldDownloads(manifest);
-            var result = UpdatePolicy.Evaluate(_installer.CurrentVersionCode, manifest, ReadSkipped(), manual);
+            var result = UpdatePolicy.Evaluate(_installer.CurrentVersionCode, manifest, ReadSkipped(), manual, installId);
             return new UpdateCheckResult(result, result == UpdateKind.None ? null : manifest, null);
         }
         finally
@@ -117,6 +150,73 @@ public sealed class AppUpdateService
 
     /// <summary>"Later" on an optional update: no automatic prompt for this version again.</summary>
     public void Skip(UpdateManifest manifest) => _preferences.Set(SkippedKey, manifest.VersionCode);
+
+    /// <summary>
+    /// Best-effort background download on unmetered networks only. Silent on failure. Does not open the installer.
+    /// </summary>
+    public void PrefetchInBackground(UpdateManifest manifest)
+    {
+        if (!IsEnabled || !UpdateNetwork.IsUnmetered(_connectivity))
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await PrefetchAsync(manifest, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Updates: prefetch failed: {ex.Message}");
+            }
+        });
+    }
+
+    public async Task PrefetchAsync(UpdateManifest manifest, CancellationToken ct = default)
+    {
+        if (!IsEnabled || !UpdateNetwork.IsUnmetered(_connectivity))
+        {
+            return;
+        }
+
+        if (IsReadyToInstall(manifest))
+        {
+            return;
+        }
+
+        if (!await _gate.WaitAsync(0, ct))
+        {
+            return;
+        }
+
+        try
+        {
+            if (_connectivity.NetworkAccess != NetworkAccess.Internet)
+            {
+                return;
+            }
+
+            var downloader = new UpdateDownloader(_httpFactory.CreateClient(HttpClientName));
+            var apk = await downloader.DownloadAsync(manifest, _installer.DownloadDirectory, progress: null, ct);
+            var problem = ApkVerifier.Check(_installer.Inspect(apk), manifest, _installer.PackageName,
+                _installer.CurrentVersionCode, _installer.OwnSignerSha256);
+            if (problem is not null)
+            {
+                TryDelete(apk);
+                System.Diagnostics.Debug.WriteLine($"Updates: prefetch rejected: {problem}");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            System.Diagnostics.Debug.WriteLine($"Updates: prefetch skipped: {ex.Message}");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     public async Task<InstallOutcome> DownloadAndInstallAsync(UpdateManifest manifest, IProgress<double>? progress, CancellationToken ct)
     {
@@ -263,6 +363,9 @@ public sealed class AppUpdateService
         var code = _preferences.Get(SkippedKey, 0);
         return code > 0 ? code : null;
     }
+
+    private void SetLastError(string message) => _preferences.Set(LastErrorKey, message);
+    private void ClearLastError() => _preferences.Remove(LastErrorKey);
 
     /// <summary>Removes downloads of other versions (and everything once this build is current) to free space.</summary>
     private void CleanupOldDownloads(UpdateManifest latest)

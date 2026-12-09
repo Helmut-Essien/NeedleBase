@@ -8,6 +8,7 @@ namespace NeedleBase.Mobile.Services.Updates;
 /// Release and served by the Api at api/mobile/update). <see cref="ApkUrl"/> is absolute (the GitHub download
 /// address; a relative value is resolved against the manifest address).
 /// </summary>
+/// <param name="RolloutPercent">0–100; optional updates only. Missing in JSON → 100. Required updates ignore this.</param>
 public sealed record UpdateManifest(
     string PackageName,
     string VersionName,
@@ -18,7 +19,8 @@ public sealed record UpdateManifest(
     long Size,
     IReadOnlyList<string> SigningCertSha256,
     string ReleaseNotes,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    int RolloutPercent = 100);
 
 public sealed record ManifestParseResult(UpdateManifest? Manifest, string? Error)
 {
@@ -119,8 +121,17 @@ public static class UpdateManifestParser
             DateTimeOffset? published = DateTimeOffset.TryParse(Str(root, "publishedAt"), CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal, out var p) ? p : null;
 
+            var rollout = 100;
+            if (root.TryGetProperty("rolloutPercent", out var rolloutElement) && rolloutElement.ValueKind != JsonValueKind.Null)
+            {
+                if (!TryInt(root, "rolloutPercent", out rollout) || rollout < 0 || rollout > 100)
+                {
+                    return Fail("rolloutPercent must be 0..100");
+                }
+            }
+
             return new ManifestParseResult(
-                new UpdateManifest(package!, versionName.Trim(), code, min, apkUrl, sha, size, certs, notes, published), null);
+                new UpdateManifest(package!, versionName.Trim(), code, min, apkUrl, sha, size, certs, notes, published, rollout), null);
         }
         catch (JsonException ex)
         {

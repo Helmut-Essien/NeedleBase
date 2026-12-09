@@ -117,11 +117,14 @@ if command -v jq >/dev/null 2>&1; then
   printf 'Faster sync\n<script>alert(1)</script> & more' > "$t/notes.txt"
   cert="AA:BB:$(printf 'c%.0s' {1..60})"
   check "manifest ok" 0 "$(code bash "$site" manifest --apk-url "$u" --apk "$t/a.apk" --version 1.2.0 --code 42 --min 40 --notes "$t/notes.txt" --cert "$cert" --published 2026-11-04T10:00:00Z --out "$t/update.json")"
-  check "manifest fields" "1 com.helmutcode.needlebase 1.2.0 42 40 https://github.com/o/r/releases/download/mobile-v1.2.0/needlebase-1.2.0-42.apk 14" \
-    "$(jq -r '[.schema,.packageName,.versionName,.versionCode,.minSupportedVersionCode,.apkUrl,.size]|join(" ")' "$t/update.json")"
+  check "manifest fields" "1 com.helmutcode.needlebase 1.2.0 42 40 100 https://github.com/o/r/releases/download/mobile-v1.2.0/needlebase-1.2.0-42.apk 14" \
+    "$(jq -r '[.schema,.packageName,.versionName,.versionCode,.minSupportedVersionCode,.rolloutPercent,.apkUrl,.size]|join(" ")' "$t/update.json")"
   check "manifest sha" "$(sha256sum "$t/a.apk" | cut -d' ' -f1)" "$(jq -r .sha256 "$t/update.json")"
   check "manifest cert normalised" "aabb$(printf 'c%.0s' {1..60})" "$(jq -r '.signingCertSha256[0]' "$t/update.json")"
   check "manifest notes" "Faster sync" "$(jq -r '.releaseNotes' "$t/update.json" | head -1)"
+  check "manifest rollout" 0 "$(code bash "$site" manifest --apk-url "$u" --apk "$t/a.apk" --version 1.2.0 --code 42 --rollout 25 --cert "$cert" --out "$t/rollout.json")"
+  check "manifest rollout value" "25" "$(jq -r .rolloutPercent "$t/rollout.json")"
+  check "manifest bad rollout" 2 "$(code bash "$site" manifest --apk-url "$u" --apk "$t/a.apk" --version 1.2.0 --code 42 --rollout 101 --cert "$cert" --out "$t/x.json")"
   check "manifest min > code" 2 "$(code bash "$site" manifest --apk-url "$u" --apk "$t/a.apk" --version 1.2.0 --code 42 --min 43 --cert "$cert" --out "$t/x.json")"
   check "manifest no cert"    2 "$(code bash "$site" manifest --apk-url "$u" --apk "$t/a.apk" --version 1.2.0 --code 42 --out "$t/x.json")"
   check "manifest bad cert"   2 "$(code bash "$site" manifest --apk-url "$u" --apk "$t/a.apk" --version 1.2.0 --code 42 --cert abc --out "$t/x.json")"

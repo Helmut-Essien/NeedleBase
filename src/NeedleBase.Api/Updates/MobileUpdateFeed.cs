@@ -23,6 +23,7 @@ public sealed class MobileUpdateFeed
     private readonly IHttpClientFactory _http;
     private readonly IConfiguration _config;
     private readonly ILogger<MobileUpdateFeed> _logger;
+    private readonly IMobileUpdateFeedMetrics _metrics;
     private readonly Func<DateTimeOffset> _now;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _json;
@@ -30,11 +31,12 @@ public sealed class MobileUpdateFeed
     private DateTimeOffset _nextTry;
 
     public MobileUpdateFeed(IHttpClientFactory http, IConfiguration config, ILogger<MobileUpdateFeed> logger,
-        Func<DateTimeOffset>? now = null)
+        IMobileUpdateFeedMetrics metrics, Func<DateTimeOffset>? now = null)
     {
         _http = http;
         _config = config;
         _logger = logger;
+        _metrics = metrics;
         _now = now ?? (() => DateTimeOffset.UtcNow);
     }
 
@@ -43,6 +45,8 @@ public sealed class MobileUpdateFeed
     {
         if (_json is not null && _now() - _fetchedAt < FreshFor)
         {
+            _metrics.RecordServedOk();
+            _logger.LogInformation("Mobile update feed served ok (cache hit)");
             return _json;
         }
 
@@ -52,6 +56,8 @@ public sealed class MobileUpdateFeed
             var now = _now();
             if (_json is not null && now - _fetchedAt < FreshFor)
             {
+                _metrics.RecordServedOk();
+                _logger.LogInformation("Mobile update feed served ok (cache hit)");
                 return _json;
             }
 
@@ -61,13 +67,26 @@ public sealed class MobileUpdateFeed
                 if (fresh is not null)
                 {
                     (_json, _fetchedAt) = (fresh, now);
+                    _metrics.RecordServedOk();
+                    _logger.LogInformation("Mobile update feed served ok (fetched from GitHub)");
                     return fresh;
                 }
 
+                _metrics.RecordGitHubFailure();
+                _logger.LogWarning("Mobile update feed GitHub miss; will retry after {Retry}", RetryAfterFailure);
                 _nextTry = now + RetryAfterFailure;
             }
 
-            return _json is not null && now - _fetchedAt < StaleFor ? _json : null;
+            if (_json is not null && now - _fetchedAt < StaleFor)
+            {
+                _metrics.RecordServedStale();
+                _logger.LogInformation("Mobile update feed served stale (age {Age})", now - _fetchedAt);
+                return _json;
+            }
+
+            _metrics.RecordServedUnavailable();
+            _logger.LogWarning("Mobile update feed served unavailable (no fresh or stale manifest)");
+            return null;
         }
         finally
         {
@@ -81,7 +100,7 @@ public sealed class MobileUpdateFeed
         var repo = _config["GitHub:Repository"]?.Trim();
         if (string.IsNullOrEmpty(owner) || string.IsNullOrEmpty(repo))
         {
-            _logger.LogWarning("In-app updates: GitHub:Owner / GitHub:Repository are not set");
+            _logger.LogWarning("Mobile update feed GitHub not configured (Owner/Repository missing)");
             return null;
         }
 
@@ -95,14 +114,14 @@ public sealed class MobileUpdateFeed
             using var listResponse = await client.SendAsync(list, timeout.Token);
             if (!listResponse.IsSuccessStatusCode)
             {
-                _logger.LogWarning("In-app updates: GitHub releases answered {Status}", (int)listResponse.StatusCode);
+                _logger.LogWarning("Mobile update feed GitHub releases answered {Status}", (int)listResponse.StatusCode);
                 return null;
             }
 
             var assetUrl = NewestManifestAsset(await listResponse.Content.ReadAsStringAsync(timeout.Token));
             if (assetUrl is null)
             {
-                _logger.LogInformation("In-app updates: no release of {Owner}/{Repo} has {Asset}", owner, repo, ManifestAssetName);
+                _logger.LogInformation("Mobile update feed no release of {Owner}/{Repo} has {Asset}", owner, repo, ManifestAssetName);
                 return null;
             }
 
@@ -111,27 +130,27 @@ public sealed class MobileUpdateFeed
             using var response = await client.SendAsync(get, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("In-app updates: {Asset} download answered {Status}", ManifestAssetName, (int)response.StatusCode);
+                _logger.LogWarning("Mobile update feed {Asset} download answered {Status}", ManifestAssetName, (int)response.StatusCode);
                 return null;
             }
 
             // Cap even when Content-Length is missing (a wrong redirect or HTML error page must not be buffered whole).
             if (response.Content.Headers.ContentLength > MaxManifestBytes)
             {
-                _logger.LogWarning("In-app updates: {Asset} is larger than {Max} bytes", ManifestAssetName, MaxManifestBytes);
+                _logger.LogWarning("Mobile update feed {Asset} is larger than {Max} bytes", ManifestAssetName, MaxManifestBytes);
                 return null;
             }
 
             var json = await ReadAtMostAsync(response.Content, MaxManifestBytes, timeout.Token);
             if (json is null)
             {
-                _logger.LogWarning("In-app updates: {Asset} is larger than {Max} bytes", ManifestAssetName, MaxManifestBytes);
+                _logger.LogWarning("Mobile update feed {Asset} is larger than {Max} bytes", ManifestAssetName, MaxManifestBytes);
                 return null;
             }
 
             if (!LooksLikeManifest(json))
             {
-                _logger.LogWarning("In-app updates: {Asset} is not a valid manifest", ManifestAssetName);
+                _logger.LogWarning("Mobile update feed {Asset} is not a valid manifest", ManifestAssetName);
                 return null;
             }
 
@@ -139,7 +158,7 @@ public sealed class MobileUpdateFeed
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            _logger.LogWarning("In-app updates: GitHub unreachable ({Type})", ex.GetType().Name);
+            _logger.LogWarning("Mobile update feed GitHub unreachable ({Type})", ex.GetType().Name);
             return null;
         }
     }

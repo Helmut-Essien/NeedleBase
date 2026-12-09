@@ -22,11 +22,12 @@ public sealed class AppUpdateTests : IDisposable
     }
 
     private static string Json(int code = 42, int min = 0, string? sha = null, long size = 1000, string apk = "https://github.com/Helmut-Essien/NeedleBase/releases/download/v1.2.0/needlebase-1.2.0-42.apk",
-        string package = Package, int schema = 1, string certs = "[\"AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA\"]") =>
+        string package = Package, int schema = 1, string certs = "[\"AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA\"]",
+        int? rollout = null) =>
         $$"""
         {"schema":{{schema}},"packageName":"{{package}}","versionName":"1.2.0","versionCode":{{code}},"minSupportedVersionCode":{{min}},
          "apkUrl":"{{apk}}","sha256":"{{sha ?? new string('0', 64)}}","size":{{size}},"signingCertSha256":{{certs}},
-         "releaseNotes":"Faster sync","publishedAt":"2026-11-04T10:00:00Z"}
+         "releaseNotes":"Faster sync","publishedAt":"2026-11-04T10:00:00Z"{{(rollout is null ? "" : $$""", "rolloutPercent":{{rollout}}""")}}}
         """;
 
     private static UpdateManifest Manifest(byte[] apk, int code = 42, int min = 0) =>
@@ -103,6 +104,48 @@ public sealed class AppUpdateTests : IDisposable
     {
         var m = UpdateManifestParser.Parse(Json(42, min), ManifestUrl, Package).Manifest!;
         Assert.Equal(expected, UpdatePolicy.Evaluate(current, m, skipped, manual));
+    }
+
+    [Fact]
+    public void Parse_RolloutPercent_DefaultsTo100_AndRejectsOutOfRange()
+    {
+        Assert.Equal(100, UpdateManifestParser.Parse(Json(), ManifestUrl, Package).Manifest!.RolloutPercent);
+        Assert.Equal(25, UpdateManifestParser.Parse(Json(rollout: 25), ManifestUrl, Package).Manifest!.RolloutPercent);
+        Assert.False(UpdateManifestParser.Parse(Json(rollout: 101), ManifestUrl, Package).Ok);
+        Assert.False(UpdateManifestParser.Parse(Json(rollout: -1), ManifestUrl, Package).Ok);
+    }
+
+    [Fact]
+    public void Rollout_IsStablePerInstallAndVersion_AndRequiredIgnoresPercent()
+    {
+        const string id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var bucket = UpdateRollout.Bucket(id, 42);
+        Assert.InRange(bucket, 0, 99);
+        Assert.Equal(bucket, UpdateRollout.Bucket(id, 42));
+        Assert.True(UpdateRollout.IsEligible(id, 42, 100));
+        Assert.False(UpdateRollout.IsEligible(id, 42, 0));
+        Assert.Equal(bucket < 10, UpdateRollout.IsEligible(id, 42, 10));
+
+        var m = UpdateManifestParser.Parse(Json(42, min: 10, rollout: 0), ManifestUrl, Package).Manifest!;
+        Assert.Equal(UpdateKind.Required, UpdatePolicy.Evaluate(5, m, skippedVersionCode: null, manual: false, installId: id));
+        Assert.Equal(UpdateKind.None, UpdatePolicy.Evaluate(41, m with { MinSupportedVersionCode = 0 }, null, false, id));
+    }
+
+    [Fact]
+    public void Network_UnmeteredIsWifiOrEthernet_MeteredIsCellularOnly()
+    {
+        var wifi = new FakeConnectivity { Access = NetworkAccess.Internet, Profiles = [ConnectionProfile.WiFi] };
+        var eth = new FakeConnectivity { Access = NetworkAccess.Internet, Profiles = [ConnectionProfile.Ethernet] };
+        var cell = new FakeConnectivity { Access = NetworkAccess.Internet, Profiles = [ConnectionProfile.Cellular] };
+        var offline = new FakeConnectivity { Access = NetworkAccess.None, Profiles = [ConnectionProfile.Cellular] };
+
+        Assert.True(UpdateNetwork.IsUnmetered(wifi));
+        Assert.True(UpdateNetwork.IsUnmetered(eth));
+        Assert.False(UpdateNetwork.IsMetered(wifi));
+        Assert.True(UpdateNetwork.IsMetered(cell));
+        Assert.False(UpdateNetwork.IsUnmetered(cell));
+        Assert.False(UpdateNetwork.IsMetered(offline));
+        Assert.False(UpdateNetwork.IsUnmetered(offline));
     }
 
     [Fact]
@@ -387,6 +430,65 @@ public sealed class AppUpdateTests : IDisposable
         Assert.Contains("offline", ex.Message);
     }
 
+    [Fact]
+    public async Task Service_Prefetch_OnUnmetered_LeavesVerifiedFile_ReadyToInstall()
+    {
+        var apk = RandomBytes(4000);
+        var installer = new FakeInstaller { Inspected = new ApkInfo(Package, 42, [CertA]) };
+        var server = new FileServer(apk);
+        var connectivity = new FakeConnectivity { Profiles = [ConnectionProfile.WiFi] };
+        var svc = Service(server, installer, dir: _dir, connectivity: connectivity);
+        var manifest = Manifest(apk);
+
+        await svc.PrefetchAsync(manifest);
+        Assert.True(svc.IsReadyToInstall(manifest));
+        Assert.Equal(1, server.Requests);
+
+        // Second install reuses the cached file (downloader) without another network fetch for the APK body.
+        Assert.Equal(InstallOutcome.InstallerOpened, await svc.DownloadAndInstallAsync(manifest, null, default));
+        Assert.Equal(1, server.Requests);
+    }
+
+    [Fact]
+    public async Task Service_Prefetch_SkipsOnMetered()
+    {
+        var apk = RandomBytes(4000);
+        var server = new FileServer(apk);
+        var connectivity = new FakeConnectivity { Profiles = [ConnectionProfile.Cellular] };
+        var svc = Service(server, new FakeInstaller(), dir: _dir, connectivity: connectivity);
+        await svc.PrefetchAsync(Manifest(apk));
+        Assert.Equal(0, server.Requests);
+        Assert.True(svc.IsMeteredNetwork);
+        Assert.False(svc.IsUnmeteredNetwork);
+    }
+
+    [Fact]
+    public async Task Service_Check_PersistsLastError_AndClearsOnSuccess()
+    {
+        var prefs = new MemoryPreferences();
+        var server = new ManifestServer("{\"schema\":1}");
+        var svc = Service(server, new FakeInstaller(), prefs: prefs);
+        var bad = await svc.CheckAsync(manual: true);
+        Assert.Contains("invalid", bad.Error);
+        Assert.Contains("invalid", prefs.Get("updates.last_error", string.Empty));
+
+        server = new ManifestServer(Json(42));
+        prefs.Remove("updates.last_check_utc");
+        var ok = await Service(server, new FakeInstaller(), prefs: prefs).CheckAsync(manual: true);
+        Assert.Null(ok.Error);
+        Assert.Equal(string.Empty, prefs.Get("updates.last_error", string.Empty));
+    }
+
+    [Fact]
+    public void InstallId_IsCreatedOnce()
+    {
+        var prefs = new MemoryPreferences();
+        var a = UpdateRollout.GetOrCreateInstallId(prefs);
+        var b = UpdateRollout.GetOrCreateInstallId(prefs);
+        Assert.Equal(a, b);
+        Assert.False(string.IsNullOrWhiteSpace(a));
+    }
+
     // ---------- helpers ----------
 
     private AppUpdateService Service(HttpMessageHandler handler, FakeInstaller installer, string? manifestUrl = "https://needlebase.example/api/mobile/update",
@@ -497,7 +599,8 @@ public sealed class AppUpdateTests : IDisposable
     private sealed class FakeConnectivity : IConnectivity
     {
         public NetworkAccess Access { get; set; } = NetworkAccess.Internet;
-        public IEnumerable<ConnectionProfile> ConnectionProfiles => [ConnectionProfile.WiFi];
+        public ConnectionProfile[] Profiles { get; set; } = [ConnectionProfile.WiFi];
+        public IEnumerable<ConnectionProfile> ConnectionProfiles => Profiles;
         public NetworkAccess NetworkAccess => Access;
         public event EventHandler<ConnectivityChangedEventArgs>? ConnectivityChanged { add { } remove { } }
     }

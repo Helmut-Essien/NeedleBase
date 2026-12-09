@@ -69,6 +69,7 @@ public static class ApiApplication
         builder.Services.AddOpenApi();
         // Android in-app updates (GET api/mobile/update): newest GitHub Release's update.json, cached (AssetTag style).
         builder.Services.AddHttpClient(NeedleBase.Api.Updates.MobileUpdateFeed.HttpClientName);
+        builder.Services.AddSingleton<NeedleBase.Api.Updates.IMobileUpdateFeedMetrics, NeedleBase.Api.Updates.MobileUpdateFeedMetrics>();
         builder.Services.AddSingleton<NeedleBase.Api.Updates.MobileUpdateFeed>();
         builder.Services.AddInfrastructure(builder.Configuration);
 

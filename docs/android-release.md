@@ -87,16 +87,24 @@ answers 503 and the app keeps its last copy. The app (More › *Check for update
 1. reads `update.json` from the Api (15 s timeout, cache-buster, 64 KB limit) and compares **versionCode**;
 2. offers an **optional** update ("Later" stops automatic prompts for that version), or a **required** one when
    the installed build is below `minSupportedVersionCode` (no "Later"; still enforced offline from the last copy);
-3. asks for **Install unknown apps** first (Android 8+), before downloading anything;
-4. downloads with progress into the app cache, **resuming** with HTTP Range after a dropped connection;
-5. checks size and **SHA-256**, then package name, versionCode and **signing certificate** (must match the running
+3. applies **staged rollout** for optional updates only (`rolloutPercent` 0–100; missing → 100). Each install keeps a
+   stable id; eligibility is `Hash(installId + ":" + versionCode) % 100 < rolloutPercent`. Required updates always
+   offer (safety). Non-eligible installs see no optional prompt until the percent is raised or a new versionCode ships;
+4. on Wi‑Fi/Ethernet (unmetered), **prefetches** the APK in the background after a successful offer; on cellular the
+   prompt still shows with size and “use Wi‑Fi, or tap Update now to download on mobile data” — tapping Update now
+   downloads on metered data (user-confirmed). Required updates never soft-block install on metered networks;
+5. asks for **Install unknown apps** first (Android 8+), before downloading anything (skipped when the APK is already
+   cached and verified — button then says **Install now**);
+6. downloads with progress into the app cache, **resuming** with HTTP Range after a dropped connection;
+7. checks size and **SHA-256**, then package name, versionCode and **signing certificate** (must match the running
    app and the published `signingCertSha256`); a failing file is deleted;
-6. gives pending changes up to 20 s to sync, then opens Android's installer (FileProvider). Sync never waits on
+8. gives pending changes up to 20 s to sync, then opens Android's installer (FileProvider). Sync never waits on
    the updater, and unsynced changes stay in the local database across the update.
 
-`update.json` (schema 1): `packageName`, `versionName`, `versionCode`, `minSupportedVersionCode`, `apkUrl`
-(the GitHub release download address), `sha256`, `size`, `signingCertSha256` (from `apksigner`), `releaseNotes` (the pushed commit message, max 2000
-characters), `publishedAt`.
+`update.json` (schema 1): `packageName`, `versionName`, `versionCode`, `minSupportedVersionCode`, optional
+`rolloutPercent` (0–100, default 100 when absent), `apkUrl` (the GitHub release download address), `sha256`, `size`,
+`signingCertSha256` (from `apksigner`), `releaseNotes` (the pushed commit message, max 2000 characters), `publishedAt`.
+Build with `update-manifest.sh … --rollout N` (default 100).
 
 **Build flag.** `NeedleBaseUpdateChannel`: `sideload` (APK; updater, FileProvider and `REQUEST_INSTALL_PACKAGES`
 compiled in) or `play` (no updater; Google Play policy). `NeedleBaseUpdateManifestUrl` is the https address that
@@ -105,7 +113,9 @@ uses, so a new site address needs one manual reinstall anyway).
 Release defaults: apk = sideload, aab/both = play.
 
 **Forcing an update.** Set the `ANDROID_MIN_SUPPORTED_VERSION_CODE` variable to the lowest versionCode that may
-keep running (e.g. after an API change), then release.
+keep running (e.g. after an API change), then release. You can combine that with `--rollout` on a new build: required
+installs still ignore rollout; optional cohorts grow as you raise `rolloutPercent` on later manifests for the same
+versionCode (or ship a new versionCode at 100%).
 
 **Play installs** never get in-app updates, and a Play install can't take a sideloaded APK when Play signs with a
 different key (see below).
