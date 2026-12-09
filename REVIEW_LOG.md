@@ -5374,3 +5374,38 @@ No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1`
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; LastUsed Touch on poll; create-cap race.
 
+
+## Ralph Balanced — Landing polish + Sideload OTA — 9 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): mixed working tree on `PlanNameCatalogue` (HEAD `c4c3a90`): (A) landing Index/css/js + LandingPageTests; (B) OTA UpdateNetwork/Rollout/Manifest/Policy/AppUpdateService/UpdatePage/Prompter, Api MobileUpdateFeed+Metrics, update-manifest.sh, android-release.md, AppUpdateTests/MobileUpdateFeedTests. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/ota-ralph-20261209-084849/` (+ prior implement backup `ota-improvements-20261209-083445/`). Postgres `needlebase-postgres-1` already on 5435 (not started/stopped by this review). Split into two product commits (landing, then OTA) then this log.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (~2m34s; one transient NETSDK1047 until Mobile restore settled) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181) — all PASS; `test-scripts.sh` 84 passed |
+| Perf | N/A (class B) | OTA check/prefetch not a measured hot path; landing scroll reveal is client-only. No `*Bench*` harness |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read AppUpdateService/UpdatePolicy/MobileUpdateFeed/UpdatePage; `dotnet test` AppUpdate+Feed | P2: UpdatePage metered “download on mobile data” when APK already ready | Gate acquire/release on check vs prefetch WaitAsync(0); Required ignores rollout |
+| 2 Edge cases | PASS | AppUpdateTests network/rollout/prefetch/last_error; Feed metrics stale/unavailable; script `--rollout` | — | rollout 0/100; empty ConnectionProfiles → metered; IsReadyToInstall size-only (install re-hashes) |
+| 3 Security | PASS | `git diff` secrets grep; landing.js no innerHTML/eval; feed asset URL still requires `https://api.github.com/` | — | Fixture “token” in Feed tests only; anonymous update feed unchanged (by design); SHA-256 rollout bucket not a secret |
+| 4 Senior | PASS | DI metrics singleton; schema unchanged + optional rolloutPercent; docs/scripts/tests aligned | P2: IsReadyToInstall XML said “hash-verified” but only size | Perf class B → N/A; LogInformation on every cache hit (P3 noise) |
+| 5 UI | PASS | UpdatePage copy paths; landing reveal/focusin/reduced-motion tests | P2 metered copy when ready (fixed) | Landing: no hero `data-lp-reveal`; CSP-safe external landing.js |
+
+### Findings
+- **Fixed (P2):** `UpdatePage.cs` — skip metered “download on mobile data” copy when `IsReadyToInstall` (ready → size / Install now only).
+- **Fixed (P2):** `AppUpdateService.cs` — `IsReadyToInstall` docs match size-on-disk behaviour; install path still verifies hash/signers.
+- **Dismissed:** Prefetch + ShowAsync double PrefetchInBackground — second WaitAsync(0) no-ops while gate held; silent failures by design.
+- **Dismissed:** Landing `innerHTML` XSS — grep found no innerHTML/eval/document.write in `landing.js`.
+- **Recorded (P3):** MobileUpdateFeed `LogInformation` on every fresh cache hit may be chatty under many devices.
+- **Recorded (P3):** `IsReadyToInstall` does not hash; wrong-size-matching corrupt file could briefly show Install now until DownloadAndInstall rejects.
+- **Out of scope:** Google Play IAU; delta/split APKs.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres left running. Slice commits: landing then OTA; this log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; feed cache-hit log volume; size-only ready check.
