@@ -23,7 +23,7 @@ public sealed class PlatformLicenseClient : ILicensePlatform
     /// <summary>Platform reasons that judge the key itself; everything else is not the shop's fault.</summary>
     private static readonly HashSet<string> KeyReasons = new(StringComparer.Ordinal)
     {
-        "invalid_key", "device_limit", "expired", "suspended", "revoked", "not_active"
+        "invalid_key", "device_limit", "expired", "suspended", "revoked", "not_active", "email_mismatch"
     };
 
     private readonly HttpClient _http;

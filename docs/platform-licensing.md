@@ -10,7 +10,7 @@ the integration key never reaches browsers or phones.
   with the key, the new shop's id (ULID) as `deviceId`, the shop name, and the owner's email.
   - Allowed: a valid licence (active, trial or complimentary) whose customer email matches the owner's email.
   - Refused with a per-reason message: invalid key, key used by another shop, expired, suspended, cancelled,
-    not active, email doesn't match.
+    not active, email doesn't match (`email_mismatch` from Platform, or a valid token with `emailMatches` not true).
   - Platform unreachable / busy (network, timeout, 429, 5xx, bad token): registration is refused with
     "try again in a few minutes". Nothing is created.
 - **Existing shops** (made before licensing): never locked. The owner sees a banner and adds the key once on the
@@ -69,9 +69,9 @@ setup problem (logged).
 4. **Signed token** on valid answers (ES256, `kid` in JWKS) with `aud` = service code, `device_id`, `license_id`
    (or `sub`), `exp`, and optionally `iss`, `plan`, `trial`, `complimentary`, `license_expires_at`, `refresh_after`,
    `grace_until`. A valid answer without a token that verifies is treated as "couldn't check".
-5. Reasons on not-valid answers: `invalid_key`, `device_limit`, `expired`, `suspended`, `revoked`, `not_active`.
-   Any other reason (`invalid_integration_key`, `wrong_service`, ...) is treated as NeedleBase's own setup problem:
-   "couldn't check", never a lock.
+5. Reasons on not-valid answers: `invalid_key`, `device_limit`, `expired`, `suspended`, `revoked`, `not_active`,
+   `email_mismatch`. Any other reason (`invalid_integration_key`, `wrong_service`, ...) is treated as NeedleBase's
+   own setup problem: "couldn't check", never a lock.
 6. 429/503 with `Retry-After` (or `retryAfterSeconds`) when busy.
 
 ## Known limits

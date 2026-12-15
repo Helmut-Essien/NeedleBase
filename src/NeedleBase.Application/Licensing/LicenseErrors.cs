@@ -100,6 +100,7 @@ public static class LicenseErrors
         "suspended" => Suspended,
         "revoked" => Revoked,
         "not_active" => NotActive,
+        "email_mismatch" => EmailMismatch,
         _ => CheckUnavailable
     };
 
