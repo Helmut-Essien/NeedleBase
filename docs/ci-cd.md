@@ -82,6 +82,7 @@ replaces the site `web.config`, so add them to the workflow step *Write server s
 | `VERSION_CODE_OFFSET` | 0 | Added to the run number for the Android versionCode. |
 | `ANDROID_MIN_SUPPORTED_VERSION_CODE` | 0 | Builds below this versionCode must update. |
 | `PLATFORM_BASE_URL` / `PLATFORM_TOKEN_ISSUER` | unset | Optional, with `PLATFORM_INTEGRATION_KEY`. |
+| `PLATFORM_SERVICE_CODE` | `NB` | Platform product **Code** written as `Platform__ServiceCode` when licensing is on. Unset = `NB`. |
 | `EMAIL_PORT` | `587` | SMTP port when email secrets are set. |
 | `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` | unset | Optional leftovers: use the **secrets** of the same names (Platform-style). Still read if the secret is empty. |
 | `PLAY_UPLOAD_ENABLED` | off | `true` = also build the AAB and upload it to Play. |

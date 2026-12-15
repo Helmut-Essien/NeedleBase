@@ -34,7 +34,7 @@ public sealed class PlatformLicenseClientTests : IDisposable
     {
         var c = new Dictionary<string, object?>
         {
-            ["aud"] = "NEEDLEBASE", ["device_id"] = Shop, ["license_id"] = "lic-1", ["plan"] = "Pro",
+            ["aud"] = "NB", ["device_id"] = Shop, ["license_id"] = "lic-1", ["plan"] = "Pro",
             ["trial"] = true, ["exp"] = Now.AddDays(3).ToUnixTimeSeconds(), ["refresh_after"] = Now.AddHours(12).ToUnixTimeSeconds()
         };
         tweak?.Invoke(c);
@@ -44,7 +44,7 @@ public sealed class PlatformLicenseClientTests : IDisposable
     private IReadOnlyDictionary<string, ECParameters> Keys() =>
         new Dictionary<string, ECParameters> { ["k1"] = _key.ExportParameters(false) };
 
-    private static readonly LicenseTokenVerifier.Expectation Expect = new("NEEDLEBASE", Shop, null, "lic-1");
+    private static readonly LicenseTokenVerifier.Expectation Expect = new("NB", Shop, null, "lic-1");
 
     [Fact]
     public void Verify_accepts_a_good_token_and_reads_claims()
@@ -160,6 +160,7 @@ public sealed class PlatformLicenseClientTests : IDisposable
         Assert.True(outcome.EmailMatches);
         Assert.Null(LicenseErrors.Decide(outcome));
         Assert.Contains("\"email\":\"owner@example.com\"", fake.LastBody);
+        Assert.Contains("\"serviceCode\":\"NB\"", fake.LastBody);
         Assert.Contains(Shop, fake.LastBody);
         Assert.Equal("test-integration-key", fake.LastIntegrationKey);
     }

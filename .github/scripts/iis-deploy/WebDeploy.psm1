@@ -157,6 +157,7 @@ function Get-ApiServerEnvironment {
         [string]$PlatformBaseUrl = '',
         [string]$PlatformKey = '',
         [string]$PlatformIssuer = '',
+        [string]$PlatformServiceCode = '',
         [string]$EmailHost = '',
         [string]$EmailPort = '',
         [string]$EmailUsername = '',
@@ -177,6 +178,7 @@ function Get-ApiServerEnvironment {
         $result['Platform__RequireLicenseKey'] = 'true'
         $result['Platform__BaseUrl'] = $PlatformBaseUrl.Trim()
         $result['Platform__IntegrationKey'] = $PlatformKey.Trim()
+        $result['Platform__ServiceCode'] = if ([string]::IsNullOrWhiteSpace($PlatformServiceCode)) { 'NB' } else { $PlatformServiceCode.Trim() }
         if (-not [string]::IsNullOrWhiteSpace($PlatformIssuer)) { $result['Platform__TokenIssuer'] = $PlatformIssuer.Trim() }
     } else {
         $result['Platform__RequireLicenseKey'] = 'false'
