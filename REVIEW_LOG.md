@@ -5441,3 +5441,70 @@ No `.cursor/ralph/` created. Postgres left running. Product commits untouched; t
 
 ### Status
 **COMPLETE WITH NOTES** — gates PASS; no open P0/P1; residuals unchanged from prior review.
+
+## Ralph Balanced — Production SMTP deploy wiring — 15 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): mixed working tree on `PlanNameCatalogue` (HEAD `78a60da`). Slice: `.github/scripts/iis-deploy/WebDeploy.psm1`, `.github/scripts/test-iis-deploy.ps1`, `.github/workflows/release.yml`, `docs/ci-cd.md` (write `Email__*` from `EMAIL_HOST`/`EMAIL_USERNAME`/`EMAIL_PASSWORD` into the site package). Out of slice (left unstaged): `NeedleBase.Infrastructure.csproj` Identity 10.0.15→10.0.16, `NeedleBase.Web.Tests.csproj` +`Microsoft.Bcl.Cryptography` 11.0.0-rc.3, untracked `scripts/load/`. Commit authorization: granted by the Ralph prompt; **commit withheld** (build gate FAIL). Backup: `~/.cache/needlebase-ci/backups/ralph-email-deploy-20261215-091730/`. Postgres `needlebase-postgres-1` was Exited; this review started it (5432 accepting). No `.cursor/ralph/` directory.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | FAIL | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build FAILED. 0 Warning(s) 4 Error(s)` (~3.45s). All four `NU1903` on transitive `Microsoft.Bcl.Cryptography` 10.0.2, GHSA-jhxf-6qff-p2jg, in Web, Api, Infrastructure, Api.Tests — not in the slice files |
+| Lint | FAIL | Same command is the warning gate; NU1903 treated as errors. No separate CI format step |
+| Test | BLOCKED | No `--no-build` suite after a failed restore. In-slice: `docker … powershell:latest` → `iis-deploy: 76 passed, 0 failed`. `.github/scripts/test-scripts.sh` → `84 passed, 0 failed` (local WARN: pwsh missing, iis-deploy skipped there) |
+| Perf | N/A (class C) | Deploy-time PowerShell writes env into `web.config`. No `*Bench*` harness; not a request hot path |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Get-ApiServerEnvironment` WebDeploy.psm1:154-208; release.yml:555-586; docker iis-deploy tests | none in slice | All-or-none email matches Api `EmailOptions.IsConfigured`; empty GitHub secret → omit (test `email omitted by default`) |
+| 2 Edge cases | PASS | test-iis-deploy.ps1:127-135 (spaces stripped, default 587, half-set, port 99999, From fields) | none blocking | Password groups `abcd efgh ijkl mnop` → `abcdefghijklmnop` (line 187 `-replace '\s'`) |
+| 3 Security | PASS | Grep mask/write; GHSA lookup; csproj diffs | Out-of-slice NU1903 / dirty RC pin | Password written to `web.config` same allow-list pattern as JWT/DB; `::add-mask::` on `Email__Password` and `Email__Username` (release.yml:576-577); log prints **keys** only (line 586) |
+| 4 Senior | PASS | ci-cd.md secrets table; PackageEnvironmentAllowList; detect-changes maps iis-deploy → web | P2 docs said “production” only | Perf class C; WhatsApp still unwired (documented) |
+| 5 UI | N/A | `git diff --stat` — no cshtml/xaml/css/js | — | Portal Forgot password already built; this slice is deploy config |
+
+### Findings
+- **Fixed (P2):** `docs/ci-cd.md:66` — EMAIL secrets “Where” is `repo or production` (repository Actions secrets work; `production` environment secrets also work). Deploy reads `secrets.EMAIL_*`.
+- **Dismissed:** XML injection via App Password — `SetAttribute('value', …)` on `XmlElement` (WebDeploy.psm1 Set-PackageEnvironment).
+- **Dismissed:** Half-configured SMTP starting the Api — deploy throws `Set all of EMAIL_HOST, EMAIL_USERNAME and EMAIL_PASSWORD, or none.` (`WebDeploy.psm1:191-193`); tests `half email refused`.
+- **Open (out of slice, blocks gates):** `NU1903` / GHSA-jhxf-6qff-p2jg on `Microsoft.Bcl.Cryptography` 10.0.2 (affected ≤10.0.15, patched **10.0.16**). Dirty `Web.Tests` pin of `11.0.0-rc.3` is in the 11.0.0 affected range (patched 11.0.1) and must not be committed. Dirty Identity `10.0.16` bump is also out of this slice.
+- **Open (P3):** EMAIL_HOST is not hostname-validated (operator already has GitHub secret write).
+- **Out of scope:** `scripts/load/`; MonsterASP outbound SMTP; live `emailEnabled` until this ships to `main`.
+
+### Teardown
+No `.cursor/ralph/` created or left. Postgres `needlebase-postgres-1` left running (started by this review). Slice **not committed**. REVIEW_LOG appended only. Not pushed. Unrelated dirty csproj and `scripts/load/` untouched.
+
+### Status
+**BLOCKED** — mandatory build/lint FAIL on NU1903 (CVE-2026-128145) outside the slice; no P0/P1 in the SMTP wiring; commit withheld until the Bcl.Cryptography pin (10.0.16, not the 11 RC) is a separate change and the Release build is green.
+
+## Ralph Balanced — Package pin + production SMTP deploy — 15 Dec 2026
+Iteration 1 (second loop). Snapshot (`git status --porcelain` / `git diff --stat`): mixed tree on `PlanNameCatalogue` (HEAD was `78a60da`). Dirty: pin csprojs (Bcl 10.0.16 + Identity.EF 10.0.16), SMTP deploy files, this REVIEW_LOG, untracked `scripts/load/`. Commit authorization: granted by the Ralph prompt. Backup: `~/.cache/needlebase-ci/backups/ralph-smtp-pin-20261215-093000/`. Postgres `needlebase-postgres-1` Up (left running; this loop did not start/stop it). No `.cursor/ralph/`. Split: pin commit then SMTP then this log.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (`Time Elapsed 00:02:25.34`) |
+| Lint | PASS | Same warning gate; no separate CI format step; 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181). `docker … powershell:latest` `test-iis-deploy.ps1` → `iis-deploy: 76 passed, 0 failed`. `.github/scripts/test-scripts.sh` → `84 passed, 0 failed` (WARN: local pwsh missing; iis-deploy skipped in that wrapper) |
+| Perf | N/A | Pin: class C (restore/audit, not request hot path). SMTP: class C (deploy-time `web.config` write). No `*Bench*` files (`Glob **/*Bench*` → 0) |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Get-ApiServerEnvironment` WebDeploy.psm1:184-207; release.yml:563-584; docker iis-deploy 76 passed | none blocking | All-or-none email (`:192`); omitted when secrets empty |
+| 2 Edge cases | PASS | test-iis-deploy email tests (spaces, default 587, half-set, port 99999, From) | none blocking | `$emailPass = ($EmailPassword -replace '\s', '').Trim()` `:187` |
+| 3 Security | PASS | `dotnet list … package --vulnerable --include-transitive` Infrastructure: none; mask keys in release.yml:576-577; no `11.0.0-rc` in csproj | P3 mixed Identity 10.0.16 vs JwtBearer/EF 10.0.15 | Password to `web.config` same allow-list as JWT; log prints keys not values |
+| 4 Senior | PASS | ci-cd.md EMAIL table; PackageEnvironmentAllowList `:233`; Identity bump with Bcl pin so gates stay green | P3 mixed 10.0.15 remaining | Stay on net10 line (not 11 RC) |
+| 5 UI | N/A | `git diff --stat` — csproj + deploy scripts + docs; no cshtml/xaml/css/js | — | Portal Forgot password already built |
+
+### Findings
+- **Fixed (P1/P2, pin `7d69c64`):** `NeedleBase.Infrastructure.csproj:14` `Microsoft.Bcl.Cryptography` `10.0.16` (and Api, Web, Api.Tests, Web.Tests) — NU1903 GHSA-jhxf-6qff-p2jg on transitive 10.0.2. `:16` `Microsoft.AspNetCore.Identity.EntityFrameworkCore` `10.0.16` — NU1902/NU1903 GHSA-47j5-f64q-w7xc / GHSA-fq9x-gv3c-8fxr. Did not commit 11.0.0-rc.3 (grep `11.0.0-rc` → no matches).
+- **Fixed (P2, SMTP `ca535f4`):** `WebDeploy.psm1:184-207` + allow-list `:233`; `release.yml:563-584` `secrets.EMAIL_*` + `::add-mask::` on `Email__Password`/`Email__Username`; `docs/ci-cd.md` “repo or production”. Tests: `email env written`, `email on with default port`, `half email refused`.
+- **Dismissed:** XML injection via App Password — `SetAttribute('value', …)` on `XmlElement`. Half SMTP config starting Api — deploy throws `:192`.
+- **Open (P3):** `JwtBearer` still `10.0.15` (`Infrastructure.csproj:15`) while Identity.EF is 10.0.16; EF Design still 10.0.15. EMAIL_HOST is not hostname-validated (operator has GitHub secret write).
+- **Out of scope:** untracked `scripts/load/`; MonsterASP outbound 587; live `emailEnabled` until merge to `main` + Release.
+
+### Teardown
+No `.cursor/ralph/` created or left. Postgres left running. `scripts/load/` left untracked. Slice commits `7d69c64` then `ca535f4`; this log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: mixed 10.0.15 remaining packages; EMAIL_HOST not hostname-validated; production Forgot password still off until deploy.
