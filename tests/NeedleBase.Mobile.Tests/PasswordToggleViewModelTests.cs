@@ -114,6 +114,26 @@ public class PasswordToggleViewModelTests
     }
 
     [Fact]
+    public async Task RegisterViewModel_UntickedTerms_StopsBeforeRegister()
+    {
+        var vm = new RegisterViewModel(new StubAuthService(), new StubNavigationService())
+        {
+            Email = "ama@shop.gh",
+            Password = "Secret#123",
+            ConfirmPassword = "Secret#123",
+            FirstName = "Ama",
+            Surname = "Owusu",
+            BusinessName = "Ama Stitches",
+            AcceptTerms = false
+        };
+
+        await vm.RegisterCommand.ExecuteAsync(null);
+
+        Assert.Equal("Please agree to the Terms and Conditions before creating an account.", vm.TermsError);
+        Assert.Null(vm.ErrorMessage);
+    }
+
+    [Fact]
     public void RegisterViewModel_ClearSensitiveFields_WipesPasswords()
     {
         var vm = new RegisterViewModel(new StubAuthService(), new StubNavigationService())

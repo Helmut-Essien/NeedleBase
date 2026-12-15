@@ -171,6 +171,23 @@ public class LicensePageTests
     }
 
     [Fact]
+    public async Task Register_without_terms_does_not_call_the_api()
+    {
+        var auth = new CaptureAuth();
+        var page = Pages.With(new RegisterModel(auth, NullLogger<RegisterModel>.Instance), null);
+        page.Input = new RegisterModel.InputModel
+        {
+            Email = "ama@shop.gh", Password = "Secret#123", ConfirmPassword = "Secret#123", FirstName = "Ama", Surname = "Owusu",
+            BusinessName = "Ama Stitches", LicenseKey = "NB-KEY-1", AcceptTerms = false
+        };
+        Assert.IsType<PageResult>(await page.OnPostAsync(default));
+        Assert.Null(auth.Last);
+        Assert.Contains(
+            RegisterModel.AgreeTermsMessage,
+            page.ModelState[$"{nameof(RegisterModel.Input)}.{nameof(RegisterModel.InputModel.AcceptTerms)}"]!.Errors.Select(e => e.ErrorMessage));
+    }
+
+    [Fact]
     public void Register_error_copy_covers_license_codes()
     {
         foreach (var code in new[] { LicenseErrors.KeyInvalid, LicenseErrors.KeyInUse, LicenseErrors.EmailMismatch, LicenseErrors.CheckUnavailable })
