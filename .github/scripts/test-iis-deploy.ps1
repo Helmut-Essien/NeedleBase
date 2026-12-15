@@ -133,6 +133,8 @@ $em2 = Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -Jw
 Check 'email from fields' { $em2['Email__FromAddress'] -eq 'hello@shop.gh' -and $em2['Email__FromName'] -eq 'NeedleBase' }
 Check 'half email refused' { Throws { Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey ('k' * 40) -EmailHost 'smtp.gmail.com' } }
 Check 'bad email port refused' { Throws { Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey ('k' * 40) -EmailHost 'h' -EmailUsername 'u' -EmailPassword 'p' -EmailPort '99999' } }
+Check 'email host with scheme refused' { Throws { Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey ('k' * 40) -EmailHost 'smtp://smtp.gmail.com' -EmailUsername 'u' -EmailPassword 'p' } }
+Check 'email host with port refused' { Throws { Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey ('k' * 40) -EmailHost 'smtp.gmail.com:587' -EmailUsername 'u' -EmailPassword 'p' } }
 
 # Health URL of the Api (in the Web process, under /api)
 Check 'health url' { (Get-ApiHealthUrl 'https://site.example/') -eq 'https://site.example/api/health/ready' }

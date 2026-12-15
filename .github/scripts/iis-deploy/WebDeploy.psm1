@@ -192,6 +192,10 @@ function Get-ApiServerEnvironment {
         throw 'Set all of EMAIL_HOST, EMAIL_USERNAME and EMAIL_PASSWORD, or none.'
     }
     if ($hasHost -and $hasUser -and $hasPass) {
+        # DNS name or IPv4. No scheme, port, path, or userinfo (port is EMAIL_PORT).
+        if ($emailHost -notmatch '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$') {
+            throw 'EMAIL_HOST must be a hostname, e.g. smtp.gmail.com.'
+        }
         $portText = if ([string]::IsNullOrWhiteSpace($EmailPort)) { '587' } else { $EmailPort.Trim() }
         $port = 0
         if (-not [int]::TryParse($portText, [ref]$port) -or $port -le 0 -or $port -ge 65536) {
