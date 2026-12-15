@@ -5541,3 +5541,54 @@ No `.cursor/ralph/` created or left. Postgres left running. `scripts/load/` left
 
 ### Status
 **COMPLETE WITH NOTES** — gates PASS; no open P0/P1. Notes: remaining 10.0.15 packages; IPv6/IDN hosts refused.
+
+## Ralph Balanced — Register terms checkbox — iteration 1 — 15 Dec 2026
+
+### Discovery
+- Repo: `/home/helmut/Documents/My Projects/NeedleBase`
+- Branch: `PlanNameCatalogue`
+- Slice: WT register terms (web `[Range(typeof(bool))]` + mobile `TwoWay`); EMAIL_FROM_NAME already `64349e2`
+- Build/lint: `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` (CI has no format step; lint = `-warnaserror`)
+- Test: `dotnet test NeedleBase.sln -c Release --no-build`
+- Runtime: `needlebase-postgres-1` Up 4 hours (`localhost:5435`); JBR present; no `pwsh` used
+- Commit auth: yes (RALPH BALANCED prompt: `commit: authorized`)
+- Projects: Web, Mobile, Web.Tests, Mobile.Tests
+
+### Snapshot
+```
+cmd: git status --porcelain
+out: M Register.cshtml(.cs), RegisterPage.xaml, FreeUpgradePage.cs, LegalPagesTests, LicensePageTests, PasswordToggleViewModelTests; ?? scripts/load/
+cmd: git diff --stat
+out: 7 files changed, 49 insertions(+), 5 deletions(-) (cshtml later identical to HEAD after dropping dead data-val-required)
+```
+
+### Pass ledger
+| pass | state | tools | findings | dismissals |
+|------|-------|-------|----------|------------|
+| 1 Bugs | PASS | Read Register.cshtml.cs:67-89; jquery.validate.js:1543; unobtrusive.js:384-388; git diff | P1 Range on bool; P2 data-val-required skipped on checkboxes | Mobile has no Range; VM `if (!AcceptTerms)` is C# |
+| 2 Edge | PASS | LicensePageTests Register_without_terms; LegalPages GET HTML | none | No-JS: OnPost still refuses unticked |
+| 3 Security | PASS | grep Range(typeof(bool)); terms still not on API DTO | none | Direct `POST /api/auth/register-business` still skips terms (pre-existing, documented client gate) |
+| 4 Senior | PASS | class C; sln -warnaserror; Api retest | first sln test flake then 482/482 | Test lives in PasswordToggleViewModelTests (name mismatch, P3) |
+| 5 UI/UX | PASS | Read Register.cshtml:83-89; RegisterPage.xaml:233-239; validation.md terms gate | copy unchanged; square still the only tick target on phone | Label links still open Terms/Privacy |
+
+### Gate state table
+| gate | state | command | tail |
+|------|-------|---------|------|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` | `Build succeeded. 0 Warning(s) 0 Error(s)` 00:02:29.54 |
+| Lint | PASS | same `-warnaserror` | `0 Warning(s)` |
+| Test | PASS | sln `--no-build` then Api re-run | Domain 121, Application 651, Web 455, Mobile 474, Api 482 (2,183). First sln: Api 1 fail `TailorOfflineCreate_PastNew_ForSomeoneElse` (`QueryCountTests.cs:193` "order not in pull"); same test then Api 482/482 PASS |
+| Perf | N/A | class C (auth form, not hot path); no `*Bench*` harness | — |
+
+### Findings
+**Fixed (P1, `8657bd0`):** `Register.cshtml.cs:67-73` — removed `[Range(typeof(bool), "true", "true")]` so jQuery `range` no longer compares checkbox `"true"` to min `"True"` and block a ticked submit. Server `OnPost` still uses `AgreeTermsMessage` (`Register.cshtml.cs:84-88`).
+**Fixed (P2):** Dropped `data-val-required` on the checkbox (`Register.cshtml`) after `jquery.validate.unobtrusive.js:384-388` (`adapters.add("required")` skips `input[type=checkbox]`). GET HTML must not claim a client required rule. `LegalPagesTests` asserts `name="Input.AcceptTerms"` and `DoesNotContain("data-val-range")`.
+**Fixed (P2/precaution):** `RegisterPage.xaml:235` and `FreeUpgradePage.cs:71` `Mode=TwoWay` (MAUI CheckBox default is already TwoWay).
+**Dismissed:** Phone does not use jQuery Range; same copy is `RegisterViewModel.cs:183-186` after `AcceptTerms` is false.
+**Open:** none in-slice P0/P1.
+**Out-of-scope:** `scripts/load/`; `QueryCountTests.cs:193` flake on first sln run; API register without terms (existing design); WhatsApp/CreateOrder CheckBox bindings.
+
+### Teardown
+No `.cursor/ralph/` created. Postgres left running. `scripts/load/` left untracked. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; no open P0/P1. Notes: first Api run flake (`TailorOfflineCreate_PastNew_ForSomeoneElse`); terms test sits in `PasswordToggleViewModelTests`; client terms check is server round-trip (unobtrusive skips checkbox `required`).

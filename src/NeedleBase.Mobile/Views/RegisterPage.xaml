@@ -232,7 +232,7 @@
 
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,4,0,8">
                 <CheckBox Grid.Row="0" Grid.Column="0"
-                          IsChecked="{Binding AcceptTerms}"
+                          IsChecked="{Binding AcceptTerms, Mode=TwoWay}"
                           Color="{StaticResource Primary}"
                           VerticalOptions="Start"
                           SemanticProperties.Description="I agree to the Terms and Conditions and Privacy Policy"

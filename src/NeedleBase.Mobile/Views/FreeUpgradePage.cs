@@ -68,7 +68,7 @@ public sealed class FreeUpgradePage : ContentPage
         passwordError.SetBinding(IsVisibleProperty, nameof(FreeUpgradeViewModel.HasPasswordError));
 
         var termsCheck = new CheckBox { VerticalOptions = LayoutOptions.Center };
-        termsCheck.SetBinding(CheckBox.IsCheckedProperty, nameof(FreeUpgradeViewModel.AcceptTerms));
+        termsCheck.SetBinding(CheckBox.IsCheckedProperty, nameof(FreeUpgradeViewModel.AcceptTerms), BindingMode.TwoWay);
         SemanticProperties.SetDescription(termsCheck, "Agree to Terms and Conditions");
         var terms = new HorizontalStackLayout
         {

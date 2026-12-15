@@ -67,10 +67,15 @@ public class RegisterModel : PageModel
         public string? BusinessPhone { get; set; }
 
         // Client-side gate only: not sent to the Api and not part of any shared DTO.
+        // Do not use [Range(typeof(bool), "true", "true")]: jQuery Validate compares the
+        // checkbox value "true" to min "True" as strings, so a ticked box always fails.
+        // Do not use data-val-required on the checkbox: jquery.validate.unobtrusive skips
+        // the required adapter for input[type=checkbox] (it never becomes a client rule).
         [Display(Name = "I agree to the Terms and Conditions and Privacy Policy")]
-        [Range(typeof(bool), "true", "true", ErrorMessage = "Please agree to the Terms and Conditions before creating an account.")]
         public bool AcceptTerms { get; set; }
     }
+
+    public const string AgreeTermsMessage = "Please agree to the Terms and Conditions before creating an account.";
 
     public void OnGet()
     {
@@ -82,7 +87,7 @@ public class RegisterModel : PageModel
         {
             ModelState.AddModelError(
                 $"{nameof(Input)}.{nameof(Input.AcceptTerms)}",
-                "Please agree to the Terms and Conditions before creating an account.");
+                AgreeTermsMessage);
         }
 
         if (!ModelState.IsValid)
