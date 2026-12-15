@@ -5508,3 +5508,36 @@ No `.cursor/ralph/` created or left. Postgres left running. `scripts/load/` left
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: mixed 10.0.15 remaining packages; EMAIL_HOST not hostname-validated; production Forgot password still off until deploy.
+
+## Ralph Balanced — JwtBearer/EF Design 10.0.16 + EMAIL_HOST check — 15 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): `PlanNameCatalogue` HEAD `5958191`. Dirty: Infrastructure/Api csproj (JwtBearer + EF Design 10.0.16), `WebDeploy.psm1` hostname regex, `test-iis-deploy.ps1` (+2 checks). Untracked `scripts/load/` left out. Commit authorization: granted. Backup: `~/.cache/needlebase-ci/backups/ralph-p3-align-20261215-104000/`. Postgres `needlebase-postgres-1` Up About an hour (not started/stopped). No `.cursor/ralph/`. Split: pin `c218bad` then host `043db89` then this log.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (`Time Elapsed 00:02:44.81`) |
+| Lint | PASS | Same warning gate; no separate CI format step; 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181). `docker … powershell:latest` `test-iis-deploy.ps1` → `iis-deploy: 78 passed, 0 failed` |
+| Perf | N/A (class C) | Package patch + deploy-time host regex. No `*Bench*` (`Glob **/*Bench*` → 0) |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read WebDeploy.psm1:194-198; git diff; iis-deploy 78 | none blocking | Host check only after all-or-none; `smtp.gmail.com` still accepted |
+| 2 Edge cases | PASS | Tests scheme `smtp://…` and `smtp.gmail.com:587`; regex vs `h` single-label | P3 IPv6/IDN/trailing-dot refused | Consecutive dots fail the regex (no extra test) |
+| 3 Security | PASS | git diff; NuGet 10.0.16 exists for JwtBearer and EF Design | none in slice | Operator still chooses the host; check blocks scheme/port/path/userinfo |
+| 4 Senior | PASS | sln -warnaserror; Identity.EF already 10.0.16 | P3 remaining 10.0.15 OpenApi/Mvc.Testing/Application EF | Stay on net10 line |
+| 5 UI | N/A | `git diff --stat` — csproj + psm1 + tests; no cshtml/xaml/css/js | — | — |
+
+### Findings
+- **Fixed (P3, `c218bad`):** `Infrastructure.csproj:15` JwtBearer `10.0.16`; `:17` EF Design `10.0.16`; Api `NeedleBase.Api.csproj` EF Design `10.0.16`.
+- **Fixed (P3, `043db89`):** `WebDeploy.psm1:196-198` hostname regex; tests `email host with scheme refused`, `email host with port refused`.
+- **Dismissed:** Path/userinfo separately — `:` `/` `@` fail the same regex (`^[A-Za-z0-9]…$`).
+- **Open (P3):** OpenApi, Mvc.Testing, Application EF, Mobile Sqlite still 10.0.15. IPv6 SMTP hosts and raw IDN refused.
+- **Out of scope:** `scripts/load/`; live `emailEnabled` until merge to `main` + Release.
+
+### Teardown
+No `.cursor/ralph/` created or left. Postgres left running. `scripts/load/` left untracked. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; no open P0/P1. Notes: remaining 10.0.15 packages; IPv6/IDN hosts refused.
