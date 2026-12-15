@@ -235,7 +235,7 @@ function Get-SiteRootUrl {
 # artifacts never contain a secret. Any other name is refused.
 $script:PackageEnvironmentAllowList = @('Api__BaseUrl', 'FrontendBaseUrl',
     'ConnectionStrings__DefaultConnection', 'JwtSettings__SecurityKey',
-    'Platform__RequireLicenseKey', 'Platform__BaseUrl', 'Platform__IntegrationKey', 'Platform__TokenIssuer',
+    'Platform__RequireLicenseKey', 'Platform__BaseUrl', 'Platform__IntegrationKey', 'Platform__TokenIssuer', 'Platform__ServiceCode',
     'Email__Host', 'Email__Port', 'Email__Username', 'Email__Password', 'Email__FromAddress', 'Email__FromName')
 
 # The settings the site package gets from SITE_URL: the Web calls "api/..." and the Api builds e-mail links relative

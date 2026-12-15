@@ -86,6 +86,10 @@ try {
     $emVars = Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u;Password=p' -EmailHost 'smtp.gmail.com' -EmailUsername 'shop@gmail.com' -EmailPassword 'abcdefghijklmnop'
     Set-PackageEnvironment -Path $emDir -Variables $emVars
     Check 'email env written' { $e = Get-PackageEnvironment $emDir; $e['Email__Host'] -eq 'smtp.gmail.com' -and $e['Email__Password'] -eq 'abcdefghijklmnop' }
+    $platDir = NewPackage $good
+    $platVars = Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u;Password=p' -JwtKey ('k' * 40) -PlatformBaseUrl 'https://p.example/' -PlatformKey 'pk'
+    Set-PackageEnvironment -Path $platDir -Variables $platVars
+    Check 'platform service code written' { (Get-PackageEnvironment $platDir)['Platform__ServiceCode'] -eq 'NB' }
     Check 'empty value refused' { Throws { Set-PackageEnvironment -Path (NewPackage $good) -Variables @{ FrontendBaseUrl = ' ' } } }
     Check 'inheriting config refused' { Throws { Set-PackageEnvironment -Path (NewPackage $inheriting) -Variables $apiEnv } }
     Check 'no web.config refused' { Throws { Set-PackageEnvironment -Path (NewPackage '') -Variables $apiEnv } }
