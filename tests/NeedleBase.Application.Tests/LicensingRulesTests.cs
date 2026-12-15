@@ -135,6 +135,7 @@ public sealed class LicensingRulesTests
     [InlineData("suspended", LicenseErrors.Suspended)]
     [InlineData("revoked", LicenseErrors.Revoked)]
     [InlineData("not_active", LicenseErrors.NotActive)]
+    [InlineData("email_mismatch", LicenseErrors.EmailMismatch)]
     [InlineData("something_new", LicenseErrors.CheckUnavailable)]
     [InlineData(null, LicenseErrors.CheckUnavailable)]
     public void ForReason_maps_each_reason(string? reason, string expected) =>
@@ -148,6 +149,7 @@ public sealed class LicensingRulesTests
         Assert.Equal(LicenseErrors.EmailMismatch, LicenseErrors.Decide(LicensePlatformOutcome.Judged(ok, false)));
         Assert.Equal(LicenseErrors.EmailMismatch, LicenseErrors.Decide(LicensePlatformOutcome.Judged(ok)));
         Assert.Equal(LicenseErrors.Expired, LicenseErrors.Decide(LicensePlatformOutcome.Judged(new LicenseCheck(false, "expired"), true)));
+        Assert.Equal(LicenseErrors.EmailMismatch, LicenseErrors.Decide(LicensePlatformOutcome.Judged(new LicenseCheck(false, "email_mismatch"))));
         Assert.Equal(LicenseErrors.CheckUnavailable, LicenseErrors.Decide(LicensePlatformOutcome.NotAvailable("timeout")));
     }
 

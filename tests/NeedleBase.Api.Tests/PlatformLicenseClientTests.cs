@@ -174,6 +174,15 @@ public sealed class PlatformLicenseClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Platform_email_mismatch_reason_is_not_treated_as_unavailable()
+    {
+        var (client, _) = Client(_ => JsonResponse(new { isValid = false, reason = "email_mismatch" }));
+        var outcome = await client.ValidateAsync(Call);
+        Assert.False(outcome.Unavailable);
+        Assert.Equal(LicenseErrors.EmailMismatch, LicenseErrors.Decide(outcome));
+    }
+
+    [Fact]
     public async Task Valid_answer_without_email_match_is_a_mismatch()
     {
         var (client, _) = Client(_ => JsonResponse(new { isValid = true, licenseId = "lic-1", token = Token(Claims()) }));
@@ -183,6 +192,7 @@ public sealed class PlatformLicenseClientTests : IDisposable
     [Theory]
     [InlineData("expired", false)]
     [InlineData("device_limit", false)]
+    [InlineData("email_mismatch", false)]
     [InlineData("invalid_integration_key", true)]
     [InlineData("wrong_service", true)]
     public async Task Not_valid_reasons(string reason, bool unavailable)
