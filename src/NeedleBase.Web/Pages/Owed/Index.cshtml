@@ -156,7 +156,7 @@
                                 <summary class="nb-owed-row__summary">
                                     <span class="nb-owed-row__grid">
                                         <span class="nb-owed-row__customer">
-                                            <a asp-page="/Customers/Index" asp-route-search="@c.Phone">@c.Name</a>
+                                            <a asp-page="/Customers/Details" asp-route-id="@c.CustomerId">@c.Name</a>
                                             <span class="nb-meta d-block">@c.PhoneDisplay</span>
                                             @if (c.HasCollectedUnpaid)
                                             {

@@ -4,7 +4,7 @@
 @{
     Layout = "_LayoutLanding";
     ViewData["Title"] = "NeedleBase — Tailoring shop software for Ghana & West Africa";
-    ViewData["MetaDescription"] = "NeedleBase keeps customers, measurements, orders and payments in one place, even without data. Start free on your phone.";
+    ViewData["MetaDescription"] = "NeedleBase is tailoring shop software for Ghana and West Africa. Keep customers, measurements, orders and payments on your phone — even without data. Start free on Android.";
     ViewData["Canonical"] = Model.CanonicalUrl;
     ViewData["OgImage"] = Model.OgImageUrl;
     ViewData["CspNonce"] = Model.CspNonce;
@@ -32,7 +32,8 @@
     </a>
     <nav class="lp-nav__links" aria-label="Landing">
         <a href="#problems" data-lp-nav-link>Why NeedleBase</a>
-        <a href="#how" data-lp-nav-link>How it works</a>
+        <a href="#features" data-lp-nav-link>Features</a>
+        <a href="#how" data-lp-nav-link>Get started</a>
         <a href="#pricing" data-lp-nav-link>Pricing</a>
         <a href="#contact" data-lp-nav-link>Contact</a>
         <a asp-page="/Account/Register">Register</a>
@@ -50,7 +51,8 @@
     </a>
     <nav aria-label="Mobile">
         <a href="#problems" data-lp-close data-lp-nav-link>Why NeedleBase</a>
-        <a href="#how" data-lp-close data-lp-nav-link>How it works</a>
+        <a href="#features" data-lp-close data-lp-nav-link>Features</a>
+        <a href="#how" data-lp-close data-lp-nav-link>Get started</a>
         <a href="#pricing" data-lp-close data-lp-nav-link>Pricing</a>
         <a href="#contact" data-lp-close data-lp-nav-link>Contact</a>
         <a asp-page="/Account/Register" data-lp-close>Register</a>
@@ -61,43 +63,34 @@
 
 <main id="main" data-lp-drawer-outside>
     <section id="top" class="lp-hero" aria-labelledby="hero-title">
-        <div class="lp-hero__media lp-hero__media--mobile">
+        <div class="lp-hero__media" data-lp-parallax-y>
             <picture>
-                <source type="image/avif" srcset="@Srcset("contact-kumasi", "avif", 480, 720, 960, 1280, 1600)" sizes="100vw" />
-                <source type="image/webp" srcset="@Srcset("contact-kumasi", "webp", 480, 720, 960, 1280, 1600)" sizes="100vw" />
-                <img src="/img/landing/contact-kumasi-960.jpg"
-                     srcset="@Srcset("contact-kumasi", "jpg", 480, 720, 960, 1280, 1600)"
-                     sizes="100vw"
-                     width="960" height="1440"
-                     alt="A tailor in Kumasi, Ghana, sewing at a machine."
-                     fetchpriority="high" decoding="async" />
-            </picture>
-        </div>
-        <div class="lp-hero__media lp-hero__media--desk" data-lp-parallax-y>
-            <picture>
-                <source type="image/avif" srcset="@Srcset("hero-takoradi", "avif", 640, 960, 1280, 1600, 1920, 2560)" sizes="100vw" />
-                <source type="image/webp" srcset="@Srcset("hero-takoradi", "webp", 640, 960, 1280, 1600, 1920, 2560)" sizes="100vw" />
+                <source media="(max-width: 899px)" type="image/avif" srcset="@Srcset("contact-kumasi", "avif", 480, 720, 960, 1280, 1600)" sizes="100vw" />
+                <source media="(max-width: 899px)" type="image/webp" srcset="@Srcset("contact-kumasi", "webp", 480, 720, 960, 1280, 1600)" sizes="100vw" />
+                <source media="(max-width: 899px)" type="image/jpeg" srcset="@Srcset("contact-kumasi", "jpg", 480, 720, 960, 1280, 1600)" sizes="100vw" />
+                <source media="(min-width: 900px)" type="image/avif" srcset="@Srcset("hero-takoradi", "avif", 640, 960, 1280, 1600, 1920, 2560)" sizes="100vw" />
+                <source media="(min-width: 900px)" type="image/webp" srcset="@Srcset("hero-takoradi", "webp", 640, 960, 1280, 1600, 1920, 2560)" sizes="100vw" />
                 <img src="/img/landing/hero-takoradi-1280.jpg"
                      srcset="@Srcset("hero-takoradi", "jpg", 640, 960, 1280, 1600, 1920, 2560)"
                      sizes="100vw"
                      width="1280" height="852"
-                     alt="A seamstress in Takoradi, Ghana, sewing at a machine in a roadside workshop."
-                     loading="lazy" decoding="async" />
+                     alt="A seamstress sewing in a roadside fashion workshop in Takoradi, Ghana."
+                     fetchpriority="high" decoding="async" />
             </picture>
         </div>
         <div class="lp-hero__veil" aria-hidden="true"></div>
+        <div class="lp-hero__ambient" aria-hidden="true"></div>
         <div class="lp-hero__grid">
             <div class="lp-hero__copy">
-                <p class="lp-kicker"><span class="lp-kicker__dot" aria-hidden="true"></span>
-                    <span class="lp-kicker__full">NeedleBase for tailors and fashion workshops in Ghana</span>
-                    <span class="lp-kicker__short">NeedleBase for tailors in Ghana</span>
-                </p>
                 <div class="lp-hero__mid">
-                    <h1 id="hero-title">Every customer's measurements, on your phone. <span class="lp-sr-only">No more flipping through old books.</span> <span class="lp-hero__accent" data-lp-rotate aria-hidden="true"><span class="lp-hero__rotate" data-lp-rotate-viewport><span class="lp-hero__rotate-item is-active">No more flipping through old books.</span><span class="lp-hero__rotate-item">No more lost measurement books.</span><span class="lp-hero__rotate-item">No more chasing collection dates.</span><span class="lp-hero__rotate-item">No more guessing what is left to pay.</span></span></span></h1>
-                    <p class="lp-lead">Works even when there's no data.</p>
+                    <h1 id="hero-title">
+                        <span class="lp-hero__brand" data-lp-hero-item>NeedleBase</span>
+                        <span class="lp-hero__tagline" data-lp-hero-item>Tailoring shop software for Ghana and West Africa</span>
+                    </h1>
+                    <p class="lp-lead" data-lp-hero-item>Keep customers, measurements, orders and payments on your phone — even when there's no data.</p>
                 </div>
                 <div class="lp-hero__actions">
-                    <div class="lp-hero__cta">
+                    <div class="lp-hero__cta" data-lp-hero-item>
                         <a class="lp-btn lp-btn--primary lp-btn--xl" data-lp-hero-cta data-lp-download href="@download">
                             Download the free app
                             <span class="lp-btn__arrow" aria-hidden="true">→</span>
@@ -107,109 +100,102 @@
                             <span class="lp-hero__secondary-mob">Have staff? Paid plans on WhatsApp <span aria-hidden="true">→</span></span>
                         </a>
                     </div>
-                    <p class="lp-hero__trust">Android · Made in Ghana · No card needed</p>
+                    <p class="lp-hero__trust" data-lp-hero-item>Android · Made in Ghana · No card needed</p>
+                    <svg class="lp-hero__thread" data-lp-hero-item viewBox="0 0 360 56" width="360" height="56" aria-hidden="true" focusable="false">
+                        <circle class="lp-hero__thread-spool" cx="18" cy="28" r="11" fill="none" stroke="currentColor" stroke-width="2.5" />
+                        <circle class="lp-hero__thread-spool-core" cx="18" cy="28" r="4" fill="currentColor" />
+                        <path class="lp-hero__thread-path" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" pathLength="1"
+                              d="M30 28 C62 10, 96 46, 132 24 S196 6, 236 30 S300 48, 332 22" />
+                        <g class="lp-hero__thread-ticks" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <path d="M70 16 v20" /><path d="M118 12 v28" /><path d="M170 16 v20" /><path d="M222 12 v28" /><path d="M278 16 v20" />
+                        </g>
+                        <g class="lp-hero__thread-needle" fill="currentColor">
+                            <path d="M330 20 l22 -8 2 3 -18 12 -6 -7z" />
+                            <circle cx="352" cy="13" r="2.4" fill="none" stroke="currentColor" stroke-width="1.75" />
+                        </g>
+                    </svg>
                 </div>
-            </div>
-            <div class="lp-hero__device">
-                <p class="lp-sr-only">Sample of the NeedleBase phone app.</p>
-                <partial name="_AppHomeMockup" model="@(true)" />
             </div>
         </div>
     </section>
 
     <section class="lp-glance" aria-labelledby="glance-title">
-        <div class="lp-glance__inner">
-            <h2 id="glance-title">Your workshop at a glance</h2>
+        <div class="lp-glance__inner" data-lp-reveal>
+            <h2 id="glance-title">See the NeedleBase app</h2>
             <partial name="_AppHomeMockup" model="@(false)" />
             <p class="lp-glance__caption">Sample of the app's home screen</p>
         </div>
     </section>
 
-    <section class="lp-promises" aria-label="What you can count on">
-        <ul class="lp-promises__list">
-            <li>
-                <p class="lp-promises__title">Works with no data</p>
-                <p>Take orders and measurements offline.</p>
-            </li>
-            <li>
-                <p class="lp-promises__title">No hidden fees</p>
-                <p>We never take a cut of your payments.</p>
-            </li>
-            <li>
-                <p class="lp-promises__title">Pay your way</p>
-                <p>Monthly, every 3 months or yearly.</p>
-            </li>
-        </ul>
-    </section>
-
     <section id="problems" class="lp-section lp-section--problems lp-mesh lp-mesh--light" aria-labelledby="problems-title">
         <div class="lp-section__inner">
             <div class="lp-section__head" data-lp-reveal>
-                <h2 id="problems-title">The headaches of a busy fashion workshop</h2>
+                <h2 id="problems-title">Why fashion workshops switch from notebooks</h2>
                 <p class="lp-section__lead">Lost books, slipped dates, unclear balances — these will sound familiar.</p>
             </div>
             <ul class="lp-pain" data-lp-reveal>
                 <li>
-                    <span class="lp-pain__num" aria-hidden="true">01</span>
+                    <span class="lp-pain__meta" aria-hidden="true">
+                        <svg class="lp-pain__icon" viewBox="0 0 24 24" width="24" height="24" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M7 3.5h7.5L19 8v12.5H7z"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M14.5 3.5V8H19M9.5 12h5M9.5 15.5h5"/></svg>
+                        <span class="lp-pain__num">01</span>
+                    </span>
                     <h3>Measurement books go missing</h3>
                     <p>A notebook walks off, pages tear, or nobody can read the last fitting — and you measure the customer again.</p>
                 </li>
                 <li>
-                    <span class="lp-pain__num" aria-hidden="true">02</span>
+                    <span class="lp-pain__meta" aria-hidden="true">
+                        <svg class="lp-pain__icon" viewBox="0 0 24 24" width="24" height="24" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M8 3.5v3M16 3.5v3M4 10h16"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M9 14h.01M12 14h.01M15 14h.01"/></svg>
+                        <span class="lp-pain__num">02</span>
+                    </span>
                     <h3>Collection dates slip</h3>
                     <p>Promised Friday, remembered Monday. Customers call, you dig through scraps of paper to find the order.</p>
                 </li>
                 <li>
-                    <span class="lp-pain__num" aria-hidden="true">03</span>
+                    <span class="lp-pain__meta" aria-hidden="true">
+                        <svg class="lp-pain__icon" viewBox="0 0 24 24" width="24" height="24" focusable="false"><circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.75"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M12 7.5v9M9.5 9.5c.6-.8 1.5-1.2 2.5-1.2 1.6 0 2.7 1 2.7 2.3S13.6 13 12 13s-2.7.9-2.7 2.2c0 1.3 1.1 2.3 2.7 2.3 1 0 1.9-.4 2.5-1.2"/></svg>
+                        <span class="lp-pain__num">03</span>
+                    </span>
                     <h3>Balances are unclear</h3>
                     <p>Deposit here, part-payment there — you're not sure what is left on a job until the customer is at the counter.</p>
                 </li>
                 <li>
-                    <span class="lp-pain__num" aria-hidden="true">04</span>
+                    <span class="lp-pain__meta" aria-hidden="true">
+                        <svg class="lp-pain__icon" viewBox="0 0 24 24" width="24" height="24" focusable="false"><circle cx="8.5" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="15.5" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.75"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M4.5 18.5c.6-2.4 2.4-3.7 4-3.7s3.4 1.3 4 3.7M11.5 18.5c.6-2.4 2.4-3.7 4-3.7s3.4 1.3 4 3.7"/></svg>
+                        <span class="lp-pain__num">04</span>
+                    </span>
                     <h3>Who is sewing what?</h3>
                     <p>Workroom is busy, but you can't see which tailor has which order, or whether cutting is done.</p>
                 </li>
             </ul>
-            <p class="lp-section__nudge" data-lp-reveal>
-                If that sounds like your workshop, <a class="lp-text-link" href="@download">download the free app</a> and start on your phone.
-            </p>
         </div>
     </section>
 
-    <section id="benefits" class="lp-deck" data-lp-deck aria-labelledby="benefits-title">
-        <div class="lp-deck__sticky">
-            <div class="lp-deck__head">
-                <h2 id="benefits-title">One place for the work that fills your day</h2>
-                <p class="lp-section__lead">Tools that match how a tailor or fashion workshop actually runs.</p>
-                <p class="lp-sr-only">Four feature cards follow. Scroll to deal the next card, or use the previous and next buttons.</p>
+    <section id="features" class="lp-section lp-section--features" aria-labelledby="features-title">
+        <div class="lp-section__inner">
+            <div class="lp-section__head" data-lp-reveal>
+                <h2 id="features-title">What NeedleBase does in your workshop</h2>
+                <p class="lp-section__lead">Orders, measurements and money in one place — built for tailors and fashion workshops in Ghana.</p>
             </div>
-            <div class="lp-deck__stage-wrap">
-            <p class="lp-deck__swipe-hint" data-lp-deck-hint aria-hidden="true"><span>Scroll</span></p>
-            <div class="lp-deck__stage" data-lp-deck-stage>
-                <div class="lp-deck__card" data-lp-deck-card>
-                    <div class="lp-deck__media">
+            <div class="lp-features">
+                <article class="lp-feature" data-lp-reveal>
+                    <div class="lp-feature__media">
                         <picture>
-                            <source type="image/avif" srcset="@Srcset("split-workshop", "avif", 640, 960, 1280)" sizes="(min-width: 860px) 50vw, 100vw" />
-                            <source type="image/webp" srcset="@Srcset("split-workshop", "webp", 640, 960, 1280)" sizes="(min-width: 860px) 50vw, 100vw" />
+                            <source type="image/avif" srcset="@Srcset("split-workshop", "avif", 640, 960, 1280)" sizes="(min-width: 900px) 42vw, 100vw" />
+                            <source type="image/webp" srcset="@Srcset("split-workshop", "webp", 640, 960, 1280)" sizes="(min-width: 900px) 42vw, 100vw" />
                             <img src="/img/landing/split-workshop-960.jpg"
                                  srcset="@Srcset("split-workshop", "jpg", 640, 960, 1280)"
-                                 sizes="(min-width: 860px) 50vw, 100vw"
+                                 sizes="(min-width: 900px) 42vw, 100vw"
                                  width="1280" height="720"
-                                 alt="Generated photograph of a Ghanaian fashion workshop, with seamstresses sewing and cutting colourful wax-print fabric."
+                                 alt="Seamstresses sewing and cutting colourful wax-print fabric in a Ghanaian fashion workshop."
                                  loading="lazy" decoding="async" />
                         </picture>
                     </div>
-                    <div class="lp-deck__copy">
-                        <span class="lp-deck__idx">01 / 04</span>
+                    <div class="lp-feature__copy">
                         <h3>Know every order's stage</h3>
                         <p>Follow a job from new → cutting → sewing → finishing → ready → collected. See what's late and who it's assigned to.</p>
-                        <div class="lp-deck__mini" aria-hidden="true">
-                            <div class="lp-deck__mini-bar">
-                                <span>NeedleBase</span>
-                                <span class="lp-ui__pill">Sample</span>
-                            </div>
-                            <p class="lp-mini__job">Kaba &amp; slit</p>
-                            <ol class="lp-deck__stages">
+                        <div class="lp-feature__sample" aria-hidden="true">
+                            <p class="lp-feature__sample-label">Sample · Kaba &amp; slit</p>
+                            <ol class="lp-feature__stages">
                                 <li class="is-done">New</li>
                                 <li class="is-done">Cutting</li>
                                 <li class="is-now">Sewing</li>
@@ -217,34 +203,29 @@
                                 <li>Ready</li>
                                 <li>Collected</li>
                             </ol>
-                            <p class="lp-mini__meta">Due Friday · Sample</p>
                         </div>
                     </div>
-                </div>
+                </article>
 
-                <div class="lp-deck__card" data-lp-deck-card>
-                    <div class="lp-deck__media">
+                <article class="lp-feature lp-feature--flip" data-lp-reveal>
+                    <div class="lp-feature__media">
                         <picture>
-                            <source type="image/avif" srcset="@Srcset("split-measure", "avif", 640, 960, 1152)" sizes="(min-width: 860px) 50vw, 100vw" />
-                            <source type="image/webp" srcset="@Srcset("split-measure", "webp", 640, 960, 1152)" sizes="(min-width: 860px) 50vw, 100vw" />
+                            <source type="image/avif" srcset="@Srcset("split-measure", "avif", 640, 960, 1152)" sizes="(min-width: 900px) 42vw, 100vw" />
+                            <source type="image/webp" srcset="@Srcset("split-measure", "webp", 640, 960, 1152)" sizes="(min-width: 900px) 42vw, 100vw" />
                             <img src="/img/landing/split-measure-960.jpg"
                                  srcset="@Srcset("split-measure", "jpg", 640, 960, 1152)"
-                                 sizes="(min-width: 860px) 50vw, 100vw"
+                                 sizes="(min-width: 900px) 42vw, 100vw"
                                  width="1152" height="864"
-                                 alt="Generated photograph of a Ghanaian seamstress measuring a client in a workshop."
+                                 alt="A Ghanaian seamstress measuring a client in a workshop."
                                  loading="lazy" decoding="async" />
                         </picture>
                     </div>
-                    <div class="lp-deck__copy">
-                        <span class="lp-deck__idx">02 / 04</span>
+                    <div class="lp-feature__copy">
                         <h3>Measurements stay with the customer</h3>
                         <p>Open their card next time they walk in — phone number and sizes ready on the phone or computer.</p>
-                        <div class="lp-deck__mini" aria-hidden="true">
-                            <div class="lp-deck__mini-bar">
-                                <span>Customer card</span>
-                                <span class="lp-ui__pill">Sample</span>
-                            </div>
-                            <dl class="lp-deck__measures">
+                        <div class="lp-feature__sample" aria-hidden="true">
+                            <p class="lp-feature__sample-label">Sample · Customer card</p>
+                            <dl class="lp-feature__measures">
                                 <div><dt>Chest</dt><dd>38</dd></div>
                                 <div><dt>Waist</dt><dd>30</dd></div>
                                 <div><dt>Hip</dt><dd>42</dd></div>
@@ -252,120 +233,58 @@
                             </dl>
                         </div>
                     </div>
-                </div>
+                </article>
 
-                <div class="lp-deck__card" data-lp-deck-card>
-                    <div class="lp-deck__media">
+                <article class="lp-feature" data-lp-reveal>
+                    <div class="lp-feature__media">
                         <picture>
-                            <source type="image/avif" srcset="@Srcset("split-fabric", "avif", 640, 960, 1280)" sizes="(min-width: 860px) 50vw, 100vw" />
-                            <source type="image/webp" srcset="@Srcset("split-fabric", "webp", 640, 960, 1280)" sizes="(min-width: 860px) 50vw, 100vw" />
+                            <source type="image/avif" srcset="@Srcset("split-fabric", "avif", 640, 960, 1280)" sizes="(min-width: 900px) 42vw, 100vw" />
+                            <source type="image/webp" srcset="@Srcset("split-fabric", "webp", 640, 960, 1280)" sizes="(min-width: 900px) 42vw, 100vw" />
                             <img src="/img/landing/split-fabric-960.jpg"
                                  srcset="@Srcset("split-fabric", "jpg", 640, 960, 1280)"
-                                 sizes="(min-width: 860px) 50vw, 100vw"
+                                 sizes="(min-width: 900px) 42vw, 100vw"
                                  width="1280" height="720"
-                                 alt="Generated photograph of ankara and kente fabric, a measuring tape, shears and a phone on a workshop table."
+                                 alt="Ankara and kente fabric, a measuring tape, shears and a phone on a workshop table."
                                  loading="lazy" decoding="async" />
                         </picture>
                     </div>
-                    <div class="lp-deck__copy">
-                        <span class="lp-deck__idx">03 / 04</span>
+                    <div class="lp-feature__copy">
                         <h3>Clear money on each job</h3>
                         <p>Record deposits and balances against the order. Owners and managers see payments; tailors stay in the workroom.</p>
-                        <div class="lp-deck__mini" aria-hidden="true">
-                            <div class="lp-deck__mini-bar">
-                                <span>Kaba &amp; slit</span>
-                                <span class="lp-ui__pill">Sample</span>
-                            </div>
-                            <ul class="lp-deck__pay">
+                        <div class="lp-feature__sample" aria-hidden="true">
+                            <p class="lp-feature__sample-label">Sample · Balance</p>
+                            <ul class="lp-feature__pay">
                                 <li>Deposit <b>GH₵200</b></li>
                                 <li class="is-due">Balance <b>GH₵80 left</b></li>
                                 <li>Suit <b>Paid</b></li>
                             </ul>
                         </div>
                     </div>
-                </div>
+                </article>
 
-                <div class="lp-deck__card" data-lp-deck-card>
-                    <div class="lp-deck__media">
+                <article class="lp-feature lp-feature--flip" data-lp-reveal>
+                    <div class="lp-feature__media">
                         <picture>
-                            <source type="image/avif" srcset="@Srcset("split-owner", "avif", 640, 960, 1152)" sizes="(min-width: 860px) 50vw, 100vw" />
-                            <source type="image/webp" srcset="@Srcset("split-owner", "webp", 640, 960, 1152)" sizes="(min-width: 860px) 50vw, 100vw" />
+                            <source type="image/avif" srcset="@Srcset("split-owner", "avif", 640, 960, 1152)" sizes="(min-width: 900px) 42vw, 100vw" />
+                            <source type="image/webp" srcset="@Srcset("split-owner", "webp", 640, 960, 1152)" sizes="(min-width: 900px) 42vw, 100vw" />
                             <img src="/img/landing/split-owner-960.jpg"
                                  srcset="@Srcset("split-owner", "jpg", 640, 960, 1152)"
-                                 sizes="(min-width: 860px) 50vw, 100vw"
+                                 sizes="(min-width: 900px) 42vw, 100vw"
                                  width="1152" height="864"
-                                 alt="Generated photograph of a Ghanaian workshop owner checking a phone beside a laptop and rolls of fabric."
+                                 alt="A Ghanaian workshop owner checking a phone beside a laptop and rolls of fabric."
                                  loading="lazy" decoding="async" />
                         </picture>
                     </div>
-                    <div class="lp-deck__copy">
-                        <span class="lp-deck__idx">04 / 04</span>
-                        <h3>Phone works when data drops</h3>
-                        <p>Keep taking orders and measurements offline. When you're back online, the phone updates the shop so nothing is left behind.</p>
-                        <div class="lp-deck__mini" aria-hidden="true">
-                            <div class="lp-deck__mini-bar">
-                                <span>On this phone</span>
-                                <span class="lp-ui__pill">Sample</span>
-                            </div>
-                            <p class="lp-deck__sync"><span class="lp-deck__dot"></span> Saved on this phone — no internet just now</p>
-                            <p class="lp-mini__meta">Updates when you're back online · Sample</p>
+                    <div class="lp-feature__copy">
+                        <h3>Works when data drops</h3>
+                        <p>Take orders and measurements offline. On a paid plan, when you're back online the phone updates the rest of the shop. Free stays on that one phone.</p>
+                        <div class="lp-feature__sample" aria-hidden="true">
+                            <p class="lp-feature__sample-label">Sample · On this phone</p>
+                            <p class="lp-feature__sync"><span class="lp-feature__dot" aria-hidden="true"></span> Saved on this phone — no internet just now</p>
                         </div>
                     </div>
-                </div>
+                </article>
             </div>
-            </div>
-            <div class="lp-deck__hud">
-                <button type="button" class="lp-deck__arrow" data-lp-deck-prev aria-label="Previous card">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-                </button>
-                <div class="lp-deck__dots" data-lp-deck-dots>
-                    <button type="button" data-lp-deck-dot="1" aria-label="Card 1 of 4" aria-current="true"></button>
-                    <button type="button" data-lp-deck-dot="2" aria-label="Card 2 of 4"></button>
-                    <button type="button" data-lp-deck-dot="3" aria-label="Card 3 of 4"></button>
-                    <button type="button" data-lp-deck-dot="4" aria-label="Card 4 of 4"></button>
-                </div>
-                <p>Card <span data-lp-deck-pos>1</span> of 4</p>
-                <button type="button" class="lp-deck__arrow" data-lp-deck-next aria-label="Next card">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-                </button>
-            </div>
-            <p class="lp-deck__nudge">
-                Ready to try it? <a class="lp-text-link" href="@download">Download the free app</a>
-            </p>
-        </div>
-    </section>
-
-    <section id="demo" class="lp-section lp-section--demo" aria-labelledby="demo-title">
-        <div class="lp-section__inner">
-            <div class="lp-section__head" data-lp-reveal>
-                <h2 id="demo-title">See an order</h2>
-                <p class="lp-section__lead">A walkthrough of a sample order, from first cut through to collection.</p>
-            </div>
-            <article class="lp-order" data-lp-reveal aria-label="Sample order">
-                <p class="lp-order__sample">Sample order</p>
-                <header class="lp-order__top">
-                    <div>
-                        <h3>Kaba &amp; slit</h3>
-                        <p>For Ama · due Friday</p>
-                    </div>
-                    <p class="lp-order__now">Sewing</p>
-                </header>
-                <ol class="lp-order__stages">
-                    <li class="is-done">New</li>
-                    <li class="is-done">Cutting</li>
-                    <li class="is-now">Sewing</li>
-                    <li>Finishing</li>
-                    <li>Ready</li>
-                    <li>Collected</li>
-                </ol>
-                <dl class="lp-order__facts">
-                    <div><dt>Assigned to</dt><dd>Kofi, tailor</dd></div>
-                    <div><dt>Total</dt><dd>GH₵250</dd></div>
-                    <div><dt>Deposit</dt><dd>GH₵150</dd></div>
-                    <div><dt>Balance</dt><dd>GH₵100</dd></div>
-                </dl>
-                <p class="lp-order__note">On a paid plan, every phone and computer updates when you're back online.</p>
-            </article>
         </div>
     </section>
 
@@ -373,26 +292,29 @@
         <div class="lp-hand__row">
             <div>
                 <div class="lp-hand__head lp-section__head lp-section__head--left" data-lp-reveal>
-                    <h2 id="how-title">How to get started</h2>
-                    <p class="lp-section__lead">Start on your phone today. Add staff later, when you need them.</p>
+                    <h2 id="how-title">Get started with NeedleBase</h2>
+                    <p class="lp-section__lead">Start free on your phone today. Add staff and computers later, when you need them.</p>
                 </div>
                 <ol class="lp-hand">
                     <li data-lp-reveal>
                         <span class="lp-hand__num" aria-hidden="true">01</span>
-                        <h3>Download the free app</h3>
-                        <p>Use it on your phone straight away. No form and no key. <a class="lp-text-link" href="@download">Download the free app</a>.</p>
+                        <h3>Download the free Android app</h3>
+                        <p>Use it straight away. No form and no licence key.</p>
                     </li>
                     <li data-lp-reveal>
                         <span class="lp-hand__num" aria-hidden="true">02</span>
-                        <h3>Add your customers and orders</h3>
-                        <p>Up to 10 customers and 20 orders on Free.</p>
+                        <h3>Add customers and orders</h3>
+                        <p>Free covers up to 10 customers and 20 orders on one phone.</p>
                     </li>
                     <li data-lp-reveal>
                         <span class="lp-hand__num" aria-hidden="true">03</span>
-                        <h3>Ready for staff or a computer?</h3>
+                        <h3>Upgrade when you need staff</h3>
                         <p><a class="lp-text-link" href="@paidWa" rel="noopener" target="_blank">Message us on WhatsApp</a>, pick a plan, and we email your key. Your records come with you.</p>
                     </li>
                 </ol>
+                <p class="lp-hand__cta" data-lp-reveal>
+                    <a class="lp-btn lp-btn--primary lp-btn--lg" data-lp-download href="@download">Download the free app</a>
+                </p>
             </div>
             <div class="lp-hand__device" data-lp-reveal>
                 <div class="lp-device lp-device--laptop" data-lp-tilt aria-hidden="true">
@@ -416,7 +338,7 @@
                     </div>
                     <div class="lp-device__base"><span></span></div>
                 </div>
-                <p class="lp-device__cap lp-device__cap--light">Sample computer screen</p>
+                <p class="lp-device__cap lp-device__cap--light">Sample computer screen · paid plans</p>
             </div>
         </div>
     </section>
@@ -447,27 +369,34 @@
         <div class="lp-section__inner">
             <div class="lp-section__head lp-section__head--left" data-lp-reveal>
                 <p class="lp-eyebrow">Pricing</p>
-                <h2 id="pricing-title">Simple plans in Ghana cedis</h2>
-                <p class="lp-section__lead">A year costs the same as 10 months. Prices exclude VAT.</p>
+                <h2 id="pricing-title">NeedleBase plans in Ghana cedis</h2>
+                <p class="lp-section__lead">A year costs the same as 10 months. Prices exclude VAT. We never take a cut of your payments.</p>
             </div>
             <div class="lp-pricing-wrap" data-lp-reveal>
-                <div class="lp-bill" role="radiogroup" aria-label="Billing period">
-                    <input type="radio" name="lp-bill" id="lp-bill-month" checked />
-                    <label class="lp-bill__opt" for="lp-bill-month">Monthly</label>
-                    <input type="radio" name="lp-bill" id="lp-bill-quarter" />
-                    <label class="lp-bill__opt" for="lp-bill-quarter">Every 3 months</label>
-                    <input type="radio" name="lp-bill" id="lp-bill-year" />
-                    <label class="lp-bill__opt lp-bill__opt--year" for="lp-bill-year">
-                        <span class="lp-bill__year">Yearly</span>
-                        <span class="lp-bill__save lp-bill__save--full">Save two months</span>
-                        <span class="lp-bill__save lp-bill__save--short">−2 months</span>
-                    </label>
+                <div class="lp-bill-block">
+                    <p class="lp-bill__label" id="lp-bill-label">Billing</p>
+                    <div class="lp-bill" role="radiogroup" aria-labelledby="lp-bill-label">
+                        <input type="radio" name="lp-bill" id="lp-bill-month" checked />
+                        <label class="lp-bill__opt" for="lp-bill-month">Monthly</label>
+                        <input type="radio" name="lp-bill" id="lp-bill-quarter" />
+                        <label class="lp-bill__opt" for="lp-bill-quarter">Every 3 months</label>
+                        <input type="radio" name="lp-bill" id="lp-bill-year" />
+                        <label class="lp-bill__opt lp-bill__opt--year" for="lp-bill-year">
+                            <span class="lp-bill__year">Yearly</span>
+                            <span class="lp-bill__save lp-bill__save--full">Save two months</span>
+                            <span class="lp-bill__save lp-bill__save--short">−2 months</span>
+                        </label>
+                    </div>
                 </div>
                 <div class="lp-pricing">
                     @foreach (var plan in Model.Plans)
                     {
                         var planWa = LandingSalesInfo.WhatsAppUrlForPlan(plan.Name);
                         <article class="lp-plan@(plan.Featured ? " lp-plan--featured" : "")@(plan.IsFree ? " lp-plan--free" : "")">
+                            @if (plan.Featured)
+                            {
+                                <p class="lp-plan__badge">Recommended for busy workshops</p>
+                            }
                             <h3>@plan.Name</h3>
                             <p class="lp-plan__tag">@plan.Tagline</p>
                             <p class="lp-plan__price lp-plan__price--month">
@@ -544,22 +473,26 @@
         <div class="lp-section__inner lp-faq-layout">
             <div class="lp-faq__intro" data-lp-reveal>
                 <p class="lp-eyebrow">Questions</p>
-                <h2 id="faq-title">Before you get started</h2>
-                <p class="lp-section__lead">A few things people usually ask. If you need something else, message us and we'll answer.</p>
-                <p class="lp-faq__cta"><a class="lp-btn lp-btn--primary lp-btn--lg" href="@wa" rel="noopener" target="_blank">Message us on WhatsApp</a></p>
+                <h2 id="faq-title">Common questions about NeedleBase</h2>
+                <p class="lp-section__lead">Straight answers for tailors and fashion workshop owners. Still unsure? Message us.</p>
+                <p class="lp-faq__alt">
+                    <a class="lp-text-link" href="@wa" rel="noopener" target="_blank">Message us on WhatsApp</a>
+                    <span class="lp-faq__sep" aria-hidden="true">·</span>
+                    <a class="lp-text-link" data-lp-download href="@download">Download the free app</a>
+                </p>
             </div>
-            <div class="lp-faq">
+            <div class="lp-faq" data-lp-reveal>
                 <details>
                     <summary>Who is NeedleBase for?</summary>
                     <div class="lp-faq__body"><p>Tailors, seamstresses, dressmakers and fashion workshop owners — especially in Ghana and West Africa — who want one place for customers, measurements, orders and payments. You can start free on one phone, or use a paid plan if you have staff or more than one device.</p></div>
                 </details>
                 <details>
                     <summary>How do I get started?</summary>
-                    <div class="lp-faq__body"><p>Download the free app and use it on your phone straight away. No form and no key. Add your customers and orders — up to 10 customers and 20 orders on Free. When you need staff or a computer, message us on WhatsApp, pick a plan, and we email your key. Your records come with you.</p></div>
+                    <div class="lp-faq__body"><p>Download the free Android app and use it straight away — no form and no key. Free covers up to 10 customers and 20 orders on one phone. When you need staff or a computer, message us on WhatsApp for a paid-plan licence key. Your records come with you.</p></div>
                 </details>
                 <details>
                     <summary>How much does NeedleBase cost?</summary>
-                    <div class="lp-faq__body"><p>Free is GH₵0. Starter is GH₵50 a month, Workshop GH₵150, and Production GH₵300. You can also pay every 3 months or by the year (a year costs the same as 10 months). Prices exclude VAT. Download the free app to use Free on your phone, or message us for a paid-plan licence key.</p></div>
+                    <div class="lp-faq__body"><p>Free is GH₵0. Starter is GH₵50 a month, Workshop GH₵150, and Production GH₵300. You can also pay every 3 months or by the year (a year costs the same as 10 months). Prices exclude VAT. See the pricing section above for full plan details.</p></div>
                 </details>
                 <details>
                     <summary>What can't I do on Free?</summary>
@@ -587,19 +520,7 @@
 
     <section id="contact" class="lp-cta-wrap" aria-labelledby="cta-title">
         <div class="lp-cta">
-            <div class="lp-cta__media lp-cta__media--mobile">
-                <picture>
-                    <source type="image/avif" srcset="@Srcset("band-kente", "avif", 480, 720, 960, 1280, 1600)" sizes="100vw" />
-                    <source type="image/webp" srcset="@Srcset("band-kente", "webp", 480, 720, 960, 1280, 1600)" sizes="100vw" />
-                    <img src="/img/landing/band-kente-960.jpg"
-                         srcset="@Srcset("band-kente", "jpg", 480, 720, 960, 1280, 1600)"
-                         sizes="100vw"
-                         width="960" height="1440"
-                         alt="Traditional kente weaving in Accra, Ghana."
-                         loading="lazy" decoding="async" />
-                </picture>
-            </div>
-            <div class="lp-cta__media lp-cta__media--desk">
+            <div class="lp-cta__media">
                 <picture>
                     <source type="image/avif" srcset="@Srcset("contact-kumasi", "avif", 480, 720, 960, 1280, 1600)" sizes="100vw" />
                     <source type="image/webp" srcset="@Srcset("contact-kumasi", "webp", 480, 720, 960, 1280, 1600)" sizes="100vw" />
@@ -613,11 +534,13 @@
             </div>
             <div class="lp-cta__veil" aria-hidden="true"></div>
             <div class="lp-cta__inner" data-lp-reveal>
-                <h2 id="cta-title">Ready to put your next order in one place?</h2>
-                <p>Start on your phone today. When you need staff, chat with us and we'll help you pick a plan.</p>
-                <div class="lp-hero__cta">
+                <h2 id="cta-title">Start NeedleBase on your phone today</h2>
+                <p>Free for one phone. When you need staff or a computer, chat with us and we'll help you pick a plan.</p>
+                <div class="lp-cta__actions">
                     <a class="lp-btn lp-btn--primary lp-btn--lg" data-lp-download href="@download">Download the free app</a>
-                    <a class="lp-btn lp-btn--ghost lp-btn--lg" href="@paidWa" rel="noopener" target="_blank">or chat with us on WhatsApp</a>
+                    <p class="lp-cta__alt">
+                        <a class="lp-text-link" href="@paidWa" rel="noopener" target="_blank">or chat with us on WhatsApp</a>
+                    </p>
                 </div>
                 <p class="lp-fine">
                     WhatsApp <a class="lp-text-link" href="@wa" rel="noopener" target="_blank">@Model.WhatsAppDisplay</a>
@@ -633,11 +556,13 @@
     <div class="lp-footer__grid">
         <div class="lp-footer__brand">
             <p class="lp-footer__brand-text">NeedleBase by HelmutCode Solutions</p>
-            <p>Tailoring shop software for Ghana and West Africa · Measure · Cut · Sew · Deliver</p>
+            <p class="lp-footer__made">Made in Ghana</p>
+            <p class="lp-footer__tag">Tailoring shop software for Ghana and West Africa · Measure · Cut · Sew · Deliver</p>
         </div>
         <nav class="lp-footer__col" aria-label="Product">
             <h2 class="lp-footer__heading">Product</h2>
-            <a class="lp-footer__link" href="#how">How it works</a>
+            <a class="lp-footer__link" href="#features">Features</a>
+            <a class="lp-footer__link" href="#how">Get started</a>
             <a class="lp-footer__link" href="#pricing">Pricing</a>
             <a class="lp-footer__link" href="#faq">Questions</a>
             <a class="lp-footer__link" data-lp-download href="@download">Download the free app</a>
@@ -693,7 +618,7 @@
       "@@type": "WebSite",
       "name": "NeedleBase",
       "url": "@origin",
-      "description": "NeedleBase keeps customers, measurements, orders and payments in one place, even without data. Start free on your phone."
+      "description": "NeedleBase is tailoring shop software for Ghana and West Africa. Keep customers, measurements, orders and payments on your phone — even without data. Start free on Android."
     },
     {
       "@@type": "SoftwareApplication",
@@ -701,7 +626,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Tailoring shop software",
       "operatingSystem": "Android, Web",
-      "description": "Customers, measurements, orders and payments on your phone, even without data. Start free on your phone.",
+      "description": "Tailoring shop software for Ghana and West Africa. Customers, measurements, orders and payments on your phone — even without data. Start free on Android.",
       "audience": {
         "@@type": "Audience",
         "audienceType": "Tailors, seamstresses, dressmakers and fashion workshop owners"
@@ -715,7 +640,7 @@
       "operatingSystem": "Android",
       "applicationCategory": "BusinessApplication",
       "downloadUrl": "@origin/download",
-      "description": "Android app for NeedleBase: orders, customers, measurements and payments — works without data. Start free on your phone."
+      "description": "NeedleBase Android app for tailors and fashion workshops in Ghana: customers, measurements, orders and payments — works without data. Start free."
     },
     {
       "@@type": "FAQPage",
@@ -728,12 +653,12 @@
         {
           "@@type": "Question",
           "name": "How do I get started?",
-          "acceptedAnswer": { "@@type": "Answer", "text": "Download the free app and use it on your phone straight away. No form and no key. Add your customers and orders — up to 10 customers and 20 orders on Free. When you need staff or a computer, message us on WhatsApp, pick a plan, and we email your key. Your records come with you." }
+          "acceptedAnswer": { "@@type": "Answer", "text": "Download the free Android app and use it straight away — no form and no key. Free covers up to 10 customers and 20 orders on one phone. When you need staff or a computer, message us on WhatsApp for a paid-plan licence key. Your records come with you." }
         },
         {
           "@@type": "Question",
           "name": "How much does NeedleBase cost?",
-          "acceptedAnswer": { "@@type": "Answer", "text": "Free is GH₵0. Starter is GH₵50 a month, Workshop GH₵150, and Production GH₵300. You can also pay every 3 months or by the year (a year costs the same as 10 months). Prices exclude VAT. Download the free app to use Free on your phone, or message us for a paid-plan licence key." }
+          "acceptedAnswer": { "@@type": "Answer", "text": "Free is GH₵0. Starter is GH₵50 a month, Workshop GH₵150, and Production GH₵300. You can also pay every 3 months or by the year (a year costs the same as 10 months). Prices exclude VAT. See the pricing section for full plan details." }
         },
         {
           "@@type": "Question",

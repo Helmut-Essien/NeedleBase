@@ -1,0 +1,41 @@
+@page
+@model NeedleBase.Web.Pages.Production.DisplayModel
+@using NeedleBase.Application.Production
+@{
+    Layout = "/Pages/Shared/_DisplayLayout.cshtml";
+    ViewData["Title"] = Model.Board?.ShopName ?? "Shop display";
+}
+@if (Model.SwitchedOff || Model.Board is null)
+{
+    <div class="nb-display-off" role="status">
+        <p class="nb-display-off__msg">@Model.SwitchedOffMessage</p>
+    </div>
+}
+else
+{
+    var b = Model.Board;
+    <div class="nb-display" data-nb-display data-token="@Model.Token" data-board-url="@Url.Page("/Production/Display", "Board", new { token = Model.Token })">
+        <header class="nb-display__header">
+            <h1 class="nb-display__shop">@b.ShopName</h1>
+            <p class="nb-display__updated" aria-live="polite">Updated @b.UpdatedDisplay</p>
+        </header>
+        @if (b.IsEmpty)
+        {
+            <p class="nb-display-empty">@ShopDisplayRules.EmptyBoardMessage</p>
+        }
+        else
+        {
+            <div class="nb-display__grid">
+                <partial name="_DisplaySection" model="@(("Due today", b.DueToday, b.DueTodayTotal, b.DueTodayTruncated, false))" />
+                <partial name="_DisplaySection" model="@(("Overdue", b.Overdue, b.OverdueTotal, b.OverdueTruncated, true))" />
+                <partial name="_DisplaySection" model="@(("Ready to collect", b.Ready, b.ReadyTotal, b.ReadyTruncated, false))" />
+            </div>
+        }
+    </div>
+}
+@section Scripts {
+    @if (!Model.SwitchedOff && Model.Board is not null)
+    {
+        <script src="~/js/shop-display.js" asp-append-version="true" defer></script>
+    }
+}

@@ -9,6 +9,7 @@ using NeedleBase.Infrastructure.Identity;
 using NeedleBase.Application.Audit;
 using NeedleBase.Infrastructure.Audit;
 using NeedleBase.Application.Contracts.Auth;
+using NeedleBase.Application.Contracts.Staff;
 
 namespace NeedleBase.Infrastructure.Persistence;
 
@@ -93,6 +94,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<CustomerImport> CustomerImports => Set<CustomerImport>();
+    public DbSet<DisplayToken> DisplayTokens => Set<DisplayToken>();
     public DbSet<MeasurementProfile> MeasurementProfiles => Set<MeasurementProfile>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
@@ -190,6 +194,28 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
         {
             AuditEvents.AddRange(events);
         }
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> MemberNamesAsync(
+        IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count == 0)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        // StaffMemberships is tenant-filtered, so another shop's people never appear. Inactive rows stay:
+        // an order assigned to someone who left should still name them.
+        var rows = await (
+                from m in StaffMemberships.AsNoTracking()
+                join u in Users.AsNoTracking() on m.UserId equals u.Id
+                where userIds.Contains(m.UserId)
+                select new { m.UserId, u.FirstName, u.Surname })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return rows
+            .GroupBy(x => x.UserId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => StaffNameDto.Compose(g.First().FirstName, g.First().Surname), StringComparer.Ordinal);
     }
 
     private const string CapSql = "SELECT pg_snapshot_xmin(pg_current_snapshot())::text::bigint AS \"Value\"";
@@ -308,6 +334,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
         await Database.ExecuteSqlInterpolatedAsync(
             $"SELECT 1 FROM \"Orders\" WHERE \"Id\" = {orderId} FOR UPDATE", cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task LockCustomerImportAsync(string importId, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Import locks need a transaction.");
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"customer-import:" + importId}, 0))",
+            cancellationToken).ConfigureAwait(false);
     }
 
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<(T Result, bool Commit)>> work, CancellationToken cancellationToken = default)
@@ -528,6 +566,42 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
         });
 
+        builder.Entity<CustomerImport>(e =>
+        {
+            e.ToTable("CustomerImports");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.CreatedByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId).IsRequired();
+            e.Property(x => x.FileName).HasMaxLength(CustomerImport.FileNameMax).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(CustomerImport.StatusMax).IsRequired();
+            e.Property(x => x.FileBytes).HasColumnType("bytea");
+            e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
+            e.HasOne<Business>()
+                .WithMany()
+                .HasForeignKey(x => x.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
+        builder.Entity<DisplayToken>(e =>
+        {
+            e.ToTable("DisplayTokens");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(Domain.Common.FieldLimits.Id);
+            e.Property(x => x.BusinessId).HasMaxLength(Domain.Common.FieldLimits.Id).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(DisplayToken.NameMax).IsRequired();
+            e.Property(x => x.TokenHash).HasMaxLength(DisplayToken.TokenHashMax).IsRequired();
+            e.Property(x => x.CreatedByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId).IsRequired();
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.BusinessId, x.RevokedAtUtc, x.CreatedAtUtc });
+            e.HasOne<Business>()
+                .WithMany()
+                .HasForeignKey(x => x.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => CurrentBusinessId != null && x.BusinessId == CurrentBusinessId);
+        });
+
         builder.Entity<MeasurementProfile>(e =>
         {
             e.ToTable("MeasurementProfiles");
@@ -562,16 +636,20 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             e.Property(x => x.DisplayRef).HasMaxLength(Domain.Common.FieldLimits.OrderDisplayRef).IsRequired();
             e.Property(x => x.Status).HasMaxLength(Domain.Common.FieldLimits.OrderStatus).IsRequired();
             e.Property(x => x.AssignedToUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId);
+            e.Property(x => x.ReadyByUserId).HasMaxLength(Domain.Common.FieldLimits.AssignedToUserId);
             e.Property(x => x.TotalAmount).HasPrecision(18, 2);
             e.Property(x => x.Notes).HasMaxLength(Domain.Common.FieldLimits.Notes);
             e.HasIndex(x => x.BusinessId);
             e.HasIndex(x => new { x.BusinessId, x.Status });
             e.HasIndex(x => new { x.BusinessId, x.DueDate });
+            e.HasIndex(x => new { x.BusinessId, x.FittingDate });
             e.HasIndex(x => new { x.BusinessId, x.DisplayRef }).IsUnique();
             e.HasIndex(x => new { x.BusinessId, x.CustomerId });
+            e.HasIndex(x => new { x.BusinessId, x.CustomerId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.BusinessId, x.Status, x.CustomerId }); // who-owes-me grouping (OW1)
             e.HasIndex(x => new { x.BusinessId, x.CreatedAtUtc });
             e.HasIndex(x => new { x.BusinessId, x.AssignedToUserId }); // staff open-work counts + reassignment
+            e.HasIndex(x => new { x.BusinessId, x.ReadyAtUtc }); // staff finished + morning ready list (S1)
             e.HasIndex(x => new { x.DueDate, x.DueEmailSentForDate }); // paid due-email worker
             e.HasOne<Business>()
                 .WithMany()
@@ -628,6 +706,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
             // indexes on the same columns in the model).
             e.HasIndex(x => new { x.BusinessId, x.OrderId });
             e.HasIndex(x => new { x.BusinessId, x.RecordedAtUtc });
+            e.HasIndex(x => new { x.BusinessId, x.CustomerId, x.RecordedAtUtc });
             e.HasOne<Business>()
                 .WithMany()
                 .HasForeignKey(x => x.BusinessId)

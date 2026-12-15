@@ -1,8 +1,10 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using NeedleBase.Application.Common;
+using NeedleBase.Application.Contracts.Licensing;
 using NeedleBase.Application.Contracts.Orders;
 using NeedleBase.Application.Contracts.Staff;
+using NeedleBase.Application.Orders;
 using NeedleBase.Domain.Enums;
 using NeedleBase.Web.Services;
 
@@ -16,6 +18,7 @@ namespace NeedleBase.Web.Pages.Orders;
 public class IndexModel : AppPageModel
 {
     private readonly INeedleBaseApi _api;
+    private SubscriptionStatusDto? _subscription;
 
     public IndexModel(INeedleBaseApi api)
     {
@@ -31,6 +34,8 @@ public class IndexModel : AppPageModel
     [BindProperty(SupportsGet = true)] public string? DueTo { get; set; }
     [BindProperty(SupportsGet = true)] public string? CreatedFrom { get; set; }
     [BindProperty(SupportsGet = true)] public string? CreatedTo { get; set; }
+    [BindProperty(SupportsGet = true)] public string? FittingFrom { get; set; }
+    [BindProperty(SupportsGet = true)] public string? FittingTo { get; set; }
     [BindProperty(SupportsGet = true)] public string? MinTotal { get; set; }
     [BindProperty(SupportsGet = true)] public string? MaxTotal { get; set; }
     [BindProperty(SupportsGet = true)] public bool HasBalance { get; set; }
@@ -55,8 +60,45 @@ public class IndexModel : AppPageModel
     /// <summary>Print layout for this list is an <c>OfficeTools</c> extra (Workshop+); without it the button shows the upsell.</summary>
     public bool CanPrint { get; private set; }
 
+    /// <summary>Bulk status and assign (web-plan O3): Owner/Manager, Workshop office tools, and the shop can still make changes.</summary>
+    public bool CanBulk { get; private set; }
+
+    [TempData] public string? Flash { get; set; }
+
+    public string? FlashMessage { get; private set; }
+
+    /// <summary>Ticked order ids (the bulk form). Not read from the query string.</summary>
+    [BindProperty] public List<string> Ids { get; set; } = [];
+
+    [BindProperty] public string? BulkStatus { get; set; }
+
+    [BindProperty] public string? BulkAssignee { get; set; }
+
+    [BindProperty] public bool ConfirmBulk { get; set; }
+
+    /// <summary><c>status</c> or <c>assign</c> while the confirm step is showing.</summary>
+    public string? ConfirmKind { get; private set; }
+
+    public string? ConfirmMessage { get; private set; }
+
+    public string? BulkError { get; private set; }
+
     /// <summary>The balance filter is money: only Owner/Manager see it (the Api ignores it for Tailors anyway).</summary>
     public bool ShowBalanceFilter => User.CanSeePayments();
+
+    /// <summary>Dates, totals, status and the balance ticks. More filters starts open when one of them is set.</summary>
+    public bool MoreFilters =>
+        Status.Count > 0
+        || DueFrom is not null || DueTo is not null
+        || CreatedFrom is not null || CreatedTo is not null
+        || FittingFrom is not null || FittingTo is not null
+        || MinTotal is not null || MaxTotal is not null
+        || HasBalance || OverdueOnly;
+
+    public string AssigneeLabel(string? userId) =>
+        string.IsNullOrEmpty(userId)
+            ? "No one"
+            : Staff.FirstOrDefault(s => s.UserId == userId)?.Name ?? "Former team member";
 
     public static IReadOnlyList<(string Value, string Label)> StatusOptions { get; } =
         new[] { (OrderListSort.OpenFilter, "Active (not collected or cancelled)") }
@@ -88,6 +130,8 @@ public class IndexModel : AppPageModel
         ("dueTo", DueTo),
         ("createdFrom", CreatedFrom),
         ("createdTo", CreatedTo),
+        ("fittingFrom", FittingFrom),
+        ("fittingTo", FittingTo),
         ("minTotal", MinTotal),
         ("maxTotal", MaxTotal),
         ("hasBalance", HasBalance ? "true" : null),
@@ -95,6 +139,38 @@ public class IndexModel : AppPageModel
         ("sort", ApiSort));
 
     public string FilterUrl() => FilterQuery.Path("/Orders", FilterValues());
+
+    /// <summary>CSV download link carrying the current filters, not the current page (O4).</summary>
+    public string CsvUrl()
+    {
+        var query = string.Join("&", FilterValues()
+            .Where(kv => kv.Value is not null)
+            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value!)}"));
+        return "/Orders?handler=Csv" + (query.Length == 0 ? string.Empty : "&" + query);
+    }
+
+    /// <summary>Same filters, staying on the current page (bulk confirm and the result redirect).</summary>
+    public string ReturnUrl() => FilterQuery.Path("/Orders", FilterValues(), PageNumber > 1 ? PageNumber : null);
+
+    /// <summary>Filter query values for the bulk form, so a post keeps the list the owner was looking at.</summary>
+    public IDictionary<string, string> FilterRoute()
+    {
+        var route = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, value) in FilterValues())
+        {
+            if (!string.IsNullOrEmpty(value))
+            {
+                route[key] = value;
+            }
+        }
+
+        if (PageNumber > 1)
+        {
+            route[FilterQuery.PageKey] = PageNumber.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return route;
+    }
 
     public bool Filtered => FilterValues().Count > 0;
 
@@ -107,6 +183,152 @@ public class IndexModel : AppPageModel
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
+        FlashMessage = Flash;
+        return await LoadPageAsync(cancellationToken) ?? Page();
+    }
+
+    public Task<IActionResult> OnPostBulkStatusAsync(CancellationToken cancellationToken) =>
+        PostBulkAsync(assign: false, cancellationToken);
+
+    public Task<IActionResult> OnPostBulkAssigneeAsync(CancellationToken cancellationToken) =>
+        PostBulkAsync(assign: true, cancellationToken);
+
+    private async Task<IActionResult> PostBulkAsync(bool assign, CancellationToken cancellationToken)
+    {
+        var failed = await LoadPageAsync(cancellationToken);
+        if (failed is not null || !Loaded)
+        {
+            return failed ?? Page();
+        }
+
+        if (!CanBulk)
+        {
+            BulkError = User.CanEditOrders()
+                ? CanCreate
+                    ? "This comes with the Workshop plan."
+                    : WriteAccess.BlockedMessage(_subscription, User)
+                      ?? "Your plan has ended. You can still view everything, but not add or change records."
+                : BulkOrderRules.ForbiddenMessage;
+            return Page();
+        }
+
+        var ids = BulkOrderRules.Normalize(Ids);
+        Ids = ids.Ids.ToList();
+        if (ids.Error == BulkOrderError.TooMany)
+        {
+            BulkError = BulkOrderRules.TooManyMessage;
+            return Page();
+        }
+
+        if (ids.Error is not null)
+        {
+            BulkError = BulkOrderRules.EmptyMessage;
+            return Page();
+        }
+
+        if (!assign)
+        {
+            BulkStatus = OrderStatus.All.FirstOrDefault(s => string.Equals(s, BulkStatus?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (BulkStatus is null)
+            {
+                BulkError = BulkOrderRules.ChooseStatusMessage;
+                return Page();
+            }
+        }
+        else
+        {
+            BulkAssignee = string.IsNullOrWhiteSpace(BulkAssignee) ? null : BulkAssignee.Trim();
+            if (BulkAssignee is not null && Staff.All(s => !string.Equals(s.UserId, BulkAssignee, StringComparison.Ordinal)))
+            {
+                BulkError = "That person isn't on your team. Pick someone else.";
+                return Page();
+            }
+        }
+
+        if (!ConfirmBulk)
+        {
+            ConfirmKind = assign ? "assign" : "status";
+            ConfirmMessage = assign
+                ? BulkOrderCopy.AssignConfirm(Ids.Count, Staff.FirstOrDefault(s => s.UserId == BulkAssignee)?.Name)
+                : BulkOrderCopy.StatusConfirm(Ids.Count, BulkStatus!);
+            return Page();
+        }
+
+        var result = assign
+            ? await _api.BulkSetAssigneeAsync(new BulkOrderAssigneeRequest { Ids = Ids, AssignedToUserId = BulkAssignee }, cancellationToken)
+            : await _api.BulkSetStatusAsync(new BulkOrderStatusRequest { Ids = Ids, Status = BulkStatus }, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return Fail(result) ?? Page();
+        }
+
+        Flash = BulkOrderCopy.Result(result.Value!);
+        return Redirect(ReturnUrl());
+    }
+
+    /// <summary>
+    /// Downloads the orders CSV (O4) through the Api. Workshop office tools; a read-only shop can still download.
+    /// Starter is sent back to the list, which already shows the office-tools upsell.
+    /// </summary>
+    public async Task<IActionResult> OnGetCsvAsync(CancellationToken cancellationToken)
+    {
+        var staffResult = await _api.GetStaffNamesAsync(cancellationToken);
+        Staff = staffResult.IsSuccess ? staffResult.Value! : [];
+        NormalizeFilters();
+        var status = await ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
+        if (status is not { CanOfficeTools: true })
+        {
+            return Redirect(FilterUrl());
+        }
+
+        var result = await _api.DownloadDocumentAsync(CsvApiPath(), "needlebase-orders.csv", cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return Redirect(FilterUrl());
+        }
+
+        return File(result.Value.Bytes, result.Value.ContentType, result.Value.FileName);
+    }
+
+    /// <summary>Api path for the CSV, using the list's filter names (<c>assigned</c> on the page is <c>assignedTo</c> on the Api).</summary>
+    private string CsvApiPath()
+    {
+        var parts = new List<string>();
+        void Add(string key, string? value)
+        {
+            if (!string.IsNullOrEmpty(value))
+            {
+                parts.Add($"{key}={Uri.EscapeDataString(value)}");
+            }
+        }
+
+        Add("search", Search);
+        Add("status", ApiStatus);
+        Add("sort", ApiSort);
+        Add("assignedTo", Assigned);
+        Add("dueFrom", DueFrom);
+        Add("dueTo", DueTo);
+        Add("createdFrom", CreatedFrom);
+        Add("createdTo", CreatedTo);
+        Add("fittingFrom", FittingFrom);
+        Add("fittingTo", FittingTo);
+        Add("minTotal", MinTotal);
+        Add("maxTotal", MaxTotal);
+        if (HasBalance)
+        {
+            Add("hasBalance", "true");
+        }
+
+        if (OverdueOnly)
+        {
+            Add("overdue", "true");
+        }
+
+        return "api/orders.csv" + (parts.Count == 0 ? string.Empty : "?" + string.Join("&", parts));
+    }
+
+    private async Task<IActionResult?> LoadPageAsync(CancellationToken cancellationToken)
+    {
         var staffResult = await _api.GetStaffNamesAsync(cancellationToken);
         Staff = staffResult.IsSuccess ? staffResult.Value! : [];
 
@@ -115,7 +337,8 @@ public class IndexModel : AppPageModel
         var ordersTask = _api.ListOrdersAsync(
             new OrderQuery(
                 Math.Max(1, PageNumber), PaginationDefaults.DefaultPageSize, Search, ApiStatus, ApiSort, Assigned,
-                DueFrom, DueTo, CreatedFrom, CreatedTo, MinTotalValue, MaxTotalValue, HasBalance, OverdueOnly),
+                DueFrom, DueTo, CreatedFrom, CreatedTo, MinTotalValue, MaxTotalValue, HasBalance, OverdueOnly,
+                FittingFrom, FittingTo),
             cancellationToken);
         var statusTask = ExpenseWeb.StatusAsync(HttpContext, _api, cancellationToken);
         await Task.WhenAll(ordersTask, statusTask);
@@ -123,15 +346,17 @@ public class IndexModel : AppPageModel
         var result = await ordersTask;
         if (!result.IsSuccess)
         {
-            return Fail(result) ?? Page();
+            return Fail(result);
         }
 
         Result = result.Value;
         var status = await statusTask;
+        _subscription = status;
         CanCreate = WriteAccess.CanWrite(status);
         CanPrint = status?.CanOfficeTools ?? false;
+        CanBulk = User.CanEditOrders() && CanPrint && CanCreate;
         Loaded = true;
-        return Page();
+        return null;
     }
 
     private void NormalizeFilters()
@@ -175,6 +400,14 @@ public class IndexModel : AppPageModel
             CreatedFrom = CreatedTo = null;
         }
 
+        FittingFrom = NormalizeDate(FittingFrom);
+        FittingTo = NormalizeDate(FittingTo);
+        if (FittingFrom is not null && FittingTo is not null
+            && string.CompareOrdinal(FittingFrom, FittingTo) > 0)
+        {
+            FittingFrom = FittingTo = null;
+        }
+
         MinTotalValue = ParseAmount(MinTotal);
         MaxTotalValue = ParseAmount(MaxTotal);
         if (MinTotalValue is { } low && MaxTotalValue is { } high && low > high)
@@ -185,9 +418,12 @@ public class IndexModel : AppPageModel
         MinTotal = MinTotalValue?.ToString(CultureInfo.InvariantCulture);
         MaxTotal = MaxTotalValue?.ToString(CultureInfo.InvariantCulture);
 
-        Assigned = string.Equals(Assigned?.Trim(), "me", StringComparison.OrdinalIgnoreCase)
+        var assignedToken = Assigned?.Trim();
+        Assigned = string.Equals(assignedToken, "me", StringComparison.OrdinalIgnoreCase)
             ? "me"
-            : Staff.FirstOrDefault(s => string.Equals(s.UserId, Assigned?.Trim(), StringComparison.Ordinal))?.UserId;
+            : string.Equals(assignedToken, OrderListQuery.UnassignedAssignee, StringComparison.OrdinalIgnoreCase)
+                ? OrderListQuery.UnassignedAssignee
+                : Staff.FirstOrDefault(s => string.Equals(s.UserId, assignedToken, StringComparison.Ordinal))?.UserId;
 
         if (!ShowBalanceFilter)
         {

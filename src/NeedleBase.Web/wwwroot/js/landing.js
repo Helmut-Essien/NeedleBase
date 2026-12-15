@@ -201,7 +201,7 @@
     }
   }
 
-  // Progressive reveal: mark anything already in (or near) the viewport first, THEN enable hiding.
+  // Progressive reveal: hide below-fold blocks, float in on scroll. Hero has no data-lp-reveal.
   const revealables = [...document.querySelectorAll('[data-lp-reveal]')];
   const revealAll = () => {
     revealables.forEach((el) => el.classList.add('is-in'));
@@ -215,10 +215,13 @@
     }
 
     const vh = window.innerHeight || document.documentElement.clientHeight;
+    // Only pre-show what is already on screen — leave everything below the fold hidden.
+    // display:none / zero-size blocks (e.g. .lp-glance on desktop) get is-in so they
+    // are not stuck at opacity:0 if a media query later shows them.
     revealables.forEach((el) => {
       const r = el.getBoundingClientRect();
-      // Already on screen or within ~1 viewport below → show immediately (hero + first sections).
-      if (r.top < vh * 1.15 && r.bottom > -40) el.classList.add('is-in');
+      const hiddenLayout = r.height < 1 || r.width < 1;
+      if (hiddenLayout || (r.top < vh * 0.92 && r.bottom > 24)) el.classList.add('is-in');
     });
 
     document.documentElement.classList.add('lp-reveal-ready');
@@ -230,16 +233,44 @@
           io.unobserve(e.target);
         }
       }
-    }, { threshold: [0, 0.01, 0.08], rootMargin: '0px 0px 15% 0px' });
+    }, { threshold: [0, 0.06, 0.12], rootMargin: '0px 0px -4% 0px' });
 
     revealables.forEach((el) => {
       if (!el.classList.contains('is-in')) io.observe(el);
     });
 
-    // Safety net: never leave content faded (slow IO, tall elements, odd viewports).
+    // Bottom of page: rootMargin can leave the last block shy of intersecting.
+    const revealNearBottom = () => {
+      const doc = document.documentElement;
+      const nearEnd = window.scrollY + vh >= doc.scrollHeight - 48;
+      if (!nearEnd) return;
+      revealables.forEach((el) => {
+        if (el.classList.contains('is-in')) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < vh + 80) {
+          el.classList.add('is-in');
+          io.unobserve(el);
+        }
+      });
+    };
+    window.addEventListener('scroll', revealNearBottom, { passive: true });
+    revealNearBottom();
+
+    // Keyboard / assistive: show a block if focus lands inside it before scroll.
+    document.addEventListener('focusin', (ev) => {
+      const host = ev.target && ev.target.closest && ev.target.closest('[data-lp-reveal]');
+      if (host && !host.classList.contains('is-in')) {
+        host.classList.add('is-in');
+        io.unobserve(host);
+      }
+    });
+
+    // Last-resort safety only (broken IO / very odd viewports) — not a short force-show.
     window.setTimeout(() => {
-      revealables.forEach((el) => el.classList.add('is-in'));
-    }, 2500);
+      revealables.forEach((el) => {
+        if (!el.classList.contains('is-in')) el.classList.add('is-in');
+      });
+    }, 20000);
 
     window.addEventListener('beforeprint', revealAll);
   };
@@ -267,7 +298,9 @@
     });
   };
 
-  if (!reduce) {
+  if (!reduce && !window.matchMedia('(update: slow)').matches) {
+    // Ambient loops (device float, etc.) without waiting for a click — still idle-friendly.
+    window.setTimeout(enableMotion, 700);
     const once = () => {
       enableMotion();
       window.removeEventListener('pointerdown', once);
@@ -301,511 +334,12 @@
   }
 
 
-  // Benefits card deck: vertical scroll-driven deal on all viewports
-  // (same pinned sticky behaviour on phone and desktop). Reduced motion → static list.
-  const deckRoot = document.querySelector('[data-lp-deck]');
-  if (deckRoot) {
-    const stage = deckRoot.querySelector('[data-lp-deck-stage]') || deckRoot.querySelector('.lp-deck__stage');
-    const cards = [...deckRoot.querySelectorAll('[data-lp-deck-card]')];
-    const posEl = deckRoot.querySelector('[data-lp-deck-pos]');
-    const dots = [...deckRoot.querySelectorAll('[data-lp-deck-dot]')];
-    const hint = deckRoot.querySelector('[data-lp-deck-hint]');
-    const prevBtn = deckRoot.querySelector('[data-lp-deck-prev]');
-    const nextBtn = deckRoot.querySelector('[data-lp-deck-next]');
-    const n = cards.length;
-    const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let mode = null;
-    let ticking = false;
-    let hintGone = false;
-    let current = 0;
-    let pinnedBound = false;
-    let stackBound = false;
-    let busy = false;
-    let drag = null;
-    let nudgeIo = null;
-    let nudged = false;
-
-    const STACK_Y = [0, 14, 26, 36];
-    const STACK_S = [1, 0.95, 0.90, 0.86];
-    const STACK_R = [0, 3.2, -2.6, 1.8];
-    const STACK_X = [0, 10, -8, 6];
-    const STACK_DIM = [0, 0.14, 0.24, 0.32];
-    const OFF_T = 'translateX(-130%) rotate(-20deg)';
-    const TRANS_FLY = 420;
-    const TRANS_SNAP = 520;
-    const AXIS_LOCK = 8;
-    const THRESH = 0.25;
-    const FLICK = 0.55;
-
-    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-    const ease = (t) => t * t * (3 - 2 * t);
-    const prefersReduce = () => mqReduce.matches;
-    const motion = () => (prefersReduce() ? 'auto' : 'smooth');
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-    const clearCardVars = () => {
-      cards.forEach((card) => {
-        card.style.removeProperty('--card-t');
-        card.style.removeProperty('--card-z');
-        card.style.removeProperty('--card-dim');
-        card.classList.remove('is-top');
-      });
-    };
-
-    const setCurrent = (i) => {
-      current = clamp(i, 0, Math.max(0, n - 1));
-      if (posEl) posEl.textContent = String(current + 1);
-      deckRoot.dataset.step = String(current + 1);
-      dots.forEach((d, di) => {
-        if (di === current) d.setAttribute('aria-current', 'true');
-        else d.removeAttribute('aria-current');
-      });
-      if (prevBtn) prevBtn.disabled = current <= 0;
-      if (nextBtn) nextBtn.disabled = current >= n - 1;
-    };
-
-    const dismissHint = () => {
-      if (hintGone) return;
-      hintGone = true;
-      if (hint) hint.classList.add('is-gone');
-    };
-
-    const restTransform = (depth) => {
-      const d = Math.min(Math.max(0, depth), 3);
-      return 'translate(' + STACK_X[d] + 'px, ' + STACK_Y[d] + 'px) rotate(' + STACK_R[d] + 'deg) scale(' + STACK_S[d] + ')';
-    };
-
-    const applyLayout = (skip) => {
-      cards.forEach((card, i) => {
-        if (skip === i) return;
-        if (i < current) {
-          card.style.setProperty('--card-t', OFF_T);
-          card.style.setProperty('--card-z', '1');
-          card.style.setProperty('--card-dim', '0');
-          card.classList.remove('is-top');
-        } else {
-          const depth = i - current;
-          card.style.setProperty('--card-t', restTransform(depth));
-          card.style.setProperty('--card-z', String(40 - depth));
-          card.style.setProperty('--card-dim', String(STACK_DIM[Math.min(depth, 3)]));
-          card.classList.toggle('is-top', depth === 0);
-        }
-      });
-    };
-
-    const enableTransitions = () => {
-      deckRoot.classList.remove('is-dragging');
-      void stage.offsetWidth;
-    };
-
-    const animateTo = (target) => {
-      target = clamp(target, 0, n - 1);
-      if (target === current) {
-        enableTransitions();
-        applyLayout();
-        return Promise.resolve();
-      }
-      dismissHint();
-      if (prefersReduce()) {
-        setCurrent(target);
-        applyLayout();
-        return Promise.resolve();
-      }
-      busy = true;
-      const from = current;
-      enableTransitions();
-      if (target > from) {
-        const top = cards[from];
-        top.style.setProperty('--card-z', '50');
-        top.style.setProperty('--card-t', 'translateX(-130%) rotate(-22deg)');
-        setCurrent(target);
-        applyLayout(from);
-        return wait(TRANS_FLY).then(() => {
-          applyLayout();
-          busy = false;
-        });
-      }
-      const incoming = cards[target];
-      incoming.style.setProperty('--card-z', '50');
-      incoming.style.setProperty('--card-dim', '0');
-      setCurrent(target);
-      applyLayout();
-      return wait(TRANS_FLY).then(() => {
-        applyLayout();
-        busy = false;
-      });
-    };
-
-    const bounce = (dir) => {
-      enableTransitions();
-      if (prefersReduce()) {
-        applyLayout();
-        return;
-      }
-      const card = cards[current];
-      if (!card) return;
-      busy = true;
-      const dx = dir < 0 ? -32 : 32;
-      const rot = dir < 0 ? -7 : 7;
-      card.style.setProperty('--card-t', 'translateX(' + dx + 'px) rotate(' + rot + 'deg)');
-      wait(140).then(() => {
-        applyLayout();
-        return wait(TRANS_SNAP);
-      }).then(() => { busy = false; });
-    };
-
-    const goPinned = (i) => {
-      i = clamp(i, 0, n - 1);
-      const total = Math.max(1, deckRoot.offsetHeight - window.innerHeight);
-      const top = deckRoot.getBoundingClientRect().top + window.scrollY + (i / Math.max(1, n - 1)) * total;
-      window.scrollTo({ top, behavior: motion() });
-    };
-
-    const goTo = (i) => {
-      if (mode === 'stack') {
-        if (busy || drag) return;
-        i = clamp(i, 0, n - 1);
-        if (i === current) return;
-        animateTo(i);
-      } else if (mode === 'pinned') {
-        goPinned(i);
-      }
-    };
-
-    const renderPinned = () => {
-      ticking = false;
-      if (mode !== 'pinned') return;
-      const rect = deckRoot.getBoundingClientRect();
-      const total = Math.max(1, deckRoot.offsetHeight - window.innerHeight);
-      const scrolled = clamp(-rect.top, 0, total);
-      const scaled = (scrolled / total) * (n - 1);
-      cards.forEach((card, i) => {
-        const local = i === 0 ? 1 : clamp(scaled - (i - 1), 0, 1);
-        const e = ease(local);
-        const stack = Math.min(Math.max(0, scaled - i), 3);
-        if (e < 1) {
-          const ty = (1 - e) * 108;
-          const rot = (1 - e) * 6;
-          const sc = 0.97 + 0.03 * e;
-          card.style.setProperty('--card-t', 'translateY(' + ty + '%) rotate(' + rot + 'deg) scale(' + sc + ')');
-          card.style.setProperty('--card-dim', '0');
-          card.classList.toggle('is-top', e > 0.55);
-        } else {
-          const stackY = -stack * 34;
-          const stackRot = -stack * 2.8;
-          const stackScale = 1 - stack * 0.065;
-          card.style.setProperty('--card-t', 'translateY(' + stackY + 'px) rotate(' + stackRot + 'deg) scale(' + stackScale + ')');
-          card.style.setProperty('--card-dim', String(Math.min(0.48, stack * 0.24)));
-          card.classList.toggle('is-top', stack < 0.2);
-        }
-        card.style.setProperty('--card-z', String(20 + i));
-      });
-      const idx = clamp(Math.floor(scaled + 1.001), 1, n) - 1;
-      setCurrent(idx);
-      if (scaled > 0.12) dismissHint();
-    };
-
-    const onWinScroll = () => {
-      if (mode !== 'pinned') return;
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(renderPinned);
-      }
-    };
-
-    const onPointerDown = (e) => {
-      if (mode !== 'stack' || busy) return;
-      if (e.button != null && e.button !== 0) return;
-      const top = cards[current];
-      if (!top || !top.contains(e.target)) return;
-      if (drag && drag.captured) {
-        try { stage.releasePointerCapture(drag.id); } catch (err) { /* ignore */ }
-      }
-      drag = {
-        id: e.pointerId,
-        x0: e.clientX,
-        y0: e.clientY,
-        t0: performance.now(),
-        axis: null,
-        lastX: e.clientX,
-        lastT: performance.now(),
-        vx: 0,
-        captured: false
-      };
-    };
-
-    const onPointerMove = (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x0;
-      const dy = e.clientY - drag.y0;
-      const now = performance.now();
-      const dt = Math.max(1, now - drag.lastT);
-      drag.vx = (e.clientX - drag.lastX) / dt;
-      drag.lastX = e.clientX;
-      drag.lastT = now;
-
-      if (!drag.axis) {
-        if (Math.hypot(dx, dy) < AXIS_LOCK) return;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          drag.axis = 'x';
-          try {
-            stage.setPointerCapture(drag.id);
-            drag.captured = true;
-          } catch (err) { /* ignore */ }
-          deckRoot.classList.add('is-dragging');
-        } else {
-          drag.axis = 'y';
-          drag = null;
-          return;
-        }
-      }
-      if (drag.axis !== 'x') return;
-      if (e.cancelable) e.preventDefault();
-      if (Math.abs(dx) > 16) dismissHint();
-
-      const card = cards[current];
-      const w = card.offsetWidth || 280;
-      let x = dx;
-      const atStart = current === 0 && x > 0;
-      const atEnd = current === n - 1 && x < 0;
-      if (atStart || atEnd) x = x / (1 + Math.abs(x) / Math.max(1, w * 0.7));
-      const rot = (x / w) * 16;
-      card.style.setProperty('--card-z', '50');
-
-      if (x < 0 && current < n - 1) {
-        const p = clamp(-x / (w * 0.8), 0, 1);
-        const next = cards[current + 1];
-        const ty = STACK_Y[1] * (1 - p);
-        const sc = STACK_S[1] + (1 - STACK_S[1]) * p;
-        const r = STACK_R[1] * (1 - p);
-        const sx = STACK_X[1] * (1 - p);
-        next.style.setProperty('--card-t', 'translate(' + sx + 'px, ' + ty + 'px) rotate(' + r + 'deg) scale(' + sc + ')');
-        card.style.setProperty('--card-t', 'translateX(' + x + 'px) rotate(' + rot + 'deg)');
-      } else if (x > 0 && current > 0) {
-        const p = clamp(x / (w * 0.8), 0, 1);
-        const prev = cards[current - 1];
-        const start = -1.3 * w;
-        prev.style.setProperty('--card-z', '55');
-        prev.style.setProperty('--card-dim', '0');
-        prev.style.setProperty('--card-t', 'translateX(' + (start + (0 - start) * p) + 'px) rotate(' + (-20 * (1 - p)) + 'deg)');
-        const ty = STACK_Y[1] * p;
-        const sc = 1 - (1 - STACK_S[1]) * p;
-        const r = STACK_R[1] * p;
-        const sx = STACK_X[1] * p;
-        card.style.setProperty('--card-t', 'translate(' + (x + sx) + 'px, ' + ty + 'px) rotate(' + (rot + r) + 'deg) scale(' + sc + ')');
-      } else {
-        card.style.setProperty('--card-t', 'translateX(' + x + 'px) rotate(' + rot + 'deg)');
-      }
-    };
-
-    const endDrag = (e, cancel) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const info = drag;
-      drag = null;
-      if (info.captured) {
-        try { stage.releasePointerCapture(info.id); } catch (err) { /* ignore */ }
-      }
-      if (info.axis !== 'x') return;
-      const dx = info.lastX - info.x0;
-      const w = cards[current].offsetWidth || 280;
-      const far = Math.abs(dx) > w * THRESH;
-      const flick = Math.abs(info.vx) > FLICK && (info.vx === 0 || (info.vx < 0) === (dx < 0));
-      const commit = !cancel && (far || flick);
-      if (commit && dx < 0 && current < n - 1) {
-        animateTo(current + 1);
-        return;
-      }
-      if (commit && dx > 0 && current > 0) {
-        animateTo(current - 1);
-        return;
-      }
-      if (commit && ((dx < 0 && current >= n - 1) || (dx > 0 && current <= 0))) {
-        bounce(dx < 0 ? -1 : 1);
-        return;
-      }
-      enableTransitions();
-      applyLayout();
-    };
-
-    const onPointerUp = (e) => endDrag(e, false);
-    const onPointerCancel = (e) => endDrag(e, true);
-
-    const onStageKey = (e) => {
-      if (mode !== 'stack') return;
-      let next = null;
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') next = current - 1;
-      else if (e.key === 'ArrowRight' || e.key === 'PageDown') next = current + 1;
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = n - 1;
-      if (next === null) return;
-      e.preventDefault();
-      if (busy || drag) return;
-      if (next === current) {
-        if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'Home') bounce(1);
-        else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === 'End') bounce(-1);
-        return;
-      }
-      goTo(next);
-    };
-
-    const setStackA11y = (on) => {
-      if (on) {
-        deckRoot.setAttribute('aria-roledescription', 'carousel');
-        if (stage) {
-          stage.setAttribute('tabindex', '0');
-          stage.setAttribute('aria-label', 'Feature cards');
-        }
-        cards.forEach((card, i) => {
-          card.setAttribute('role', 'group');
-          card.setAttribute('aria-roledescription', 'slide');
-          card.setAttribute('aria-label', (i + 1) + ' of ' + n);
-        });
-      } else {
-        deckRoot.removeAttribute('aria-roledescription');
-        if (stage) {
-          stage.removeAttribute('tabindex');
-          stage.removeAttribute('aria-label');
-        }
-        cards.forEach((card) => {
-          card.removeAttribute('role');
-          card.removeAttribute('aria-roledescription');
-          card.removeAttribute('aria-label');
-        });
-      }
-    };
-
-    const startNudge = () => {
-      if (nudged || prefersReduce() || hintGone || mode !== 'stack' || drag || busy) return;
-      nudged = true;
-      const card = cards[current];
-      if (!card) return;
-      enableTransitions();
-      card.style.setProperty('--card-t', 'translateX(-22px) rotate(-5deg)');
-      wait(380).then(() => {
-        if (mode === 'stack' && !drag) applyLayout();
-      });
-    };
-
-    const armNudge = () => {
-      if (nudgeIo) {
-        nudgeIo.disconnect();
-        nudgeIo = null;
-      }
-      if (prefersReduce() || nudged || !stage) return;
-      nudgeIo = new IntersectionObserver((entries) => {
-        const e = entries[0];
-        if (e && e.isIntersecting && e.intersectionRatio >= 0.4) {
-          startNudge();
-          if (nudgeIo) {
-            nudgeIo.disconnect();
-            nudgeIo = null;
-          }
-        }
-      }, { threshold: [0.4, 0.6] });
-      nudgeIo.observe(stage);
-    };
-
-    const leavePinned = () => {
-      if (pinnedBound) {
-        window.removeEventListener('scroll', onWinScroll);
-        pinnedBound = false;
-      }
-    };
-
-    const leaveStack = () => {
-      if (stackBound && stage) {
-        stage.removeEventListener('pointerdown', onPointerDown);
-        stage.removeEventListener('pointermove', onPointerMove);
-        stage.removeEventListener('pointerup', onPointerUp);
-        stage.removeEventListener('pointercancel', onPointerCancel);
-        stage.removeEventListener('keydown', onStageKey);
-        stackBound = false;
-      }
-      if (nudgeIo) {
-        nudgeIo.disconnect();
-        nudgeIo = null;
-      }
-      drag = null;
-      busy = false;
-      deckRoot.classList.remove('is-dragging', 'is-stack');
-      setStackA11y(false);
-    };
-
-    const enterPinned = () => {
-      deckRoot.classList.add('is-js');
-      deckRoot.classList.remove('is-static', 'is-stack', 'is-dragging');
-      setStackA11y(false);
-      if (!pinnedBound) {
-        window.addEventListener('scroll', onWinScroll, { passive: true });
-        pinnedBound = true;
-      }
-      renderPinned();
-    };
-
-    const enterStack = () => {
-      deckRoot.classList.add('is-js', 'is-stack');
-      deckRoot.classList.remove('is-static', 'is-dragging');
-      clearCardVars();
-      setStackA11y(true);
-      setCurrent(current);
-      applyLayout();
-      if (stage && !stackBound) {
-        stage.addEventListener('pointerdown', onPointerDown);
-        stage.addEventListener('pointermove', onPointerMove, { passive: false });
-        stage.addEventListener('pointerup', onPointerUp);
-        stage.addEventListener('pointercancel', onPointerCancel);
-        stage.addEventListener('keydown', onStageKey);
-        stackBound = true;
-      }
-      armNudge();
-    };
-
-    const enterStatic = () => {
-      deckRoot.classList.add('is-static');
-      deckRoot.classList.remove('is-js', 'is-stack', 'is-dragging');
-      clearCardVars();
-      setStackA11y(false);
-    };
-
-    const armDeck = () => {
-      const next = prefersReduce() ? 'static' : 'pinned';
-      if (next === mode) {
-        if (mode === 'pinned') renderPinned();
-        return;
-      }
-      if (mode === 'pinned') leavePinned();
-      if (mode === 'stack') leaveStack();
-      mode = next;
-      if (mode === 'pinned') enterPinned();
-      else enterStatic();
-    };
-
-    dots.forEach((d) => {
-      d.addEventListener('click', () => {
-        const i = parseInt(d.getAttribute('data-lp-deck-dot'), 10) - 1;
-        if (Number.isNaN(i)) return;
-        goTo(i);
-      });
-    });
-    if (prevBtn) prevBtn.addEventListener('click', () => goTo(current - 1));
-    if (nextBtn) nextBtn.addEventListener('click', () => goTo(current + 1));
-
-    armDeck();
-    if (typeof mqReduce.addEventListener === 'function') mqReduce.addEventListener('change', armDeck);
-    window.addEventListener('resize', () => {
-      if (mode === 'pinned') onWinScroll();
-    }, { passive: true });
-  }
 
 
-
-
-  // Mobile sticky download bar: show after the hero leaves, hide near the closing CTA/footer.
+  // Mobile sticky download bar: show after the hero leaves, hide near the closing CTA.
   const stickyBar = document.querySelector('[data-lp-sticky-download]');
   const heroSection = document.querySelector('#top');
   const closeSection = document.querySelector('#contact') || document.querySelector('.lp-footer');
-  const pricingSection = document.querySelector('#pricing');
-  const otherDownloads = [...document.querySelectorAll('[data-lp-download]')];
   if (stickyBar && heroSection && 'IntersectionObserver' in window) {
     const mqSticky = window.matchMedia('(max-width: 899px)');
     const isVisible = (el, pad) => {
@@ -816,9 +350,7 @@
     const syncSticky = () => {
       const heroInView = isVisible(heroSection, 32);
       const closeInView = isVisible(closeSection, 48);
-      const pricingInView = isVisible(pricingSection, 24);
-      const otherDownloadVisible = otherDownloads.some((el) => isVisible(el, 0));
-      const show = mqSticky.matches && !heroInView && !closeInView && !pricingInView && !otherDownloadVisible;
+      const show = mqSticky.matches && !heroInView && !closeInView;
       stickyBar.classList.toggle('is-visible', show);
       stickyBar.setAttribute('aria-hidden', show ? 'false' : 'true');
       if (show) stickyBar.removeAttribute('inert');
@@ -827,111 +359,10 @@
     const io = new IntersectionObserver(() => { syncSticky(); }, { threshold: 0, rootMargin: '80px 0px 0px 0px' });
     io.observe(heroSection);
     if (closeSection) io.observe(closeSection);
-    if (pricingSection) io.observe(pricingSection);
-    otherDownloads.forEach((el) => io.observe(el));
     window.addEventListener('scroll', syncSticky, { passive: true });
     window.addEventListener('resize', syncSticky);
     if (typeof mqSticky.addEventListener === 'function') mqSticky.addEventListener('change', syncSticky);
     syncSticky();
-  }
-
-  // Hero H1 accent: rotate “No more …” phrases (paused off-screen / hidden / slow update).
-  const rotateRoot = document.querySelector('[data-lp-rotate]');
-  if (rotateRoot) {
-    const viewport = rotateRoot.querySelector('[data-lp-rotate-viewport]');
-    const items = [...rotateRoot.querySelectorAll('.lp-hero__rotate-item')];
-    const mqSlow = window.matchMedia('(update: slow)');
-    let sizeRaf = 0;
-    const sizeViewport = () => {
-      if (!viewport || !items.length) return;
-      let max = 0;
-      for (let i = 0; i < items.length; i++) {
-        max = Math.max(max, items[i].offsetHeight);
-      }
-      if (max > 0) {
-        if (viewport.style.minHeight !== max + 'px') {
-          viewport.style.minHeight = max + 'px';
-        }
-        // Lock items to absolute so later ticks only change opacity/transform (no layout).
-        viewport.classList.add('is-sized');
-      }
-    };
-    const scheduleSize = () => {
-      if (sizeRaf) return;
-      sizeRaf = requestAnimationFrame(() => {
-        sizeRaf = 0;
-        sizeViewport();
-      });
-    };
-    // Defer measure to next frame to avoid forced reflow during parse/defer boot.
-    scheduleSize();
-    if (typeof ResizeObserver !== 'undefined' && viewport) {
-      const ro = new ResizeObserver(scheduleSize);
-      ro.observe(viewport);
-    } else {
-      window.addEventListener('resize', scheduleSize, { passive: true });
-    }
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(scheduleSize).catch(() => {});
-    }
-
-    if (!reduce && !mqSlow.matches && items.length > 1) {
-      let index = items.findIndex((el) => el.classList.contains('is-active'));
-      if (index < 0) index = 0;
-      let timer = 0;
-      let exitTimer = 0;
-      let inView = false;
-      const INTERVAL_MS = 3500;
-      const clearTimer = () => {
-        if (timer) {
-          clearInterval(timer);
-          timer = 0;
-        }
-      };
-      const clearExit = () => {
-        if (exitTimer) {
-          clearTimeout(exitTimer);
-          exitTimer = 0;
-        }
-      };
-      const tick = () => {
-        const current = items[index];
-        const next = (index + 1) % items.length;
-        clearExit();
-        current.classList.remove('is-active');
-        current.classList.add('is-exit');
-        items[next].classList.add('is-active');
-        exitTimer = window.setTimeout(() => {
-          current.classList.remove('is-exit');
-          exitTimer = 0;
-        }, 300);
-        index = next;
-      };
-      const sync = () => {
-        clearTimer();
-        if (inView && !document.hidden && !mqSlow.matches) {
-          timer = window.setInterval(tick, INTERVAL_MS);
-        }
-      };
-      const hero = document.getElementById('top') || rotateRoot;
-      if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver(
-          (entries) => {
-            inView = entries.some((e) => e.isIntersecting);
-            sync();
-          },
-          { threshold: 0.15 }
-        );
-        io.observe(hero);
-      } else {
-        inView = true;
-        sync();
-      }
-      document.addEventListener('visibilitychange', sync);
-      if (typeof mqSlow.addEventListener === 'function') {
-        mqSlow.addEventListener('change', sync);
-      }
-    }
   }
 
 })();

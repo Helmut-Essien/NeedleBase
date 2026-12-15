@@ -12,6 +12,7 @@ using NeedleBase.Domain.Enums;
 using NeedleBase.Infrastructure.Auth;
 using NeedleBase.Application.Customers;
 using NeedleBase.Application.Orders;
+using NeedleBase.Application.Production;
 using NeedleBase.Infrastructure.Health;
 using NeedleBase.Infrastructure.Identity;
 using NeedleBase.Infrastructure.Persistence;
@@ -29,12 +30,15 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IStaffService, NeedleBase.Infrastructure.Staff.StaffService>();
+        services.AddScoped<NeedleBase.Application.Staff.IStaffTeamOverviewService, NeedleBase.Application.Staff.StaffTeamOverviewService>();
         services.AddSingleton<LoginThrottle>();
         services.AddSingleton<ResetRequestIpCap>();
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<ICustomerImportService, CustomerImportService>();
         services.AddScoped<IMeasurementService, MeasurementService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IBulkOrderService, BulkOrderService>();
         services.AddScoped<NeedleBase.Application.Dashboard.IDashboardService, NeedleBase.Application.Dashboard.DashboardService>();
         services.AddScoped<NeedleBase.Application.Payments.IPaymentService, NeedleBase.Application.Payments.PaymentService>();
         services.AddScoped<NeedleBase.Application.Owed.IOwedService, NeedleBase.Application.Owed.OwedService>();
@@ -84,6 +88,9 @@ public static class DependencyInjection
         services.AddScoped<Licensing.LicenseService>();
         services.AddScoped<Licensing.BusinessExportService>();
         services.AddScoped<Reports.MonthlyReportService>();
+        services.AddScoped<Reports.RangeReportService>();
+        services.AddScoped<IProductionService, ProductionService>();
+        services.AddScoped<IShopDisplayService, ShopDisplayService>();
         services.AddHostedService<Licensing.LicenseRecheckWorker>();
 
         var connectionString = DatabaseConnection.Build(configuration);

@@ -39,38 +39,98 @@ public class LandingPageTests : IClassFixture<LandingPageTests.Factory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("Every customer's measurements, on your phone.", html);
-        Assert.Contains("No more flipping through old books.", html);
-        Assert.Contains("NeedleBase for tailors and fashion workshops in Ghana", html);
-        Assert.Contains("Works even when there's no data.", html);
+        // Hero
+        Assert.Contains("lp-hero__brand", html);
+        Assert.Contains(">NeedleBase</span>", html);
+        Assert.Contains("Tailoring shop software for Ghana and West Africa", html);
+        Assert.Contains("Keep customers, measurements, orders and payments on your phone", html);
+        Assert.Contains("even when there's no data.", html);
+        Assert.Contains("NeedleBase is tailoring shop software for Ghana and West Africa", html);
         Assert.DoesNotContain("no sign-up form", html);
+        Assert.DoesNotContain("No more flipping through old books.", html);
+        Assert.DoesNotContain("data-lp-rotate", html);
         Assert.Contains("Have staff? Paid plans on WhatsApp", html);
         Assert.Contains("Android · Made in Ghana · No card needed", html);
         Assert.DoesNotContain("Free · Android · No card needed", html);
-        Assert.Contains("Sample of the NeedleBase phone app.", html);
+        Assert.Contains("data-lp-hero-item", html);
+        Assert.Contains("lp-hero__thread", html);
+        Assert.Contains("lp-hero__thread-path", html);
+        Assert.Contains("lp-hero__thread-needle", html);
+        Assert.Contains("lp-hero__ambient", html);
+
+        using var cssResponse = await _anon.GetAsync("/css/landing.css");
+        Assert.Equal(HttpStatusCode.OK, cssResponse.StatusCode);
+        var css = await cssResponse.Content.ReadAsStringAsync();
+        Assert.Contains("lp-hero-brand-in", css);
+        Assert.Contains("@media (prefers-reduced-motion: reduce)", css);
+        // Invalid value — browsers never match it, so hero motion would never run.
+        Assert.DoesNotContain("@media (prefers-reduced-motion: no)", css);
+        // Scroll reveal: below-fold blocks stay opacity 0 until .is-in.
+        Assert.Contains("html.lp-reveal-ready [data-lp-reveal]", css);
+        Assert.Contains("opacity: 0;", css);
+        Assert.Contains("lp-glance__inner\" data-lp-reveal", html);
+        Assert.Contains("See the NeedleBase app", html);
+        Assert.Contains("Sample of the app's home screen", html);
         Assert.Contains("data-lp-sticky-download", html);
-        Assert.Contains("NeedleBase for tailors in Ghana", html);
         Assert.Contains("href=\"#lp-drawer\"", html);
         Assert.Contains("lp-drawer__close", html);
         Assert.Contains("data-lp-drawer-outside", html);
+
+        // LCP hero: one picture, art-directed sources, not lazy
         var lcpHeroStart = html.IndexOf("lp-hero", StringComparison.Ordinal);
         var glanceStart = html.IndexOf("lp-glance", StringComparison.Ordinal);
         Assert.True(lcpHeroStart >= 0 && glanceStart > lcpHeroStart);
         var lcpHeroHtml = html.Substring(lcpHeroStart, glanceStart - lcpHeroStart);
         Assert.Contains("fetchpriority=\"high\"", lcpHeroHtml);
         Assert.Contains("contact-kumasi", lcpHeroHtml);
-        Assert.DoesNotContain("loading=\"lazy\"", lcpHeroHtml.Substring(0, lcpHeroHtml.IndexOf("lp-hero__media--desk", StringComparison.Ordinal)));
+        Assert.Contains("hero-takoradi", lcpHeroHtml);
+        Assert.Contains("media=\"(max-width: 899px)\"", lcpHeroHtml);
+        Assert.Contains("media=\"(min-width: 900px)\"", lcpHeroHtml);
+        Assert.DoesNotContain("loading=\"lazy\"", lcpHeroHtml);
+        Assert.DoesNotContain("lp-hero__media--desk", lcpHeroHtml);
+        Assert.DoesNotContain("lp-hero__device", lcpHeroHtml);
         Assert.Contains("aria-label=\"Menu\"", html);
         Assert.Contains("Download the free app", html);
         Assert.Contains("Have staff? Get a paid plan on WhatsApp", html);
-        Assert.Contains("Start free on your phone.", html);
-        Assert.DoesNotContain("Stop chasing notebooks.", html);
-        Assert.DoesNotContain("Get set up for my workshop", html);
-        Assert.Contains("The headaches of a busy fashion workshop", html);
-        Assert.DoesNotContain("sewing shops", html);
+        Assert.Contains("Start free on Android.", html);
+
+        // Nav IA
+        Assert.Contains("href=\"#features\"", html);
+        Assert.Contains(">Features<", html);
+        Assert.Contains(">Get started<", html);
+        Assert.DoesNotContain(">How it works<", html);
+
+        // Removed sections
+        Assert.DoesNotContain("id=\"benefits\"", html);
+        Assert.DoesNotContain("data-lp-deck", html);
+        Assert.DoesNotContain("lp-promises", html);
+        Assert.DoesNotContain("Works with no data", html);
+        Assert.DoesNotContain("id=\"demo\"", html);
+        Assert.DoesNotContain("See an order", html);
+        Assert.DoesNotContain("The headaches of a busy fashion workshop", html);
+
+        // Problems + features
+        Assert.Contains("Why fashion workshops switch from notebooks", html);
+        Assert.Contains("id=\"features\"", html);
+        Assert.Contains("What NeedleBase does in your workshop", html);
+        Assert.Contains("Know every order's stage", html);
+        Assert.Contains("Measurements stay with the customer", html);
+        Assert.Contains("Clear money on each job", html);
+        Assert.Contains("Works when data drops", html);
+        Assert.Contains("Saved on this phone — no internet just now", html);
+        Assert.DoesNotContain("Generated photograph", html);
+        Assert.Equal(4, Regex.Matches(html, "<article class=\"lp-feature").Count);
+
+        // How
+        Assert.Contains("Get started with NeedleBase", html);
+        Assert.Contains("Download the free Android app", html);
+        Assert.Contains("Add customers and orders", html);
+        Assert.Contains("Upgrade when you need staff", html);
+        Assert.Contains("Sample computer screen · paid plans", html);
+
         Assert.Contains("Who is NeedleBase for?", html);
+        Assert.Contains("Common questions about NeedleBase", html);
         Assert.Contains("Tailoring shop software for Ghana", html);
-        Assert.Contains("How it works", html);
         Assert.Contains("<html lang=\"en-GH\">", html);
         Assert.Contains("Tailoring shop software for Ghana &amp; West Africa", html);
         Assert.Contains("<title>", html);
@@ -90,12 +150,12 @@ public class LandingPageTests : IClassFixture<LandingPageTests.Factory>
         Assert.DoesNotContain("needlebase-mark-on-dark", html);
         Assert.Contains("Account/Register", html);
         Assert.Contains("href=\"/download\"", html);
-        Assert.Contains("Your workshop at a glance", html);
-        Assert.Contains("Sample of the app's home screen", html);
-        Assert.Contains("A tailor in Kumasi, Ghana, sewing at a machine.", html);
-        Assert.Contains("Traditional kente weaving in Accra, Ghana.", html);
+        Assert.Contains("A seamstress sewing in a roadside fashion workshop in Takoradi, Ghana.", html);
+        Assert.Contains("A tailor in Kumasi, Ghana, sewing on a machine with ankara fabric at hand.", html);
+        Assert.Contains("A craftsman weaving kente cloth on a traditional loom in Accra, Ghana.", html);
         Assert.Contains("viewport-fit=cover", html);
         Assert.DoesNotContain("nb-sidebar", html);
+        Assert.DoesNotContain("sewing shops", html);
 
         // Sales CTAs: WhatsApp + email
         Assert.Contains("wa.me/233500785153", html);
@@ -118,21 +178,25 @@ public class LandingPageTests : IClassFixture<LandingPageTests.Factory>
         var hero = html[heroStart..heroEnd];
         Assert.Contains("Download the free app", hero);
         Assert.Contains("Have staff? Get a paid plan on WhatsApp", hero);
-        Assert.Contains("Every customer's measurements, on your phone.", hero);
+        Assert.Contains("lp-hero__brand", hero);
+        Assert.Contains("Tailoring shop software for Ghana and West Africa", hero);
         Assert.DoesNotContain("Get NeedleBase on WhatsApp", hero);
         Assert.DoesNotContain("Already have a key?", hero);
         Assert.DoesNotContain("licence key", hero);
         Assert.DoesNotContain("Account/Register", hero);
         Assert.Single(Regex.Matches(hero, "lp-btn--primary"));
 
-        // Footer: no logo image; contact + pricing
+        // Footer
         var footerStart = html.LastIndexOf("<footer", StringComparison.Ordinal);
         var footerEnd = html.IndexOf("</footer>", footerStart >= 0 ? footerStart : 0, StringComparison.Ordinal);
         Assert.True(footerStart >= 0 && footerEnd > footerStart, "footer missing");
         var footer = html[footerStart..(footerEnd + "</footer>".Length)];
         Assert.Contains("NeedleBase by HelmutCode Solutions", footer);
+        Assert.Contains("Made in Ghana", footer);
         Assert.Contains("Pricing", footer);
         Assert.Contains("Contact", footer);
+        Assert.Contains("Features", footer);
+        Assert.Contains("Get started", footer);
         Assert.Contains("WhatsApp", footer);
         Assert.Contains("mailto:helmutessien@gmail.com", footer);
         Assert.Contains("Help", footer);
@@ -148,14 +212,19 @@ public class LandingPageTests : IClassFixture<LandingPageTests.Factory>
         Assert.DoesNotContain("offline-first", html);
         Assert.DoesNotContain("free trial", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Most shops choose this", html);
+        Assert.Contains("Recommended for busy workshops", html);
+        Assert.Contains("lp-bill-label", html);
+        Assert.Contains(">Billing<", html);
+        Assert.Contains("lp-pain__icon", html);
         Assert.DoesNotContain("id=\"proof\"", html);
         Assert.Contains("subject=", html);
         Assert.Contains("Choose Starter", html);
         Assert.Contains("Choose Workshop", html);
         Assert.Contains("Choose Production", html);
-        Assert.Contains("Download the free app", html);
         Assert.Contains("Prices exclude VAT", html);
         Assert.Contains("To start a paid plan, message us on WhatsApp or email and we will send a licence key", html);
+        Assert.Contains("We never take a cut of your payments.", html);
+        Assert.Contains("NeedleBase plans in Ghana cedis", html);
         Assert.Contains("GH₵0", html);
         Assert.Contains("GH₵50", html);
         Assert.Contains("GH₵150", html);
@@ -187,16 +256,14 @@ public class LandingPageTests : IClassFixture<LandingPageTests.Factory>
         Assert.DoesNotContain("(coming soon)", html);
         Assert.Contains("12 months for the price of 10", html);
         Assert.Contains("Every 3 months", html);
-        Assert.Contains("Monthly, every 3 months or yearly.", html);
         Assert.DoesNotContain("Quarterly", html);
         Assert.DoesNotContain(">Download the app<", html);
         Assert.DoesNotContain("Download app<", html);
         Assert.DoesNotContain("On one phone", html);
         Assert.Contains("−2 months", html);
         Assert.Contains("Save two months", html);
-        Assert.Contains("Tailoring shop software for Ghana and West Africa", html);
         Assert.Contains("How do I get started?", html);
-        Assert.Contains("Download the free app and use it on your phone straight away", html);
+        Assert.Contains("Download the free Android app and use it straight away", html);
         Assert.Contains("What can't I do on Free?", html);
         Assert.Contains("deleting one doesn't give the space back", html);
         Assert.Contains("NeedleBase doesn't keep a copy", html);
@@ -209,37 +276,31 @@ public class LandingPageTests : IClassFixture<LandingPageTests.Factory>
         Assert.DoesNotContain("149", html);
         Assert.DoesNotContain("349", html);
         Assert.DoesNotContain("649", html);
-        Assert.Contains("The headaches of a busy fashion workshop", html);
-        Assert.Contains("How to get started", html);
-        Assert.Contains("Add your customers and orders", html);
-        Assert.Contains("Ready for staff or a computer?", html);
-        Assert.Contains("Ready to put your next order in one place?", html);
-        Assert.Contains("See an order", html);
-        Assert.Contains("Sample order", html);
-        Assert.Contains("Kofi, tailor", html);
-        Assert.Contains("Works with no data", html);
-        Assert.Contains("No hidden fees", html);
-        Assert.Contains("Pay your way", html);
         Assert.Contains("Made in Ghana by HelmutCode Solutions.", html);
         Assert.Contains("Photos and sample orders are for illustration.", html);
+        Assert.Contains("Start NeedleBase on your phone today", html);
         Assert.DoesNotContain("Get NeedleBase on WhatsApp", html);
         Assert.DoesNotContain("Sample prices", html);
         Assert.DoesNotContain("Message us for a licence key", html);
         Assert.DoesNotContain("MoMo", html);
-
-        // Benefits deck: four cards, HUD, scroll-deal hint (behaviour is CSS/JS).
-        Assert.Contains("id=\"benefits\"", html);
-        Assert.Contains("One place for the work that fills your day", html);
-        Assert.Contains("data-lp-deck-stage", html);
-        Assert.Contains("data-lp-deck-dot", html);
-        Assert.Contains("data-lp-deck-pos", html);
-        Assert.Contains("Scroll to deal the next card", html);
-        Assert.DoesNotContain("swipe on a phone", html);
-        Assert.Contains("data-lp-deck-hint", html);
-        Assert.Contains(">Scroll<", html);
-        Assert.Contains("Previous card", html);
-        Assert.Contains("Next card", html);
-        Assert.Equal(4, Regex.Matches(html, "data-lp-deck-card").Count);
+        Assert.Contains("Message us on WhatsApp", html);
+        // FAQ intro: text links only — no primary Download button competing with Contact.
+        var faqStart = html.IndexOf("id=\"faq\"", StringComparison.Ordinal);
+        var contactStart = html.IndexOf("id=\"contact\"", faqStart >= 0 ? faqStart : 0, StringComparison.Ordinal);
+        Assert.True(faqStart >= 0 && contactStart > faqStart, "faq/contact bounds");
+        var faq = html[faqStart..contactStart];
+        Assert.DoesNotContain("lp-btn--primary", faq);
+        Assert.Contains("Message us on WhatsApp", faq);
+        Assert.Contains("Download the free app", faq);
+        // Contact uses Kumasi photo at all sizes — not the kente band.
+        var contactEnd = html.IndexOf("lp-illustrate", contactStart, StringComparison.Ordinal);
+        Assert.True(contactEnd > contactStart, "contact end");
+        var contact = html[contactStart..contactEnd];
+        Assert.Contains("contact-kumasi", contact);
+        Assert.DoesNotContain("band-kente", contact);
+        Assert.Contains("or chat with us on WhatsApp", contact);
+        Assert.Contains("lp-cta__alt", contact);
+        Assert.DoesNotContain("lp-btn--ghost", contact);
     }
 
     [Fact]

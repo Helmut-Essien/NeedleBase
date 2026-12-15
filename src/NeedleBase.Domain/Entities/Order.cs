@@ -23,6 +23,19 @@ public class Order : Entity, IBusinessScoped
     public string? AssignedToUserId { get; private set; }
 
     /// <summary>
+    /// When status last became Ready (server-set). Cleared if moved earlier or cancelled; set again when Ready again.
+    /// </summary>
+    public DateTimeOffset? ReadyAtUtc { get; private set; }
+
+    /// <summary>When status became Collected (server-set). Cleared if cancelled or moved earlier than Ready.</summary>
+    public DateTimeOffset? CollectedAtUtc { get; private set; }
+
+    /// <summary>
+    /// Assignee at the moment status became Ready (who did the work). Cleared with <see cref="ReadyAtUtc"/>.
+    /// </summary>
+    public string? ReadyByUserId { get; private set; }
+
+    /// <summary>
     /// Calendar day a due-date email was already queued for (server-only). Cleared when <see cref="DueDate"/> changes.
     /// </summary>
     public DateOnly? DueEmailSentForDate { get; private set; }
@@ -142,8 +155,49 @@ public class Order : Entity, IBusinessScoped
                 $"Cannot change status of a {Status.ToLowerInvariant()} order.");
         }
 
+        var previous = Status;
         Status = status;
         DateModifiedUtc = utcNow;
+        ApplyCompletionTimes(previous, status, utcNow);
+    }
+
+    private void ApplyCompletionTimes(string previous, string next, DateTimeOffset utcNow)
+    {
+        if (next == OrderStatus.Cancelled)
+        {
+            ClearCompletionTimes();
+            return;
+        }
+
+        if (next == OrderStatus.Ready && previous != OrderStatus.Ready)
+        {
+            ReadyAtUtc = utcNow;
+            ReadyByUserId = AssignedToUserId;
+            CollectedAtUtc = null;
+            return;
+        }
+
+        if (next == OrderStatus.Collected && previous != OrderStatus.Collected)
+        {
+            CollectedAtUtc = utcNow;
+            return;
+        }
+
+        if (IsBeforeReady(next))
+        {
+            ClearCompletionTimes();
+        }
+    }
+
+    /// <summary>True for New…Fitting (before Ready in the production flow).</summary>
+    private static bool IsBeforeReady(string status) =>
+        status is OrderStatus.New or OrderStatus.Cutting or OrderStatus.Sewing or OrderStatus.Fitting;
+
+    private void ClearCompletionTimes()
+    {
+        ReadyAtUtc = null;
+        CollectedAtUtc = null;
+        ReadyByUserId = null;
     }
 
     public bool IsOverdue(DateOnly today) => OrderStatus.IsOverdue(Status, DueDate, today);

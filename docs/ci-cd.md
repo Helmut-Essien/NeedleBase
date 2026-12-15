@@ -63,9 +63,10 @@ Same shape as AssetTag's `main.yml`: one database, one secret for it, and nothin
 | `MONSTER_USER` / `MONSTER_PASSWORD` | production | Web Deploy login of the site. No commas or double quotes (msdeploy can't parse them). |
 | `JWT_SECURITY_KEY` | production, optional | ≥ 32 random characters. Unset = derived from the database secret (stable; changing the DB password signs everyone out once). |
 | `PLATFORM_INTEGRATION_KEY` | production, optional | Platform licensing key; with the `PLATFORM_BASE_URL` variable turns licence keys on. Unset = shops register without a key (warning in the run). |
+| `EMAIL_HOST` / `EMAIL_USERNAME` / `EMAIL_PASSWORD` | repo or production, optional, all or none | SMTP for Forgot password, staff invites and plan/customer emails. The deploy job reads `secrets.EMAIL_*` (repository secrets work; environment secrets on `production` also work). Gmail: host `smtp.gmail.com`, username = the Gmail address, password = a 16-character [App Password](https://support.google.com/mail/answer/185833) (not the Gmail login). Unset = Forgot password stays hidden (warning in the run). Half-set = deploy fails. |
 | `PLAY_SERVICE_ACCOUNT_JSON` | play-store | Play Console service-account JSON (later) |
 
-The deploy masks every value it writes. Optional extras (email, WhatsApp, proxies) are not wired: the deploy
+The deploy masks every value it writes. WhatsApp and proxy addresses are not wired: the deploy
 replaces the site `web.config`, so add them to the workflow step *Write server settings* if you need them
 ([production-config.md](production-config.md)).
 
@@ -79,6 +80,8 @@ replaces the site `web.config`, so add them to the workflow step *Write server s
 | `VERSION_CODE_OFFSET` | 0 | Added to the run number for the Android versionCode. |
 | `ANDROID_MIN_SUPPORTED_VERSION_CODE` | 0 | Builds below this versionCode must update. |
 | `PLATFORM_BASE_URL` / `PLATFORM_TOKEN_ISSUER` | unset | Optional, with `PLATFORM_INTEGRATION_KEY`. |
+| `EMAIL_PORT` | `587` | SMTP port when email secrets are set. |
+| `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` | unset | Optional From (defaults to the SMTP username / `NeedleBase`). |
 | `PLAY_UPLOAD_ENABLED` | off | `true` = also build the AAB and upload it to Play. |
 | `PLAY_TRACK` / `PLAY_RELEASE_STATUS` | `internal` / `completed` | Play upload options. |
 

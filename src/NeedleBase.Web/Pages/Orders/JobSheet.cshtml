@@ -1,0 +1,63 @@
+@page "{id}"
+@model NeedleBase.Web.Pages.Orders.JobSheetModel
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = Model.Sheet is null ? "Job sheet" : "Job sheet · Order #" + Model.Sheet.DisplayRef;
+}
+<a class="nb-back nb-no-print" asp-page="/Orders/Index"><span aria-hidden="true">←</span> Orders</a>
+
+@if (Model.NeedsUpgrade)
+{
+    <h1 class="nb-page-title">Job sheet</h1>
+    <partial name="_ShowUpsell" model="UpsellModel.Production(User.Role())" />
+}
+else
+{
+    <partial name="_PageState" model="Model" />
+    @if (Model.Sheet is { } sheet)
+    {
+        <article class="nb-job">
+            <div class="d-flex flex-wrap gap-2 mb-3 nb-no-print">
+                <button type="button" class="btn btn-sm nb-btn-primary" data-nb-print>Print</button>
+                <a class="btn btn-sm nb-btn-outline" asp-page="/Orders/JobSheet" asp-route-id="@sheet.OrderId" asp-page-handler="Pdf">Download PDF</a>
+            </div>
+            <h1 class="nb-page-title">Job sheet · Order #@sheet.DisplayRef</h1>
+            <p>Customer: @sheet.CustomerFirstName</p>
+            @if (sheet.DueDisplay is not null)
+            {
+                <p>@sheet.DueDisplay</p>
+            }
+            @if (sheet.FittingDisplay is not null)
+            {
+                <p>@sheet.FittingDisplay</p>
+            }
+            @if (sheet.OrderNotes is not null)
+            {
+                <h2 class="h6">Order notes</h2>
+                <p>@sheet.OrderNotes</p>
+            }
+            @foreach (var line in sheet.Lines)
+            {
+                <section class="mb-3">
+                    <h2 class="h6">@line.Quantity × @line.Garment</h2>
+                    @if (line.Measurements.Count > 0)
+                    {
+                        <p class="nb-meta">Measurements (@line.Unit)</p>
+                        <ul>
+                            @foreach (var measurement in line.Measurements)
+                            {
+                                <li>@measurement</li>
+                            }
+                        </ul>
+                    }
+                    @if (line.Notes is not null)
+                    {
+                        <p>@line.Notes</p>
+                    }
+                </section>
+            }
+            <h2 class="h6">Notes</h2>
+            <div class="nb-job__notes" aria-label="Notes"></div>
+        </article>
+    }
+}

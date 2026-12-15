@@ -103,8 +103,11 @@ if [ "$MODE" = "emulator" ]; then
         "$EMU" -list-avds 2>/dev/null | while IFS= read -r line; do log "  $line"; done
         fail "AVD '$AVD_NAME' not found. Create it in Android Studio Device Manager, or set NEEDLEBASE_AVD to an existing AVD name."
       fi
-      log "Pinned emulator $EXPECTED_EMU not listed - starting $AVD_NAME in the background (first boot can take several minutes)..."
-      nohup "$EMU" -avd "$AVD_NAME" -no-snapshot-save >>"$LOG_FILE" 2>&1 &
+      log "Pinned emulator $EXPECTED_EMU not listed - starting $AVD_NAME in its own session (first boot can take several minutes)..."
+      # The emulator installs its own SIGHUP handler, so nohup still quits when this
+      # task's terminal session ends and FastDeploy then reports XA0010. setsid moves
+      # it to a new session, same idea as the detached Api in api-mobile-start.sh.
+      setsid "$EMU" -avd "$AVD_NAME" -no-snapshot-save >>"$LOG_FILE" 2>&1 < /dev/null &
       EMU_PID=$!
       sleep 2
       if ! kill -0 "$EMU_PID" 2>/dev/null; then

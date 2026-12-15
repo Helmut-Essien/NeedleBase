@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using NeedleBase.Application.Abstractions;
 using NeedleBase.Application.Common;
 using NeedleBase.Application.Contracts.Expenses;
+using NeedleBase.Application.Documents;
+using NeedleBase.Application.Licensing;
 using NeedleBase.Application.Reports;
 using NeedleBase.Application.Sync;
 using NeedleBase.Domain.Entities;
@@ -38,47 +40,13 @@ public sealed class ExpenseService : IExpenseService
         }
 
         ArgumentNullException.ThrowIfNull(query);
-        var expenses = _db.Expenses.AsNoTracking();
-        var orderId = string.IsNullOrWhiteSpace(query.OrderId) ? null : query.OrderId.Trim();
-        string? monthKey = null;
-        if (orderId is null || !string.IsNullOrWhiteSpace(query.Month))
+        if (TryFilter(query, out var expenses, out var monthKey, out var from, out var to, out var error, out var detail) is false)
         {
-            var today = BusinessTime.Today(_clock.UtcNow);
-            if (!ReportRules.TryResolveMonth(query.Month, today, out var month))
-            {
-                return RecordResult.Fail(RecordError.ExpenseFilterInvalid, "That month isn't available. Pick a month from January 2020 to this month.");
-            }
-
-            var next = month.AddMonths(1);
-            expenses = expenses.Where(e => e.SpentOn >= month && e.SpentOn < next);
-            monthKey = ReportRules.Key(month);
-        }
-
-        if (orderId is not null)
-        {
-            expenses = expenses.Where(e => e.OrderId == orderId);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Category))
-        {
-            var category = query.Category.Trim();
-            if (!ExpenseCategory.IsValid(category))
-            {
-                return RecordResult.Fail(RecordError.ExpenseFilterInvalid, "Pick a category from the list.");
-            }
-
-            expenses = expenses.Where(e => e.Category == category);
+            return RecordResult.Fail(error, detail);
         }
 
         // Totals cover the whole filter; voided expenses never count, even when they're listed.
-        var totals = await expenses.Where(e => !e.IsVoided)
-            .GroupBy(e => e.Category)
-            .Select(g => new { Category = g.Key, Total = g.Sum(e => e.Amount), Count = g.Count() })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var byCategory = totals
-            .OrderByDescending(t => t.Total).ThenBy(t => ExpenseCategory.All.ToList().IndexOf(t.Category))
-            .Select(t => new CategoryTotalDto(t.Category, t.Total, t.Count))
-            .ToList();
+        var byCategory = await CategoryTotalsAsync(expenses, cancellationToken).ConfigureAwait(false);
 
         var listed = query.IncludeVoided ? expenses : expenses.Where(e => !e.IsVoided);
         var (page, pageSize) = PaginatedResponse<ExpenseDto>.Normalize(query.Page, query.PageSize);
@@ -90,12 +58,68 @@ public sealed class ExpenseService : IExpenseService
         var orders = await OrderLabelsAsync(rows.Select(r => r.OrderId), cancellationToken).ConfigureAwait(false);
         var data = rows.Select(r => ToDto(r, orders)).ToList();
 
+        var byMonth = await ByMonthAsync(query, monthKey, from, to, cancellationToken).ConfigureAwait(false);
+
         return new ExpenseListResponse(
             PaginatedResponse<ExpenseDto>.Create(data, totalCount, page, pageSize),
             byCategory.Sum(c => c.Total),
             byCategory.Sum(c => c.Count),
             byCategory,
-            monthKey);
+            monthKey,
+            from,
+            to,
+            byMonth);
+    }
+
+    public async Task<RecordResult<ExpenseCsvExport>> CsvAsync(
+        ExpenseListQuery query, CancellationToken cancellationToken = default, int maxRows = CsvWriter.DefaultMaxRows)
+    {
+        if (await AccessAsync(cancellationToken).ConfigureAwait(false) is { } denied)
+        {
+            return RecordResult.Fail(denied);
+        }
+
+        ArgumentNullException.ThrowIfNull(query);
+        var entitlements = await _plans.GetEntitlementsAsync(EnsureBusiness(), cancellationToken).ConfigureAwait(false);
+        if (!OfficeToolsRules.HasOfficeTools(entitlements))
+        {
+            return RecordResult.Fail(RecordError.OfficeToolsNotAllowed);
+        }
+
+        if (TryFilter(query, out var expenses, out _, out _, out _, out var error, out var detail) is false)
+        {
+            return RecordResult.Fail(error, detail);
+        }
+
+        var listed = query.IncludeVoided ? expenses : expenses.Where(e => !e.IsVoided);
+        var cap = maxRows < 1 ? CsvWriter.DefaultMaxRows : maxRows;
+        var total = await listed.CountAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await listed
+            .OrderByDescending(e => e.SpentOn).ThenByDescending(e => e.CreatedAtUtc).ThenByDescending(e => e.Id)
+            .Take(cap)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var orders = await OrderLabelsAsync(rows.Select(r => r.OrderId), cancellationToken).ConfigureAwait(false);
+        var nameIds = rows.Select(r => r.RecordedByUserId).Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
+        var names = await _db.MemberNamesAsync(nameIds, cancellationToken).ConfigureAwait(false);
+
+        var exportRows = rows.Select(e =>
+        {
+            (string DisplayRef, string CustomerName)? label = e.OrderId is not null && orders.TryGetValue(e.OrderId, out var l) ? l : null;
+            var who = e.RecordedByUserId is { Length: > 0 } id && names.TryGetValue(id, out var n) && n.Length > 0
+                ? n
+                : "Former team member";
+            return new ExpenseCsvRow(
+                e.SpentOn,
+                ExpenseCategory.DisplayName(e.Category),
+                e.Amount,
+                label?.DisplayRef,
+                e.Note,
+                who,
+                e.IsVoided,
+                e.VoidReason);
+        }).ToList();
+
+        return new ExpenseCsvExport(exportRows, TotalCount: total);
     }
 
     public async Task<RecordResult<ExpenseDto>> GetAsync(string id, CancellationToken cancellationToken = default)
@@ -247,6 +271,169 @@ public sealed class ExpenseService : IExpenseService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await ToDtoAsync(entity, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Applies order, category and period (custom from/to wins over month). Order-only with no period lists every month.
+    /// </summary>
+    private bool TryFilter(
+        ExpenseListQuery query,
+        out IQueryable<Expense> expenses,
+        out string? monthKey,
+        out DateOnly? from,
+        out DateOnly? to,
+        out RecordError error,
+        out string? detail)
+    {
+        expenses = _db.Expenses.AsNoTracking();
+        monthKey = null;
+        from = null;
+        to = null;
+        error = RecordError.None;
+        detail = null;
+
+        var orderId = string.IsNullOrWhiteSpace(query.OrderId) ? null : query.OrderId.Trim();
+        var today = BusinessTime.Today(_clock.UtcNow);
+        var hasRange = query.From is not null || query.To is not null;
+
+        if (hasRange)
+        {
+            if (!ReportRules.TryResolveRange(query.From, query.To, today, out var rangeFrom, out var rangeTo))
+            {
+                error = RecordError.ExpenseFilterInvalid;
+                detail = ReportRules.RangeInvalidMessage;
+                return false;
+            }
+
+            expenses = expenses.Where(e => e.SpentOn >= rangeFrom && e.SpentOn <= rangeTo);
+            from = rangeFrom;
+            to = rangeTo;
+        }
+        else if (orderId is null || !string.IsNullOrWhiteSpace(query.Month))
+        {
+            if (!ReportRules.TryResolveMonth(query.Month, today, out var month))
+            {
+                error = RecordError.ExpenseFilterInvalid;
+                detail = "That month isn't available. Pick a month from January 2020 to this month.";
+                return false;
+            }
+
+            var next = month.AddMonths(1);
+            expenses = expenses.Where(e => e.SpentOn >= month && e.SpentOn < next);
+            monthKey = ReportRules.Key(month);
+        }
+
+        if (orderId is not null)
+        {
+            expenses = expenses.Where(e => e.OrderId == orderId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Category))
+        {
+            var category = query.Category.Trim();
+            if (!ExpenseCategory.IsValid(category))
+            {
+                error = RecordError.ExpenseFilterInvalid;
+                detail = "Pick a category from the list.";
+                return false;
+            }
+
+            expenses = expenses.Where(e => e.Category == category);
+        }
+
+        return true;
+    }
+
+    private static async Task<List<CategoryTotalDto>> CategoryTotalsAsync(
+        IQueryable<Expense> expenses, CancellationToken cancellationToken)
+    {
+        var totals = await expenses.Where(e => !e.IsVoided)
+            .GroupBy(e => e.Category)
+            .Select(g => new { Category = g.Key, Total = g.Sum(e => e.Amount), Count = g.Count() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var order = ExpenseCategory.All.ToList();
+        return totals
+            .OrderByDescending(t => t.Total).ThenBy(t => order.IndexOf(t.Category))
+            .Select(t => new CategoryTotalDto(t.Category, t.Total, t.Count))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Spent by month for the expandable section: custom range months (cap 12), else last 12 Accra months
+    /// ending at the selected month (or today for an order-wide list).
+    /// </summary>
+    private async Task<IReadOnlyList<MonthSpendDto>> ByMonthAsync(
+        ExpenseListQuery query,
+        string? monthKey,
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken)
+    {
+        var today = BusinessTime.Today(_clock.UtcNow);
+        DateOnly windowStart;
+        DateOnly windowEnd;
+        if (from is { } f && to is { } t)
+        {
+            windowEnd = t;
+            windowStart = f;
+            if (windowEnd > windowStart.AddMonths(12))
+            {
+                windowStart = ReportRules.FirstOfMonth(windowEnd).AddMonths(-11);
+            }
+        }
+        else
+        {
+            var endMonth = monthKey is { } key && ReportRules.TryResolveMonth(key, today, out var m)
+                ? m
+                : ReportRules.FirstOfMonth(today);
+            windowEnd = endMonth.AddMonths(1).AddDays(-1);
+            if (windowEnd > today)
+            {
+                windowEnd = today;
+            }
+
+            windowStart = endMonth.AddMonths(-11);
+            if (windowStart < ReportRules.EarliestMonth)
+            {
+                windowStart = ReportRules.EarliestMonth;
+            }
+        }
+
+        var orderId = string.IsNullOrWhiteSpace(query.OrderId) ? null : query.OrderId.Trim();
+        var expenses = _db.Expenses.AsNoTracking()
+            .Where(e => !e.IsVoided && e.SpentOn >= windowStart && e.SpentOn <= windowEnd);
+        if (orderId is not null)
+        {
+            expenses = expenses.Where(e => e.OrderId == orderId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Category) && ExpenseCategory.IsValid(query.Category.Trim()))
+        {
+            var category = query.Category.Trim();
+            expenses = expenses.Where(e => e.Category == category);
+        }
+
+        var rows = await expenses
+            .Select(e => new { e.SpentOn, e.Category, e.Amount })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var order = ExpenseCategory.All.ToList();
+        return rows
+            .GroupBy(r => ReportRules.FirstOfMonth(r.SpentOn))
+            .OrderByDescending(g => g.Key)
+            .Select(g =>
+            {
+                var byCat = g.GroupBy(x => x.Category)
+                    .Select(c => new CategoryTotalDto(c.Key, c.Sum(x => x.Amount), c.Count()))
+                    .OrderByDescending(c => c.Total).ThenBy(c => order.IndexOf(c.Category))
+                    .ToList();
+                return new MonthSpendDto(
+                    ReportRules.Key(g.Key),
+                    ReportRules.Label(g.Key),
+                    byCat.Sum(c => c.Total),
+                    byCat);
+            })
+            .ToList();
     }
 
     /// <summary>Null when allowed; otherwise the plan or role error (plan first).</summary>

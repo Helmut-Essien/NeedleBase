@@ -17,10 +17,23 @@ public interface IApplicationDbContext
 
     DbSet<Customer> Customers { get; }
 
+    /// <summary>Spreadsheet uploads (web customers C4). Server-only; not part of sync.</summary>
+    DbSet<CustomerImport> CustomerImports { get; }
+
+    /// <summary>Shop-display links (web-production P6). Server-only; hash only, not synced.</summary>
+    DbSet<DisplayToken> DisplayTokens { get; }
+
     DbSet<MeasurementProfile> MeasurementProfiles { get; }
 
     /// <summary>Read-only use: assignee membership checks (tenant-filtered).</summary>
     DbSet<StaffMembership> StaffMemberships { get; }
+
+    /// <summary>
+    /// Display names for this shop's members (former members included), keyed by user id.
+    /// An assignment to someone who has left still shows their name. Unknown ids are absent.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> MemberNamesAsync(
+        IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default);
 
     DbSet<Order> Orders { get; }
 
@@ -73,6 +86,9 @@ public interface IApplicationDbContext
     /// </summary>
     /// <summary>Inside a transaction: row-locks one order (delete vs. a payment being recorded on it).</summary>
     Task LockOrderAsync(string orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>Inside a transaction: one commit or undo of an import runs at a time.</summary>
+    Task LockCustomerImportAsync(string importId, CancellationToken cancellationToken = default);
 
     Task LockForPaymentAsync(string orderId, string paymentId, CancellationToken cancellationToken = default);
 

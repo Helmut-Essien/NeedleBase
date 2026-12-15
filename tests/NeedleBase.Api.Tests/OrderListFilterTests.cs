@@ -184,6 +184,8 @@ public partial class OrderEndpointTests
     [InlineData("dueTo=2026-02-30")]
     [InlineData("dueFrom=2026-12-10&dueTo=2026-12-03")]
     [InlineData("createdFrom=2026-12-10&createdTo=2026-12-03")]
+    [InlineData("fittingFrom=2026-13-03")]
+    [InlineData("fittingFrom=2026-12-10&fittingTo=2026-12-03")]
     [InlineData("minTotal=600&maxTotal=500")]
     [InlineData("minTotal=-1")]
     [InlineData("maxTotal=-5")]

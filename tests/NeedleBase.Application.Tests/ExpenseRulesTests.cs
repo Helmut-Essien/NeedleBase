@@ -98,6 +98,7 @@ public class ExpenseRulesTests
         Assert.Equal("EXPENSE_INVALID", RecordErrorMessages.Code(RecordError.ExpenseInvalid));
         Assert.Equal("EXPENSE_ORDER_INVALID", RecordErrorMessages.Code(RecordError.ExpenseOrderInvalid));
         Assert.Equal("EXPENSE_FILTER_INVALID", RecordErrorMessages.Code(RecordError.ExpenseFilterInvalid));
+        Assert.Equal("Check the dates, month and category.", RecordErrorMessages.For(RecordError.ExpenseFilterInvalid));
         Assert.Equal("ORDER_HAS_EXPENSES", OrderErrorMessages.HasExpenses);
         Assert.Equal(ExpenseRules.NotAllowedMessage, RecordErrorMessages.For(RecordError.ExpensesNotAllowed));
     }

@@ -17,6 +17,13 @@ public static class DocumentResponses
         return new FileContentResult(bytes, DocumentFiles.PdfContentType) { FileDownloadName = fileName };
     }
 
+    /// <summary>A ZIP download (the accountant pack). Set the truncated header before calling when a file inside was cut.</summary>
+    public static FileContentResult Zip(byte[] bytes, string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        return new FileContentResult(bytes, DocumentFiles.ZipContentType) { FileDownloadName = fileName };
+    }
+
     /// <summary>
     /// Streams a CSV. Pass <paramref name="totalRows"/> when it is known up front: if it is above
     /// <paramref name="maxRows"/>, the <see cref="DocumentFiles.TruncatedHeader"/> header tells the website the file

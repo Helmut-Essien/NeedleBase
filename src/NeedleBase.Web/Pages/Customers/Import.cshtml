@@ -1,0 +1,190 @@
+@page
+@using NeedleBase.Application.Customers
+@model NeedleBase.Web.Pages.Customers.ImportModel
+@{
+    ViewData["Title"] = "Import customers";
+}
+<a class="nb-back nb-no-print" href="/Customers"><span aria-hidden="true">←</span> Back to customers</a>
+<div class="nb-title-row mb-3">
+    <h1 class="nb-page-title mb-0">Import customers</h1>
+</div>
+<partial name="_PageState" model="Model" />
+
+@if (Model.PageError is null)
+{
+    <section class="nb-card" aria-labelledby="import-step">
+        <h2 id="import-step" class="nb-section-title">@Model.StepTitle</h2>
+
+        @if (!string.IsNullOrWhiteSpace(Model.FormError))
+        {
+            <div class="alert alert-danger" role="alert" id="form-error" tabindex="-1">@Model.FormError</div>
+        }
+        else if (Model.IsReadOnly && Model.StepNumber < 4)
+        {
+            <div class="alert alert-warning" role="status">@CustomerImportRules.ReadOnlyPageMessage</div>
+        }
+
+        @if (Model.StepNumber == 1)
+        {
+            @if (Model.CanImport)
+            {
+                <form method="post" enctype="multipart/form-data" asp-page-handler="Upload" novalidate>
+                    <p class="mb-3">@Model.UploadHelp</p>
+                    <div class="mb-3">
+                        <label class="form-label" for="Upload">Spreadsheet</label>
+                        <input class="form-control" type="file" id="Upload" name="Upload" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <button type="submit" class="btn nb-btn-primary" data-nb-once-submit>Continue</button>
+                        <a class="btn nb-btn-outline" asp-page-handler="Template">Download the template</a>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <p class="mb-0"><a asp-page-handler="Template">Download the template</a></p>
+            }
+        }
+        else if (Model.StepNumber == 2 && Model.Preview is { } preview)
+        {
+            <p class="nb-meta mb-3">@preview.FileName · @preview.Stats.RowCount customers</p>
+            @if (Model.CanImport)
+            {
+                <form method="post" asp-page-handler="Match" asp-route-step="match" asp-route-importId="@Model.ImportId" novalidate>
+                    <input type="hidden" name="ImportId" value="@Model.ImportId" />
+                    <div class="mb-3">
+                        <label class="form-label" for="NameColumn">Name</label>
+                        <select class="form-select" id="NameColumn" name="NameColumn" required>
+                            <option value="">Choose a column</option>
+                            @for (var i = 0; i < preview.Columns.Count; i++)
+                            {
+                                <option value="@i" selected="@(Model.NameColumn == i ? "selected" : null)">@preview.Columns[i]</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="PhoneColumn">Phone</label>
+                        <select class="form-select" id="PhoneColumn" name="PhoneColumn" required>
+                            <option value="">Choose a column</option>
+                            @for (var i = 0; i < preview.Columns.Count; i++)
+                            {
+                                <option value="@i" selected="@(Model.PhoneColumn == i ? "selected" : null)">@preview.Columns[i]</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="EmailColumn">Email</label>
+                        <select class="form-select" id="EmailColumn" name="EmailColumn">
+                            <option value="" selected="@(Model.EmailColumn is null ? "selected" : null)">@Model.UnmappedLabel</option>
+                            @for (var i = 0; i < preview.Columns.Count; i++)
+                            {
+                                <option value="@i" selected="@(Model.EmailColumn == i ? "selected" : null)">@preview.Columns[i]</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="NotesColumn">Notes</label>
+                        <select class="form-select" id="NotesColumn" name="NotesColumn">
+                            <option value="" selected="@(Model.NotesColumn is null ? "selected" : null)">@Model.UnmappedLabel</option>
+                            @for (var i = 0; i < preview.Columns.Count; i++)
+                            {
+                                <option value="@i" selected="@(Model.NotesColumn == i ? "selected" : null)">@preview.Columns[i]</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn nb-btn-primary" data-nb-once-submit>Check</button>
+                </form>
+            }
+        }
+        else if (Model.StepNumber == 3 && Model.Check is not null)
+        {
+            <p class="mb-3">@Model.CheckCountsText</p>
+            @if (Model.ProblemRows.Count > 0)
+            {
+                <table class="table nb-table nb-table--cards mb-3" role="table">
+                    <caption class="visually-hidden">Rows with problems</caption>
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th role="columnheader" scope="col">Row</th>
+                            <th role="columnheader" scope="col">Name</th>
+                            <th role="columnheader" scope="col">Phone</th>
+                            <th role="columnheader" scope="col">Problem</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        @foreach (var row in Model.ProblemRows)
+                        {
+                            <tr role="row">
+                                <td role="cell" data-label="Row">@row.Row</td>
+                                <td role="cell" data-label="Name">@row.Name</td>
+                                <td role="cell" data-label="Phone">@row.Phone</td>
+                                <td role="cell" data-label="Problem">@row.Result</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            @if (Model.CanImport)
+            {
+                <form method="post" asp-page-handler="Commit" asp-route-step="check" asp-route-importId="@Model.ImportId" novalidate>
+                    <input type="hidden" name="ImportId" value="@Model.ImportId" />
+                    <fieldset class="mb-3">
+                        <legend class="form-label">Already in NeedleBase</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" id="dup-skip" name="Duplicates" value="@Model.SkipChoice" checked="@(Model.Duplicates != Model.FillChoice ? "checked" : null)" />
+                            <label class="form-check-label" for="dup-skip">@Model.SkipLabel</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" id="dup-fill" name="Duplicates" value="@Model.FillChoice" checked="@(Model.Duplicates == Model.FillChoice ? "checked" : null)" />
+                            <label class="form-check-label" for="dup-fill">@Model.FillLabel</label>
+                        </div>
+                    </fieldset>
+                    <button type="submit" class="btn nb-btn-primary" data-nb-once-submit>Import customers</button>
+                </form>
+            }
+        }
+        else if (Model.StepNumber == 4 && Model.Done is { } done)
+        {
+            @if (Model.Undo is { } undo)
+            {
+                <p class="mb-3">@undo.Summary</p>
+            }
+            else
+            {
+                <p class="mb-3">@done.Summary</p>
+            }
+
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                @if (done.Problems > 0)
+                {
+                    <a class="btn nb-btn-outline" asp-page-handler="Problems" asp-route-importId="@Model.ImportId">Download the problem rows (CSV)</a>
+                }
+                <a class="btn nb-btn-outline" href="/Customers">Back to customers</a>
+            </div>
+
+            @if (Model.Undo is null && done.Added > 0 && Model.CanImport)
+            {
+                @if (Model.ConfirmingUndo)
+                {
+                    <form method="post" asp-page-handler="Undo" asp-route-step="done" asp-route-importId="@Model.ImportId" class="mt-2" novalidate>
+                        <input type="hidden" name="ImportId" value="@Model.ImportId" />
+                        <input type="hidden" name="ConfirmUndo" value="true" />
+                        <p class="mb-3">@Model.UndoConfirmText</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn nb-btn-danger" data-nb-once-submit>Remove them</button>
+                            <a class="btn nb-btn-outline" asp-page="/Customers/Import" asp-route-step="done" asp-route-importId="@Model.ImportId">Keep them</a>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Undo" asp-route-step="done" asp-route-importId="@Model.ImportId" novalidate>
+                        <input type="hidden" name="ImportId" value="@Model.ImportId" />
+                        <input type="hidden" name="ConfirmUndo" value="false" />
+                        <button type="submit" class="btn nb-btn-outline" data-nb-once-submit>Undo this import</button>
+                    </form>
+                }
+            }
+        }
+    </section>
+}

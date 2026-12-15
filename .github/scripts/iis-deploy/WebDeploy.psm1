@@ -149,13 +149,20 @@ function Get-DerivedJwtKey {
 
 # Server settings the deploy writes into the Api package (nothing to set on the MonsterASP panel). Platform licensing
 # is on only when both the Platform URL and key are given; otherwise shops register without a key (Api warns).
+# Email is on only when Host, Username and Password are all set (same all-or-none rule as the Api start-up check).
 function Get-ApiServerEnvironment {
     param(
         [Parameter(Mandatory)][string]$DbConnection,
         [string]$JwtKey = '',
         [string]$PlatformBaseUrl = '',
         [string]$PlatformKey = '',
-        [string]$PlatformIssuer = ''
+        [string]$PlatformIssuer = '',
+        [string]$EmailHost = '',
+        [string]$EmailPort = '',
+        [string]$EmailUsername = '',
+        [string]$EmailPassword = '',
+        [string]$EmailFromAddress = '',
+        [string]$EmailFromName = ''
     )
     $jwt = if ([string]::IsNullOrWhiteSpace($JwtKey)) { Get-DerivedJwtKey -Connection $DbConnection } else { $JwtKey.Trim() }
     if ($jwt.Length -lt 32) { throw 'JWT_SECURITY_KEY must be at least 32 characters.' }
@@ -173,6 +180,33 @@ function Get-ApiServerEnvironment {
         if (-not [string]::IsNullOrWhiteSpace($PlatformIssuer)) { $result['Platform__TokenIssuer'] = $PlatformIssuer.Trim() }
     } else {
         $result['Platform__RequireLicenseKey'] = 'false'
+    }
+    $emailHost = $EmailHost.Trim()
+    $emailUser = $EmailUsername.Trim()
+    # Gmail shows the App Password in groups; SMTP needs the 16 characters with no spaces.
+    $emailPass = ($EmailPassword -replace '\s', '').Trim()
+    $hasHost = -not [string]::IsNullOrWhiteSpace($emailHost)
+    $hasUser = -not [string]::IsNullOrWhiteSpace($emailUser)
+    $hasPass = -not [string]::IsNullOrWhiteSpace($emailPass)
+    if (($hasHost -or $hasUser -or $hasPass) -and -not ($hasHost -and $hasUser -and $hasPass)) {
+        throw 'Set all of EMAIL_HOST, EMAIL_USERNAME and EMAIL_PASSWORD, or none.'
+    }
+    if ($hasHost -and $hasUser -and $hasPass) {
+        # DNS name or IPv4. No scheme, port, path, or userinfo (port is EMAIL_PORT).
+        if ($emailHost -notmatch '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$') {
+            throw 'EMAIL_HOST must be a hostname, e.g. smtp.gmail.com.'
+        }
+        $portText = if ([string]::IsNullOrWhiteSpace($EmailPort)) { '587' } else { $EmailPort.Trim() }
+        $port = 0
+        if (-not [int]::TryParse($portText, [ref]$port) -or $port -le 0 -or $port -ge 65536) {
+            throw 'EMAIL_PORT must be a number between 1 and 65535.'
+        }
+        $result['Email__Host'] = $emailHost
+        $result['Email__Port'] = "$port"
+        $result['Email__Username'] = $emailUser
+        $result['Email__Password'] = $emailPass
+        if (-not [string]::IsNullOrWhiteSpace($EmailFromAddress)) { $result['Email__FromAddress'] = $EmailFromAddress.Trim() }
+        if (-not [string]::IsNullOrWhiteSpace($EmailFromName)) { $result['Email__FromName'] = $EmailFromName.Trim() }
     }
     return $result
 }
@@ -199,7 +233,8 @@ function Get-SiteRootUrl {
 # artifacts never contain a secret. Any other name is refused.
 $script:PackageEnvironmentAllowList = @('Api__BaseUrl', 'FrontendBaseUrl',
     'ConnectionStrings__DefaultConnection', 'JwtSettings__SecurityKey',
-    'Platform__RequireLicenseKey', 'Platform__BaseUrl', 'Platform__IntegrationKey', 'Platform__TokenIssuer')
+    'Platform__RequireLicenseKey', 'Platform__BaseUrl', 'Platform__IntegrationKey', 'Platform__TokenIssuer',
+    'Email__Host', 'Email__Port', 'Email__Username', 'Email__Password', 'Email__FromAddress', 'Email__FromName')
 
 # The settings the site package gets from SITE_URL: the Web calls "api/..." and the Api builds e-mail links relative
 # to the site root, so both values are the root (Web at /, Api at /api in the same process).

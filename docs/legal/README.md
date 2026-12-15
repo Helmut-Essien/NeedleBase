@@ -37,7 +37,9 @@ The Terms include the published plan prices (excluding VAT), a 30-day notice bef
 
 **Correction email (1 December 2026, applied after the user's sign-off):** Privacy (all three copies) now names "a correction email if the workshop voids a payment the customer already had a receipt for" in the email opt-in item, "(or a correction email when a payment that had a receipt email is voided)" in the uses, and "order-status, payment-receipt and payment-correction messages" in the sharing list; Terms (all three copies) third-party list says "order-status, payment-receipt and payment-correction emails". The final legal text should still be reviewed by the user or their lawyer.
 
-**Still pending:** the Play Store privacy form. Free phone-only mode, "Save a copy", paid export, usage meters, upgrading from Free, paid-plan emails, PDF receipts (phone share), customer email channel, profit/monthly reports and expenses are built. Workshop step 7: photos (Cloudflare R2) **not built**.
+**Customer spreadsheet import (8 December 2026, PROPOSED — not applied):** C6 flagged the Privacy/Terms lines for import. They stay **PROPOSED only** until the user signs off. Proposed Privacy: "A workshop can also add customers by uploading a spreadsheet. The workshop must have collected those details fairly and may only upload customers it serves. Uploaded files are deleted from NeedleBase within 7 days." Proposed Terms: "You are responsible for having the right to upload customer details you import." Do not edit the published three copies until sign-off. See [web-customers-plan.md §9](../../.cursor/skills/needlebase-plans/web-customers-plan.md).
+
+**Still pending:** the Play Store privacy form; lawyer review of the import PROPOSED wording (and earlier PROPOSED web-extras lines in web-plan §9). Free phone-only mode, "Save a copy", paid export, usage meters, upgrading from Free, paid-plan emails, PDF receipts (phone share), customer email channel, profit/monthly reports, expenses and web customer import (C1–C6) are built. Workshop step 7: photos (Cloudflare R2) **not built**.
 
 ## Contacts and facts already confirmed
 

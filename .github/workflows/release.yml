@@ -550,7 +550,8 @@ jobs:
       # The Api's server settings go into the site's web.config here (never into the uploaded artifact): one database,
       # so the running app uses PROD_DB_MIGRATION_CONNECTION_STRING too. JWT key: JWT_SECURITY_KEY, or derived from the
       # database secret (stable across deploys). Platform licensing only when PLATFORM_BASE_URL + PLATFORM_INTEGRATION_KEY
-      # are set. Values are masked before anything can print them. Every site deploy needs them (the Api is inside).
+      # are set. Email (Forgot password, invites) only when EMAIL_HOST + EMAIL_USERNAME + EMAIL_PASSWORD are set.
+      # Values are masked before anything can print them. Every site deploy needs them (the Api is inside).
       - name: Write server settings into the site package
         shell: pwsh
         env:
@@ -559,17 +560,28 @@ jobs:
           PLATFORM_INTEGRATION_KEY: ${{ secrets.PLATFORM_INTEGRATION_KEY }}
           PLATFORM_BASE_URL: ${{ vars.PLATFORM_BASE_URL }}
           PLATFORM_TOKEN_ISSUER: ${{ vars.PLATFORM_TOKEN_ISSUER }}
+          EMAIL_HOST: ${{ secrets.EMAIL_HOST }}
+          EMAIL_PORT: ${{ vars.EMAIL_PORT }}
+          EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_FROM_ADDRESS: ${{ vars.EMAIL_FROM_ADDRESS }}
+          EMAIL_FROM_NAME: ${{ vars.EMAIL_FROM_NAME }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:DB_URL)) { throw 'PROD_DB_MIGRATION_CONNECTION_STRING is not set (docs/ci-cd.md).' }
           Import-Module ./.github/scripts/iis-deploy/WebDeploy.psm1
           $vars = Get-ApiServerEnvironment -DbConnection $env:DB_URL -JwtKey $env:JWT_SECURITY_KEY `
-            -PlatformBaseUrl $env:PLATFORM_BASE_URL -PlatformKey $env:PLATFORM_INTEGRATION_KEY -PlatformIssuer $env:PLATFORM_TOKEN_ISSUER
-          foreach ($n in 'ConnectionStrings__DefaultConnection', 'JwtSettings__SecurityKey', 'Platform__IntegrationKey') {
+            -PlatformBaseUrl $env:PLATFORM_BASE_URL -PlatformKey $env:PLATFORM_INTEGRATION_KEY -PlatformIssuer $env:PLATFORM_TOKEN_ISSUER `
+            -EmailHost $env:EMAIL_HOST -EmailPort $env:EMAIL_PORT -EmailUsername $env:EMAIL_USERNAME -EmailPassword $env:EMAIL_PASSWORD `
+            -EmailFromAddress $env:EMAIL_FROM_ADDRESS -EmailFromName $env:EMAIL_FROM_NAME
+          foreach ($n in 'ConnectionStrings__DefaultConnection', 'JwtSettings__SecurityKey', 'Platform__IntegrationKey', 'Email__Password', 'Email__Username') {
             if ($vars.Contains($n)) { Write-Host "::add-mask::$($vars[$n])" }
           }
           Set-PackageEnvironment -Path pkg/site -Variables $vars
           if ($vars['Platform__RequireLicenseKey'] -eq 'false') {
             Write-Host "::warning::PLATFORM_BASE_URL / PLATFORM_INTEGRATION_KEY not set: license keys are off (shops register without one)."
+          }
+          if (-not $vars.Contains('Email__Host')) {
+            Write-Host "::warning::EMAIL_HOST / EMAIL_USERNAME / EMAIL_PASSWORD not set: Forgot password stays hidden."
           }
           Write-Host "Server settings written: $($vars.Keys -join ', ')"
 

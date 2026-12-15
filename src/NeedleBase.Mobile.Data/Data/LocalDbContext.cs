@@ -168,6 +168,9 @@ public sealed class LocalDbContext : DbContext
             e.Property(x => x.Status).HasMaxLength(FieldLimits.OrderStatus).IsRequired();
             e.Property(x => x.AssignedToUserId).HasMaxLength(FieldLimits.AssignedToUserId);
             e.Ignore(x => x.DueEmailSentForDate); // server-only paid due-email watermark
+            e.Ignore(x => x.ReadyAtUtc); // server-set completion times (staff S1); phone ignores
+            e.Ignore(x => x.CollectedAtUtc);
+            e.Ignore(x => x.ReadyByUserId);
             e.Property(x => x.TotalAmount).HasPrecision(18, 2);
             e.Property(x => x.Notes).HasMaxLength(FieldLimits.Notes);
             e.HasIndex(x => x.BusinessId);

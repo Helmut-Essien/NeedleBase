@@ -88,6 +88,82 @@ public class OrderTests
     }
 
     [Fact]
+    public void Order_SetStatus_Ready_SetsCompletionFromAssignee()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        var order = CreateSample();
+        order.Reassign("user-kofi", now);
+
+        order.SetStatus(OrderStatus.Ready, now);
+
+        Assert.Equal(now, order.ReadyAtUtc);
+        Assert.Equal("user-kofi", order.ReadyByUserId);
+        Assert.Null(order.CollectedAtUtc);
+    }
+
+    [Fact]
+    public void Order_SetStatus_Collected_KeepsReadyAndSetsCollected()
+    {
+        var readyAt = new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+        var collectedAt = readyAt.AddHours(2);
+        var order = CreateSample();
+        order.Reassign("user-kofi", readyAt);
+        order.SetStatus(OrderStatus.Ready, readyAt);
+
+        order.SetStatus(OrderStatus.Collected, collectedAt);
+
+        Assert.Equal(readyAt, order.ReadyAtUtc);
+        Assert.Equal("user-kofi", order.ReadyByUserId);
+        Assert.Equal(collectedAt, order.CollectedAtUtc);
+    }
+
+    [Fact]
+    public void Order_SetStatus_BackBeforeReady_ClearsCompletion()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        var order = CreateSample();
+        order.Reassign("user-kofi", now);
+        order.SetStatus(OrderStatus.Ready, now);
+
+        order.SetStatus(OrderStatus.Sewing, now.AddMinutes(5));
+
+        Assert.Null(order.ReadyAtUtc);
+        Assert.Null(order.ReadyByUserId);
+        Assert.Null(order.CollectedAtUtc);
+    }
+
+    [Fact]
+    public void Order_SetStatus_Cancelled_ClearsCompletion()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        var order = CreateSample();
+        order.SetStatus(OrderStatus.Ready, now);
+
+        order.SetStatus(OrderStatus.Cancelled, now.AddMinutes(1));
+
+        Assert.Null(order.ReadyAtUtc);
+        Assert.Null(order.CollectedAtUtc);
+        Assert.Null(order.ReadyByUserId);
+    }
+
+    [Fact]
+    public void Order_SetStatus_ReadyAgain_ResetsReadyStamp()
+    {
+        var first = new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+        var second = first.AddHours(3);
+        var order = CreateSample();
+        order.Reassign("user-kofi", first);
+        order.SetStatus(OrderStatus.Ready, first);
+        order.SetStatus(OrderStatus.Fitting, first.AddMinutes(30));
+        order.Reassign("user-akua", second);
+
+        order.SetStatus(OrderStatus.Ready, second);
+
+        Assert.Equal(second, order.ReadyAtUtc);
+        Assert.Equal("user-akua", order.ReadyByUserId);
+    }
+
+    [Fact]
     public void Order_TotalAmount_IsSumOfLineTotals()
     {
         var id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";

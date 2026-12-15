@@ -34,7 +34,7 @@ Core workflow: Customer → Measurements → Order → Production → Payment �
 | `StaffMembership` | User ↔ Business + Role | UserId, BusinessId, Role (`BusinessRole`), IsActive | **Built** (tenant-filtered) |
 | `Customer` | Client | `Name`, `Phone`, optional `Email`, `Notes`, `PhotoRef`, `CreatedAtUtc`, `DateModifiedUtc` | **Built** (tenant-filtered). Email is contact-only; NeedleBase does not email customers yet. |
 | `MeasurementProfile` | Measurements | CustomerId, `GarmentTemplate`, `Unit`, `FieldsJson`, `Notes`, `MeasuredAtUtc`, `DateModifiedUtc` | **Built** (tenant-filtered) |
-| `Order` / `OrderLine` | Sewing job / garment lines | ref, status, due/fitting dates, assignee, totals; line template, qty, measurement snapshot | **Built** (S3) |
+| `Order` / `OrderLine` | Sewing job / garment lines | ref, status, due/fitting dates, assignee, totals; line template, qty, measurement snapshot; server-set `ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` (staff S1, 8 Dec 2026) | **Built** (S3; completion times S1) |
 | `Payment` | Money in | OrderId, amount, method, note, recordedAt, sync metadata | **Built** (S5) |
 | `Expense` | Money out (plan step 7b-2) | amount, category, SpentOn (Accra `DateOnly`), note, optional OrderId, recorded/voided by, void, sync metadata | **Built** (chunks 1–8, 27 Nov 2026; UI/UX docs chunk 9 remain) — [expenses-plan.md](../needlebase-plans/expenses-plan.md) |
 | `DeletedItem` | Sync tombstone | EntityType, EntityId, BusinessId, DeletedAt | Built S4 (`Domain/Entities/DeletedItem.cs`; server-only, written in `ApplicationDbContext.SaveChanges`) |
@@ -57,6 +57,7 @@ Status constants: `OrderStatus` in `Domain/Enums` (same static-class pattern as 
 - **Rule errors:** `Domain/Exceptions/DomainRuleException` (an `ArgumentException`) carries a `Code` from `DomainErrorCodes` (`ORDER_LOCKED` for edits/status changes on Collected/Cancelled, `ORDER_STATUS_INVALID`). Callers map codes, **never** exception message text (`OrderLineFactory.FromException`).
 - **Assignee** must be an active `StaffMembership` of the business (`ASSIGNEE_INVALID`).
 - **"Today"** (overdue, due-today) uses `Application/Common/BusinessTime.Today(utcNow)` (Africa/Accra).
+- **Completion times (staff S1):** `SetStatus` sets `ReadyAtUtc` + `ReadyByUserId` (= assignee) when becoming Ready; `CollectedAtUtc` when Collected; clears all on Cancelled or a status before Ready. Phones ignore the three fields (LocalDbContext). Sync pull may send them; push does not apply them.
 
 Built constants: `BusinessRole` (Owner/Manager/Tailor), `GarmentTemplate` (+ `DisplayName`), `MeasurementUnit` (`cm`/`in`), `OrderStatus`, `Common/FieldLimits`.
 

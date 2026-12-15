@@ -86,7 +86,9 @@ public class PaymentReceiptShareTests
         Assert.Contains("Order total\nGH₵ 800.00\n", text);
         Assert.Contains("Paid so far\nGH₵ 300.00\n", text);
         Assert.Contains("Balance\nGH₵ 500.00\n", text);
-        Assert.Contains("Receipt made with NeedleBase", text);
+        Assert.Contains("HelmutCode Solutions", text);
+        Assert.Contains("https://helmutcode.com", text);
+        Assert.DoesNotContain("Receipt made with NeedleBase", text);
         Assert.DoesNotContain("GHS", text);
         Assert.DoesNotContain("VOIDED", text);
         Assert.DoesNotContain("Page 1 of", text);
@@ -173,6 +175,15 @@ public class PaymentReceiptShareTests
         Assert.Contains("Ɛfua Ɔwusu (Senior) ?\n", text);
         Assert.Contains("Adwoa Couture & Kaba House of", text);
         Assert.Contains("…\n", text);
+        var longGarment = Sample(garments:
+        [
+            new PaymentReceiptLine(
+                "Kente and lace bridal kaba with a matching slit for the engagement weekend",
+                1, "GH₵ 450.00", "GH₵ 450.00"),
+        ]);
+        var garmentText = PdfText.Extract(PaymentReceiptShare.ToPdf(longGarment));
+        Assert.Contains("engagement", garmentText);
+        Assert.Contains("weekend", garmentText);
     }
 
     [Fact]

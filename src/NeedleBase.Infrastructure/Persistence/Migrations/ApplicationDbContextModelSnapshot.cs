@@ -17,7 +17,7 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.9")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -511,6 +511,57 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                     b.ToTable("CustomerEmailSents", (string)null);
                 });
 
+            modelBuilder.Entity("NeedleBase.Domain.Entities.CustomerImport", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(26)
+                        .HasColumnType("character varying(26)");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasMaxLength(26)
+                        .HasColumnType("character varying(26)");
+
+                    b.Property<DateTimeOffset?>("CommittedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<byte[]>("FileBytes")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)");
+
+                    b.Property<string>("MappingJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "CreatedAtUtc");
+
+                    b.ToTable("CustomerImports", (string)null);
+                });
+
             modelBuilder.Entity("NeedleBase.Domain.Entities.DeletedItem", b =>
                 {
                     b.Property<string>("Id")
@@ -552,6 +603,51 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                     b.HasIndex("BusinessId", "SyncTxId", "Id");
 
                     b.ToTable("DeletedItems", (string)null);
+                });
+
+            modelBuilder.Entity("NeedleBase.Domain.Entities.DisplayToken", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(26)
+                        .HasColumnType("character varying(26)");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasMaxLength(26)
+                        .HasColumnType("character varying(26)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<DateTimeOffset?>("LastUsedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "RevokedAtUtc", "CreatedAtUtc");
+
+                    b.ToTable("DisplayTokens", (string)null);
                 });
 
             modelBuilder.Entity("NeedleBase.Domain.Entities.Expense", b =>
@@ -775,6 +871,9 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                         .HasMaxLength(26)
                         .HasColumnType("character varying(26)");
 
+                    b.Property<DateTimeOffset?>("CollectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -803,6 +902,13 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset?>("ReadyAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReadyByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -839,9 +945,15 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BusinessId", "DueDate");
 
+                    b.HasIndex("BusinessId", "FittingDate");
+
+                    b.HasIndex("BusinessId", "ReadyAtUtc");
+
                     b.HasIndex("BusinessId", "Status");
 
                     b.HasIndex("DueDate", "DueEmailSentForDate");
+
+                    b.HasIndex("BusinessId", "CustomerId", "CreatedAtUtc");
 
                     b.HasIndex("BusinessId", "Status", "CustomerId");
 
@@ -986,6 +1098,8 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                     b.HasIndex("BusinessId", "OrderId");
 
                     b.HasIndex("BusinessId", "RecordedAtUtc");
+
+                    b.HasIndex("BusinessId", "CustomerId", "RecordedAtUtc");
 
                     b.HasIndex("BusinessId", "SyncModifiedUtc", "Id");
 
@@ -1446,7 +1560,25 @@ namespace NeedleBase.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("NeedleBase.Domain.Entities.CustomerImport", b =>
+                {
+                    b.HasOne("NeedleBase.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("NeedleBase.Domain.Entities.DeletedItem", b =>
+                {
+                    b.HasOne("NeedleBase.Domain.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NeedleBase.Domain.Entities.DisplayToken", b =>
                 {
                     b.HasOne("NeedleBase.Domain.Entities.Business", null)
                         .WithMany()

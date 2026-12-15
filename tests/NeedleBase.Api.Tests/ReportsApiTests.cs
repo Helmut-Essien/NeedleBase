@@ -1,6 +1,8 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -221,6 +223,134 @@ public class ReportsApiTests : IClassFixture<NeedleBaseApiFactory>
         Assert.Equal(0m, other.StillOwed);
         using var anon = await _client.GetAsync("/api/reports/monthly");
         Assert.Equal(HttpStatusCode.Unauthorized, anon.StatusCode);
+    }
+
+    [Fact]
+    public async Task Range_matches_this_month_and_lists_the_garment()
+    {
+        var (token, _, _) = await RegisterAsync("Rg");
+        var order = await CreateOrderAsync(token, 300m);
+        Assert.Equal(HttpStatusCode.Created, await PayAsync(token, order, 100m, PaymentMethod.Cash));
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+        var from = ReportRules.FirstOfMonth(today);
+        var range = await RangeAsync(token, from, today);
+        var month = await ReportAsync(token, ReportRules.Key(from));
+        Assert.Equal(month.MoneyReceived, range.Totals.MoneyIn);
+        Assert.Equal(month.OrdersTaken, range.Orders.Taken);
+        Assert.Contains(range.Garments, g => g.Name == "Dress" && g.Pieces == 1);
+        Assert.Equal("GH₵ 100.00", range.Totals.MoneyInDisplay);
+    }
+
+    [Fact]
+    public async Task Range_rejects_a_reversed_pair_and_blocks_starter_and_tailor()
+    {
+        var (token, businessId, _) = await RegisterAsync("Rv");
+        using (var bad = await SendAsync(HttpMethod.Get, "/api/reports/range?from=2026-12-10&to=2026-12-03", token))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal(ReportRules.RangeInvalidCode, await CodeAsync(bad));
+        }
+
+        await SetPlanAsync(businessId, PlanCodes.Starter);
+        using (var starter = await SendAsync(HttpMethod.Get, RangeUrl(ThisMonth, ThisMonth), token))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, starter.StatusCode);
+            Assert.Equal(ReportRules.NotAllowedCode, await CodeAsync(starter));
+        }
+
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var tailor = await TokenWithRoleAsync(token, businessId, BusinessRole.Tailor);
+        using var denied = await SendAsync(HttpMethod.Get, RangeUrl(ThisMonth, ThisMonth), tailor);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(ReportRules.ForbiddenCode, await CodeAsync(denied));
+    }
+
+    [Fact]
+    public async Task Range_pdf_and_pack_keep_working_when_the_plan_has_lapsed()
+    {
+        var (token, businessId, _) = await RegisterAsync("Rp");
+        var (otherToken, _, _) = await RegisterAsync("Ro");
+        await SetPlanAsync(businessId, PlanCodes.Workshop);
+        var order = await CreateOrderAsync(token, 80m);
+        Assert.Equal(HttpStatusCode.Created, await PayAsync(token, order, 30m, PaymentMethod.Cash));
+        var voided = await PayReturningIdAsync(token, order, 10m);
+        using (var v = await SendAsync(HttpMethod.Post, $"/api/payments/{voided}/void", token, new VoidPaymentRequest { Reason = "typo" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, v.StatusCode);
+        }
+
+        await CreateOrderAsync(otherToken, 1234m);
+        await LapseAsync(businessId);
+
+        var today = BusinessTime.Today(DateTimeOffset.UtcNow);
+        var from = ReportRules.FirstOfMonth(today);
+        using var pdf = await SendAsync(HttpMethod.Get, $"/api/reports/range.pdf?from={Day(from)}&to={Day(today)}", token);
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        var pdfText = NeedleBase.TestSupport.PdfText.Extract(await pdf.Content.ReadAsByteArrayAsync());
+        Assert.Contains("GH₵", pdfText);
+        Assert.Contains(ReportRules.Label(from), pdfText);
+
+        using var pack = await SendAsync(HttpMethod.Get, $"/api/reports/accountant-pack?from={Day(from)}&to={Day(today)}", token);
+        Assert.Equal(HttpStatusCode.OK, pack.StatusCode);
+        Assert.Equal("application/zip", pack.Content.Headers.ContentType?.MediaType);
+        using var zip = new ZipArchive(await pack.Content.ReadAsStreamAsync());
+        Assert.Equal(["expenses.csv", "months.csv", "orders.csv", "payments.csv", "summary.pdf"], zip.Entries.Select(e => e.Name).OrderBy(n => n, StringComparer.Ordinal));
+        AssertBomAndHeader(zip, "payments.csv", "Date,Order,Customer,Method,Amount,Voided,Recorded by");
+        AssertBomAndHeader(zip, "expenses.csv", "Date,Category,Amount,Order,Note,Recorded by,Voided");
+        AssertBomAndHeader(zip, "orders.csv", "Order,Customer,Created,Status,Total,Paid,Balance");
+        AssertBomAndHeader(zip, "months.csv", "Month,Money in,Spent,Profit,Orders,Still owed");
+        var payments = ReadZipText(zip, "payments.csv");
+        Assert.Contains(",Yes,", payments);
+        Assert.DoesNotContain("1234.56", ReadZipText(zip, "orders.csv"));
+        var counted = payments.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1)
+            .Select(line => line.TrimEnd('\r').Split(','))
+            .Where(cells => cells.Length >= 6 && cells[5] == "No")
+            .Sum(cells => decimal.Parse(cells[4], System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(30m, counted);
+    }
+
+    private static string RangeUrl(DateOnly from, DateOnly to) => $"/api/reports/range?from={Day(from)}&to={Day(to)}";
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static void AssertBomAndHeader(ZipArchive zip, string name, string header)
+    {
+        var bytes = ReadZipBytes(zip, name);
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes.AsSpan(0, 3).ToArray());
+        Assert.Contains(header, Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+    }
+
+    private static string ReadZipText(ZipArchive zip, string name) => Encoding.UTF8.GetString(ReadZipBytes(zip, name));
+
+    private static byte[] ReadZipBytes(ZipArchive zip, string name)
+    {
+        var entry = zip.GetEntry(name);
+        Assert.NotNull(entry);
+        using var input = entry.Open();
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
+    private async Task<RangeReportDto> RangeAsync(string token, DateOnly from, DateOnly to)
+    {
+        using var response = await SendAsync(HttpMethod.Get, RangeUrl(from, to), token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<RangeReportDto>(JsonOptions))!;
+    }
+
+    private async Task LapseAsync(string businessId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var business = await db.Businesses.SingleAsync(b => b.Id == businessId);
+        business.RecordLicenseCheck(new LicenseCheck(false, "expired"), since);
+        await db.SaveChangesAsync();
+        await db.Businesses.Where(b => b.Id == businessId)
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.LicenseInvalidSinceUtc, since).SetProperty(b => b.LicenseGraceUntilUtc, since));
+        scope.ServiceProvider.GetRequiredService<NeedleBase.Infrastructure.Licensing.LicenseService>().Invalidate(businessId);
     }
 
     private async Task<string> RecordExpenseAsync(string token, decimal amount, string category, DateOnly spentOn)

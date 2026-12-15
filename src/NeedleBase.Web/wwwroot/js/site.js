@@ -158,6 +158,28 @@
   });
 })();
 
+// Confirm before a destructive POST (shop display Switch off). CSP-safe: data-nb-confirm="…".
+(function () {
+  "use strict";
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form || !form.getAttribute) return;
+    var msg = form.getAttribute("data-nb-confirm");
+    if (!msg) return;
+    if (!window.confirm(msg)) e.preventDefault();
+  });
+})();
+
+// Select-all on focus for one-time display URLs.
+(function () {
+  "use strict";
+  document.addEventListener("focusin", function (e) {
+    var el = e.target;
+    if (!el || !el.hasAttribute || !el.hasAttribute("data-nb-select-on-focus")) return;
+    try { el.select(); } catch (err) { /* ignore */ }
+  });
+})();
+
 // Prevent a double tap/click from posting a destructive form twice (account deletion).
 (function () {
   document.querySelectorAll("form[data-nb-once]").forEach(function (form) {

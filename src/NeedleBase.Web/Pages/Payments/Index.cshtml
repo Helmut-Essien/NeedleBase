@@ -26,7 +26,7 @@
                 {
                     <tr role="row">
                         <td role="cell" data-label="Date">@p.RecordedDisplay</td>
-                        <td role="cell" data-label="Customer">@p.CustomerName</td>
+                        <td role="cell" data-label="Customer"><a asp-page="/Customers/Details" asp-route-id="@p.CustomerId">@p.CustomerName</a></td>
                         <td role="cell" data-label="Order"><a asp-page="/Orders/Details" asp-route-id="@p.OrderId">#@p.OrderDisplayRef</a></td>
                         <td role="cell" data-label="Method" class="d-none d-lg-table-cell">@p.Method payment recorded</td>
                         <td role="cell" data-label="Amount" class="text-end nb-money @(p.IsVoided ? "nb-voided" : "")">@p.AmountDisplay@(p.IsVoided ? " · Voided" : "")</td>

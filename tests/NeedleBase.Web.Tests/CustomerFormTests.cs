@@ -245,6 +245,7 @@ public class CustomerFormTests
         Assert.IsType<PageResult>(result);
         Assert.Equal("Efua Mensah", page.Customer!.Name);
         Assert.False(page.CanEdit);
-        Assert.Contains("Off", page.EmailUpdatesText);
+        Assert.Null(page.RecordPaymentHref);
+        Assert.Equal("Email updates: not agreed", page.EmailUpdatesText);
     }
 }

@@ -17,7 +17,11 @@ public sealed record OrderListItemDto(
     bool IsOverdue,
     string? AssignedToUserId = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? LocalSyncState = null)
+    string? LocalSyncState = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DateOnly? FittingDate = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? Pieces = null)
 {
     /// <summary>Device only (never sent by the server): this row's queued sync state, see LocalSyncBadge.</summary>
     public string? SyncBadge => NeedleBase.Application.Common.LocalSyncBadge.Text(LocalSyncState);
@@ -31,6 +35,17 @@ public sealed record OrderListItemDto(
     public string DueDateDisplay => DueDate is { } due
         ? due.ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GH"))
         : "No due date";
+
+    public string? FittingDisplay => FittingDate is { } fitting
+        ? "Fitting " + fitting.ToString("dd MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GH"))
+        : null;
+
+    public string? PiecesDisplay => Pieces switch
+    {
+        null => null,
+        1 => "1 piece",
+        var n => $"{n} pieces"
+    };
 
     public string TotalDisplay =>
         $"GH₵ {TotalAmount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("en-GH"))}";
@@ -265,8 +280,10 @@ public sealed class OrderListQuery
     /// <summary>An <see cref="OrderListSort"/> key; anything else falls back to newest first.</summary>
     public string? Sort { get; set; }
 
-    /// <summary><c>me</c> = the caller, otherwise a staff user id.</summary>
+    /// <summary><c>me</c> = the caller, <c>unassigned</c> = nobody, otherwise a staff user id.</summary>
     public string? AssignedTo { get; set; }
+
+    public const string UnassignedAssignee = "unassigned";
 
     public DateOnly? DueFrom { get; set; }
 
@@ -275,6 +292,11 @@ public sealed class OrderListQuery
     public DateOnly? CreatedFrom { get; set; }
 
     public DateOnly? CreatedTo { get; set; }
+
+    /// <summary>Fitting date on or after this Accra day. Orders-list filter only; the dashboard does not show fittings.</summary>
+    public DateOnly? FittingFrom { get; set; }
+
+    public DateOnly? FittingTo { get; set; }
 
     public decimal? MinTotal { get; set; }
 
@@ -285,6 +307,9 @@ public sealed class OrderListQuery
 
     /// <summary>Only orders past their due date and not Collected/Cancelled.</summary>
     public bool Overdue { get; set; }
+
+    /// <summary>When set, each row includes <see cref="OrderListItemDto.Pieces"/> (one grouped read, not per row).</summary>
+    public bool IncludePieces { get; set; }
 }
 
 /// <summary>Owner/Manager: assign an order to an active team member, or unassign it (null/blank). Code-gaps G14.</summary>
@@ -305,3 +330,22 @@ public sealed class UpdateOrderStatusRequest
     [Required, MaxLength(FieldLimits.OrderStatus)]
     public string Status { get; set; } = string.Empty;
 }
+
+/// <summary>One orders-CSV row (web-plan O4). Paid and Balance are null for Tailors.</summary>
+public sealed record OrderCsvRow(
+    string DisplayRef,
+    string CustomerName,
+    string PhoneDisplay,
+    string Status,
+    DateTimeOffset CreatedAtUtc,
+    DateOnly? DueDate,
+    decimal TotalAmount,
+    decimal? PaidAmount,
+    decimal? Balance,
+    string AssignedTo);
+
+/// <summary>
+/// Orders CSV payload. <see cref="TotalCount"/> is every matching order, which can be higher than
+/// <see cref="Rows"/> when the file hit the row cap. <see cref="IncludeMoney"/> is true for Owner/Manager.
+/// </summary>
+public sealed record OrderCsvExport(IReadOnlyList<OrderCsvRow> Rows, int TotalCount, bool IncludeMoney);

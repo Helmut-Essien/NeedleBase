@@ -11,6 +11,12 @@ public static class AuditActions
     public const string CustomerUpdated = "customer.updated";
     public const string CustomerDeleted = "customer.deleted";
     public const string CustomerRestored = "customer.restored";
+
+    /// <summary>A spreadsheet of customers was saved (web-customers-plan C4). Count and file name only.</summary>
+    public const string CustomersImported = "customer.imported";
+
+    /// <summary>Customers added by a spreadsheet import were removed again.</summary>
+    public const string CustomersImportUndone = "customer.import_undone";
     public const string MeasurementCreated = "measurement.created";
     public const string MeasurementUpdated = "measurement.updated";
     public const string MeasurementDeleted = "measurement.deleted";
@@ -19,6 +25,9 @@ public static class AuditActions
     public const string OrderUpdated = "order.updated";
     public const string OrderStatusChanged = "order.status_changed";
     public const string OrderAssigned = "order.assigned";
+
+    /// <summary>One summary after a bulk status or assign (web-plan O3). Each order still has its own row.</summary>
+    public const string OrderBulkChanged = "order.bulk_changed";
     public const string OrderLinesChanged = "order.lines_changed";
     public const string OrderDeleted = "order.deleted";
     public const string OrderRestored = "order.restored";
@@ -78,6 +87,15 @@ public static class AuditActions
     /// <summary>A PDF document (statement, report, job sheet) was downloaded.</summary>
     public const string PdfDownloaded = "document.pdf_downloaded";
 
+    /// <summary>A date-range report PDF or accountant pack was downloaded (web-reports R5).</summary>
+    public const string ReportDownloaded = "document.report_downloaded";
+
+    /// <summary>Shop display link created (web-production P6; never log the plaintext token).</summary>
+    public const string DisplayCreated = "production.display_created";
+
+    /// <summary>Shop display link switched off.</summary>
+    public const string DisplayRevoked = "production.display_revoked";
+
     /// <summary>Security events (sign-in, tokens): Owner only in the activity log.</summary>
     public static bool IsSecurity(string action) => action.StartsWith("auth.", StringComparison.Ordinal);
 
@@ -93,6 +111,8 @@ public static class AuditActions
         CustomerUpdated => "Customer edited",
         CustomerDeleted => "Customer deleted",
         CustomerRestored => "Customer restored",
+        CustomersImported => "Customers imported",
+        CustomersImportUndone => "Import undone",
         MeasurementCreated => "Measurements added",
         MeasurementUpdated => "Measurements edited",
         MeasurementDeleted => "Measurements deleted",
@@ -101,6 +121,7 @@ public static class AuditActions
         OrderUpdated => "Order edited",
         OrderStatusChanged => "Status changed",
         OrderAssigned => "Order assigned",
+        OrderBulkChanged => "Changed several orders",
         OrderLinesChanged => "Order items changed",
         OrderDeleted => "Order deleted",
         OrderRestored => "Order restored",
@@ -149,6 +170,9 @@ public static class AuditActions
         ReminderOpened => "Payment reminder opened",
         CsvDownloaded => "Downloaded a CSV file",
         PdfDownloaded => "Downloaded a PDF",
+        ReportDownloaded => "Downloaded a report",
+        DisplayCreated => "Shop display link created",
+        DisplayRevoked => "Shop display switched off",
         _ => action
     };
 
@@ -194,6 +218,7 @@ public static class AuditActions
         ("access.", "Sensitive views"),
         ("money.", "Money reminders"),
         ("export.", "CSV downloads"),
-        ("document.", "PDF downloads")
+        ("document.", "PDF downloads"),
+        ("production.", "Production")
     ];
 }

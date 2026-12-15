@@ -32,11 +32,54 @@ public interface INeedleBaseApi
     Task<ApiResult<OrderDetailDto>> UpdateOrderAssigneeAsync(string id, UpdateOrderAssigneeRequest request, CancellationToken cancellationToken = default);
     Task<ApiResult<OrderDetailDto>> UpdateOrderStatusAsync(string id, UpdateOrderStatusRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Bulk status change (web-plan O3). Owner/Manager and Workshop office tools.</summary>
+    Task<ApiResult<BulkOrdersResult>> BulkSetStatusAsync(BulkOrderStatusRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Bulk assign or clear (web-plan O3). Blank <c>AssignedToUserId</c> clears the assignee.</summary>
+    Task<ApiResult<BulkOrdersResult>> BulkSetAssigneeAsync(BulkOrderAssigneeRequest request, CancellationToken cancellationToken = default);
+
     Task<ApiResult<OrderPaymentsDto>> GetOrderPaymentsAsync(string orderId, CancellationToken cancellationToken = default);
 
-    Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Customer list. <paramref name="sort"/> is <c>name</c>, <c>lastVisit</c>, <c>spend</c> or <c>owes</c>
+    /// (blank is name). Spend needs office tools. Owes and the owes filter are for Owner/Manager.
+    /// </summary>
+    Task<ApiResult<PaginatedResponse<CustomerListItemDto>>> ListCustomersAsync(
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default,
+        string? sort = null,
+        bool owes = false,
+        bool activeOrder = false);
 
     Task<ApiResult<CustomerDetailDto>> GetCustomerAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>History for the customer page (C2): figures, newest orders and payments, latest measurement per garment.</summary>
+    Task<ApiResult<CustomerSummaryDto>> GetCustomerSummaryAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Regulars (<paramref name="kind"/> <c>regulars</c>) or not seen lately (<c>lapsed</c>, <paramref name="days"/> 90, 180 or 365).
+    /// Owner/Manager and office tools.
+    /// </summary>
+    Task<ApiResult<PaginatedResponse<CustomerInsightRowDto>>> CustomerInsightsAsync(
+        string kind,
+        int? days,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Upload a CSV/XLSX for customer import (C5). Multipart field name is <c>file</c>.</summary>
+    Task<ApiResult<ImportPreviewDto>> PreviewCustomerImportAsync(
+        Stream content, string fileName, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<ImportValidationDto>> ValidateCustomerImportAsync(
+        string importId, ImportMappingRequest mapping, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<ImportCommitDto>> CommitCustomerImportAsync(
+        string importId, string? duplicates, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<ImportUndoDto>> UndoCustomerImportAsync(string importId, CancellationToken cancellationToken = default);
 
     /// <summary>Customers with the same number (any formatting), for the non-blocking duplicate warning (WC2).</summary>
     Task<ApiResult<IReadOnlyList<CustomerListItemDto>>> FindCustomersByPhoneAsync(string phone, string? excludeId = null, CancellationToken cancellationToken = default);
@@ -77,6 +120,16 @@ public interface INeedleBaseApi
     Task<ApiResult<PaginatedResponse<AuditEventDto>>> ListActivityAsync(AuditQuery query, CancellationToken cancellationToken = default);
 
     Task<ApiResult<StaffOverviewDto>> GetStaffAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Team overview → Right now (Owner/Manager).</summary>
+    Task<ApiResult<StaffNowOverviewDto>> GetStaffOverviewNowAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Team overview → Finished for Accra from/to (Owner/Manager, Workshop+).</summary>
+    Task<ApiResult<StaffFinishedOverviewDto>> GetStaffOverviewFinishedAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    /// <summary>Team overview → Who can do what (Owner/Manager).</summary>
+    Task<ApiResult<StaffPermissionsDto>> GetStaffPermissionsAsync(CancellationToken cancellationToken = default);
 
     Task<ApiResult<CreatedInvitationDto>> InviteAsync(CreateInvitationRequest request, CancellationToken cancellationToken = default);
 
@@ -126,6 +179,36 @@ public interface INeedleBaseApi
     /// <summary>Owner/Manager on Workshop+: one month's money and orders (<c>yyyy-MM</c>, blank = this month).</summary>
     Task<ApiResult<MonthlyReportDto>> GetMonthlyReportAsync(string? month, CancellationToken cancellationToken = default);
 
+    /// <summary>Owner/Manager on Workshop+: money, orders and garments for an Accra date range (<c>yyyy-MM-dd</c>).</summary>
+    Task<ApiResult<RangeReportDto>> GetRangeReportAsync(string from, string to, CancellationToken cancellationToken = default);
+
+    /// <summary>Workshop+: calendar days of due dates, fittings and overdue (Accra, at most 62 days).</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>> GetProductionCalendarAsync(
+        string from, string to, string? who, CancellationToken cancellationToken = default);
+
+    /// <summary>Owner/Manager on Workshop+: staff rows for the next few days.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>> GetProductionWorkloadAsync(
+        string from, int days, CancellationToken cancellationToken = default);
+
+    /// <summary>Workshop+: one order's job sheet. No phone and no money.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.JobSheetDto>> GetJobSheetAsync(
+        string orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>Owner/Manager + Production: active shop-display links (no secrets).</summary>
+    Task<ApiResult<IReadOnlyList<NeedleBase.Application.Contracts.Production.DisplayTokenDto>>> ListDisplayTokensAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Create a display link; plaintext token returned once.</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenCreatedDto>> CreateDisplayTokenAsync(
+        NeedleBase.Application.Contracts.Production.CreateDisplayTokenRequest request, CancellationToken cancellationToken = default);
+
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.DisplayTokenDto>> RevokeDisplayTokenAsync(
+        string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Anonymous TV board by plaintext token (works without a signed-in cookie).</summary>
+    Task<ApiResult<NeedleBase.Application.Contracts.Production.ShopDisplayBoardDto>> GetShopDisplayBoardAsync(
+        string token, CancellationToken cancellationToken = default);
+
     /// <summary>Expenses (Owner/Manager on a plan with reports): a page plus totals over the whole filter.</summary>
     Task<ApiResult<NeedleBase.Application.Contracts.Expenses.ExpenseListResponse>> GetExpensesAsync(
         NeedleBase.Application.Contracts.Expenses.ExpenseListQuery query, CancellationToken cancellationToken = default);
@@ -155,4 +238,7 @@ public sealed record OrderQuery(
     decimal? MinTotal = null,
     decimal? MaxTotal = null,
     bool HasBalance = false,
-    bool Overdue = false);
+    bool Overdue = false,
+    string? FittingFrom = null,
+    string? FittingTo = null,
+    bool IncludePieces = false);

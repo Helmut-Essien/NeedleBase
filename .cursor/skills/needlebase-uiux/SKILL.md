@@ -22,6 +22,8 @@ Use for any NeedleBase interface work: screens, components, navigation, empty/lo
 
 ## Design order (always)
 
+For a remaining plan chunk that shows a screen, or that adds data a screen will show, this write-up is finished and in the skills before any code. The list of groups still waiting, and the ones already designed, is in [web-plan.md](../needlebase-plans/web-plan.md) under "Screen design before a chunk". Customer list, customer page, Regulars and Import are already written (7 Dec 2026). Team overview is written (8 Dec 2026; no tabs — three links). Shop display (P6) is written and built (8 Dec 2026; Settings + TV page).
+
 1. Confirm IA + navigation for the platform — [information-architecture.md](information-architecture.md)
 2. Apply tokens and components — [design-system.md](design-system.md)
 3. Design/implement the screen using [mobile-screens.md](mobile-screens.md) or [web-screens.md](web-screens.md)
@@ -109,7 +111,7 @@ When designing or implementing UI:
 
 | Need | File |
 |------|------|
-| Tokens ↔ Colors.xaml/site.css, contrast, components | [design-system.md](design-system.md) |
+| Tokens ↔ Colors.xaml/site.css, contrast, components. Desktop layout (7 Dec 2026) is in the code. Printed pages and PDFs are plain documents: no licence banner, no status pills, table text wraps | [design-system.md](design-system.md) |
 | Formatting (GH₵, dates, +233), microcopy, feedback surfaces, states, status colours, API errors, a11y, low-end perf | [content-and-states.md](content-and-states.md) |
 | MAUI patterns & gotchas | [maui-patterns.md](maui-patterns.md) |
 | Field errors | [validation.md](validation.md) |

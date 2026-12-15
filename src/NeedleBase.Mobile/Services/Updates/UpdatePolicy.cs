@@ -16,7 +16,8 @@ public static class UpdatePolicy
     /// <summary>Automatic checks at most this often; "Check for updates" always checks.</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
 
-    public static UpdateKind Evaluate(long currentVersionCode, UpdateManifest? manifest, int? skippedVersionCode, bool manual)
+    public static UpdateKind Evaluate(long currentVersionCode, UpdateManifest? manifest, int? skippedVersionCode, bool manual,
+        string? installId = null)
     {
         if (manifest is null || manifest.VersionCode <= currentVersionCode)
         {
@@ -25,10 +26,20 @@ public static class UpdatePolicy
 
         if (currentVersionCode < manifest.MinSupportedVersionCode)
         {
-            return UpdateKind.Required;
+            return UpdateKind.Required; // always offer; rollout does not apply
         }
 
-        return !manual && skippedVersionCode == manifest.VersionCode ? UpdateKind.None : UpdateKind.Optional;
+        if (!manual && skippedVersionCode == manifest.VersionCode)
+        {
+            return UpdateKind.None;
+        }
+
+        if (installId is not null && !UpdateRollout.IsEligible(installId, manifest.VersionCode, manifest.RolloutPercent))
+        {
+            return UpdateKind.None;
+        }
+
+        return UpdateKind.Optional;
     }
 
     /// <summary>True when an automatic check is due. A last-check time in the future (clock changed) counts as due.</summary>

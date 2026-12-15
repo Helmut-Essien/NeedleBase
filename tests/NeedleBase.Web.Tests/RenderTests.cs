@@ -142,6 +142,7 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     [InlineData("/Payments/Void?paymentId=p1&orderId=o1")]
     [InlineData("/Expenses/Create")]
     [InlineData("/Settings/License")]
+    [InlineData("/Customers/Import")]
     public async Task Every_post_form_carries_an_antiforgery_token(string url)
     {
         // A post form rendered without its token fails only in a real browser (400);
@@ -180,10 +181,38 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.Contains("name=\"overdue\"", html);
         Assert.Contains("name=\"sort\"", html);
         Assert.Contains("Apply filters", html);
+        Assert.Contains("More filters", html);
+        Assert.Contains("class=\"nb-filters__more\"", html);
+        Assert.DoesNotContain("class=\"nb-filters__more\" open", html);
+        Assert.Contains(">Assigned</th>", html);
+        Assert.Contains("New order", html);
+        Assert.Contains("Download CSV", html);
+        Assert.Contains("handler=Csv", html);
+        Assert.True(html.IndexOf("handler=Csv", StringComparison.Ordinal) < html.IndexOf("id=\"order-bulk\"", StringComparison.Ordinal));
 
-        // Tailors never see the money filter.
+        // Workshop office tools (the render shop is unlimited): tick boxes and a bulk bar, with its own token.
+        Assert.Contains("id=\"order-bulk\"", html);
+        Assert.Contains("Change status", html);
+        Assert.Contains("data-bulk-id", html);
+        Assert.Contains("/js/order-bulk", html);
+        var bulkStart = html.IndexOf("id=\"order-bulk\"", StringComparison.Ordinal);
+        var bulkEnd = html.IndexOf("</form>", bulkStart, StringComparison.Ordinal);
+        Assert.Contains("__RequestVerificationToken", html[bulkStart..bulkEnd]);
+        // The table sits inside this form. nb-no-print on the form would hide it when printing
+        // (print.css sets .nb-no-print { display: none }). Only the toolbar opts out.
+        var formTagEnd = html.IndexOf('>', bulkStart);
+        Assert.DoesNotContain("nb-no-print", html[bulkStart..formTagEnd]);
+        Assert.Contains("nb-print-clean", html[bulkStart..bulkEnd]);
+        var bar = html.IndexOf("data-bulk-count", bulkStart, StringComparison.Ordinal);
+        Assert.Contains("nb-no-print", html[formTagEnd..bar]);
+
+        // Tailors never see the money filter or the bulk bar. The CSV link stays (no Paid or Balance columns).
         var (_, tailorHtml) = await GetAsync("/Orders", BusinessRole.Tailor);
         Assert.DoesNotContain("name=\"hasBalance\"", tailorHtml);
+        Assert.DoesNotContain("id=\"order-bulk\"", tailorHtml);
+        Assert.DoesNotContain("data-bulk-id", tailorHtml);
+        Assert.Contains("Download CSV", tailorHtml);
+        Assert.Contains("handler=Csv", tailorHtml);
     }
 
     [Fact]
@@ -191,12 +220,175 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     {
         // Through the real pipeline: repeated status values, the overdue flag and a due date
         // in the URL must reach the Api query (a binding-name mismatch would drop them silently).
-        var (status, _) = await GetAsync("/Orders?status=New&status=Sewing&overdue=true&dueFrom=2026-12-01", BusinessRole.Owner);
+        var (status, html) = await GetAsync("/Orders?status=New&status=Sewing&overdue=true&dueFrom=2026-12-01", BusinessRole.Owner);
         Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("class=\"nb-filters__more\" open", html);
         var q = _factory.Api.OrderQueries.Last();
         Assert.Equal("New,Sewing", q.Status);
         Assert.True(q.Overdue);
         Assert.Equal("2026-12-01", q.DueFrom);
+    }
+
+    [Fact]
+    public async Task Customer_list_renders_sort_and_hides_money_from_a_tailor()
+    {
+        var previous = _factory.Api.Customers;
+        _factory.Api.Customers = () => ApiResult<PaginatedResponse<NeedleBase.Application.Contracts.Customers.CustomerListItemDto>>.Ok(
+            Data.Page([new NeedleBase.Application.Contracts.Customers.CustomerListItemDto("c1", "Efua Mensah", "+233245550123", Data.Modified, LastVisitDate: new DateOnly(2026, 12, 1), OrderCount: 2, Owes: 150m, IsRegular: true)]));
+        try
+        {
+            var (ownerStatus, owner) = await GetAsync("/Customers?owes=true", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, ownerStatus);
+            Assert.Contains("name=\"sort\"", owner);
+            Assert.Contains("Amount spent", owner);
+            Assert.Contains("Amount owed", owner);
+            Assert.Contains(">Owes money<", owner);
+            Assert.Contains(">Has an active order<", owner);
+            Assert.Contains("class=\"nb-filters__more\" open", owner);
+            Assert.Contains("/Customers/Details/c1", owner);
+            Assert.Contains("/Customers/Insights", owner);
+            Assert.Contains(">Regulars<", owner);
+            Assert.Contains("/Customers/Import", owner);
+            Assert.Contains(">Import<", owner);
+            Assert.Contains("01 Dec 2026", owner);
+            Assert.Contains(">Regular<", owner);
+            Assert.Contains("150.00", WebUtility.HtmlDecode(owner));
+
+            var (tailorStatus, tailor) = await GetAsync("/Customers?sort=spend&owes=true", BusinessRole.Tailor);
+            Assert.Equal(HttpStatusCode.OK, tailorStatus);
+            Assert.Contains("Last visit", tailor);
+            Assert.DoesNotContain("Owes money", tailor);
+            Assert.DoesNotContain("/Customers/Insights", tailor);
+            Assert.DoesNotContain(">Regulars<", tailor);
+            Assert.DoesNotContain("/Customers/Import", tailor);
+            Assert.DoesNotContain(">Import<", tailor);
+            Assert.DoesNotContain("Amount spent", tailor);
+            Assert.DoesNotContain("Amount owed", tailor);
+            Assert.Contains(">Regular<", tailor);
+            Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
+            Assert.DoesNotContain("150.00", tailor);
+        }
+        finally
+        {
+            _factory.Api.Customers = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Customer_page_renders_figures_for_an_owner_and_hides_them_from_a_tailor()
+    {
+        var (ownerStatus, owner) = await GetAsync("/Customers/Details/c1", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, ownerStatus);
+        Assert.Contains("Customer since", owner);
+        Assert.Contains("Last visit 01 Dec 2026", owner);
+        Assert.Contains("Spent with you", owner);
+        Assert.Contains("Owes ", owner);
+        Assert.Contains("150.00", WebUtility.HtmlDecode(owner));
+        Assert.Contains(">Statement<", owner);
+        Assert.Contains(">Record payment<", owner);
+        Assert.Contains("/Payments/Record?orderId=o1", owner);
+        Assert.Contains(">New order<", owner);
+        Assert.Contains(">Edit customer<", owner);
+        Assert.Contains("WhatsApp messages: not agreed", owner);
+        Assert.Contains("Email updates: not agreed", owner);
+        Assert.Contains("Taken in the app.", owner);
+        Assert.Contains("Kaba and slit", owner);
+        Assert.Contains("nb-customer", owner);
+
+        var (tailorStatus, tailor) = await GetAsync("/Customers/Details/c1", BusinessRole.Tailor);
+        Assert.Equal(HttpStatusCode.OK, tailorStatus);
+        Assert.Contains("Efua Mensah", tailor);
+        Assert.Contains("#ABCD1234", tailor);
+        Assert.DoesNotContain("Spent with you", tailor);
+        Assert.DoesNotContain("Statement", tailor);
+        Assert.DoesNotContain("Record payment", tailor);
+        Assert.DoesNotContain("efua@example.test", tailor);
+        Assert.DoesNotContain("GH₵", WebUtility.HtmlDecode(tailor));
+        Assert.DoesNotContain("150.00", tailor);
+    }
+
+    [Fact]
+    public async Task Import_page_renders_for_an_owner_and_refuses_a_tailor()
+    {
+        var (ownerStatus, owner) = await GetAsync("/Customers/Import", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, ownerStatus);
+        Assert.Contains("<h1 class=\"nb-page-title mb-0\">Import customers</h1>", owner);
+        Assert.Contains("Step 1 of 4: Upload", owner);
+        Assert.Contains("Download the template", owner);
+        Assert.Contains("name and phone are needed", owner);
+        Assert.Contains("enctype=\"multipart/form-data\"", owner);
+        Assert.Contains("Back to customers", owner);
+
+        var (tailorStatus, tailor) = await GetAsync("/Customers/Import", BusinessRole.Tailor);
+        Assert.Equal(HttpStatusCode.OK, tailorStatus);
+        Assert.Contains("Only the owner or a manager can import customers.", tailor);
+        Assert.DoesNotContain("multipart/form-data", tailor);
+        Assert.DoesNotContain("Download the template", tailor);
+    }
+
+    [Fact]
+    public async Task Regulars_page_renders_for_an_owner_and_refuses_a_tailor()
+    {
+        var (ownerStatus, owner) = await GetAsync("/Customers/Insights", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, ownerStatus);
+        Assert.Contains("<h1 class=\"nb-page-title mb-0\">Regulars</h1>", owner);
+        Assert.Contains("No regulars yet", owner);
+        Assert.Contains("Not seen lately", owner);
+        Assert.Contains("Back to customers", owner);
+        Assert.DoesNotContain("Download CSV", owner);
+
+        var (lapsedStatus, lapsed) = await GetAsync("/Customers/Insights?kind=lapsed&days=30", BusinessRole.Owner);
+        Assert.Equal(HttpStatusCode.OK, lapsedStatus);
+        Assert.Contains("Everyone has been back in the last 90 days.", lapsed);
+        Assert.Contains("name=\"days\"", lapsed);
+        Assert.Contains(">Apply<", lapsed);
+
+        var (tailorStatus, tailor) = await GetAsync("/Customers/Insights", BusinessRole.Tailor);
+        Assert.Equal(HttpStatusCode.OK, tailorStatus);
+        Assert.Contains("Only the owner or a manager can see regulars.", tailor);
+        Assert.DoesNotContain("Not seen lately", tailor);
+        Assert.DoesNotContain("Office tools aren't on your plan", tailor);
+
+        var previous = _factory.Api.CustomerSummary;
+        _factory.Api.CustomerSummary = id => ApiResult<NeedleBase.Application.Contracts.Customers.CustomerSummaryDto>.Ok(
+            Data.CustomerSummary(id) with { IsRegular = true });
+        try
+        {
+            var (detailStatus, detail) = await GetAsync("/Customers/Details/c1", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, detailStatus);
+            Assert.Contains(">Regular<", detail);
+        }
+        finally
+        {
+            _factory.Api.CustomerSummary = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Orders_owed_and_payments_link_to_the_customer_page()
+    {
+        var previous = _factory.Api.Owed;
+        _factory.Api.Owed = _ => ApiResult<NeedleBase.Application.Contracts.Owed.OwedListResponse>.Ok(
+            Data.OwedList([Data.OwedCustomer()]));
+        try
+        {
+            var (orderStatus, order) = await GetAsync("/Orders/Details/o1", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, orderStatus);
+            Assert.Contains("/Customers/Details/c1", order);
+            Assert.Contains(">View customer<", order);
+
+            var (owedStatus, owed) = await GetAsync("/Money/Owed", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, owedStatus);
+            Assert.Contains("/Customers/Details/c1", owed);
+
+            var (payStatus, payments) = await GetAsync("/Payments", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, payStatus);
+            Assert.Contains("/Customers/Details/c1\">Ama Mensah<", payments);
+        }
+        finally
+        {
+            _factory.Api.Owed = previous;
+        }
     }
 
     [Fact]
@@ -299,6 +491,116 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
         Assert.DoesNotContain("style=\"", html);
     }
 
+    [Fact]
+    public async Task Team_overview_renders_for_owner_and_refuses_a_tailor()
+    {
+        var previousNow = _factory.Api.StaffNow;
+        _factory.Api.StaffNow = () => ApiResult<StaffNowOverviewDto>.Ok(new StaffNowOverviewDto(
+        [
+            new StaffNowPersonDto(null, "Unassigned", string.Empty, 1, 2, 0, 1, new DateOnly(2026, 12, 10)),
+            new StaffNowPersonDto("u2", "Kofi Boateng", BusinessRole.Tailor, 2, 10, 1, 1, new DateOnly(2026, 12, 9), IsBusy: true)
+        ], JustYou: false, AveragePieces: 6));
+        try
+        {
+            var (ownerStatus, owner) = await GetAsync("/Staff/Overview", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, ownerStatus);
+            var ownerText = WebUtility.HtmlDecode(owner);
+            Assert.Contains("<h1 class=\"nb-page-title mb-0\">Team overview</h1>", owner);
+            Assert.Contains("Right now", owner);
+            Assert.Contains("Who can do what", owner);
+            Assert.Contains("Back to staff", owner);
+            Assert.Contains("Kofi Boateng", owner);
+            Assert.Contains("Unassigned", owner);
+            Assert.Contains("nb-team-cards", owner);
+            Assert.Contains("nb-team-balance", owner);
+            Assert.Contains(">Workload<", owner);
+            Assert.Contains("Team average: 6 pieces.", ownerText);
+            Assert.Contains("More than one and a half times the team's average.", ownerText);
+            Assert.Contains(">Busy<", owner);
+            Assert.Contains("Reassign…", ownerText);
+            Assert.Contains("nb-team-bar", owner);
+            Assert.Contains("assigned=u2", owner);
+            Assert.Contains("assigned=unassigned", owner);
+            Assert.DoesNotContain("style=\"", owner);
+
+            var (staffStatus, staff) = await GetAsync("/Staff", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, staffStatus);
+            Assert.Contains("/Staff/Overview", staff);
+            Assert.Contains(">Team overview<", staff);
+
+            var (permStatus, perm) = await GetAsync("/Staff/Overview?view=permissions", BusinessRole.Owner);
+            Assert.Equal(HttpStatusCode.OK, permStatus);
+            Assert.Contains("Invite people and change roles", perm);
+            Assert.Contains(">Owner<", perm);
+
+            var previousFinished = _factory.Api.StaffFinished;
+            _factory.Api.StaffFinished = (from, to) => ApiResult<StaffFinishedOverviewDto>.Ok(new StaffFinishedOverviewDto(
+            [
+                new StaffFinishedPersonDto("u2", "Kofi Boateng", BusinessRole.Tailor, false, 2, 1, 3, 1, 2, 4.5),
+                new StaffFinishedPersonDto("u3", "Akua Mensah", BusinessRole.Tailor, true, 1, 1, 1, 1, 1, 2)
+            ], from, to, new DateOnly(2026, 10, 22)));
+            try
+            {
+                var (finishedStatus, finished) = await GetAsync("/Staff/Overview?view=finished", BusinessRole.Owner);
+                Assert.Equal(HttpStatusCode.OK, finishedStatus);
+                Assert.Contains("Download CSV", finished);
+                Assert.Contains("Kofi Boateng", finished);
+                Assert.Contains("(no longer on the team)", finished);
+                Assert.Contains("Counts orders by the person they were assigned to when they became Ready.", finished);
+                Assert.Contains("Figures start from 22 Oct 2026.", finished);
+                Assert.Contains("name=\"preset\"", finished);
+                Assert.Contains("nb-print-clean", finished);
+                Assert.Contains("nb-section-title", finished);
+                Assert.DoesNotContain("Finished figures come next", finished);
+            }
+            finally
+            {
+                _factory.Api.StaffFinished = previousFinished;
+            }
+
+            var previousSub = _factory.Api.Subscription;
+            var cache = _factory.Services.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+            _factory.Api.Subscription = () => ApiResult<NeedleBase.Application.Contracts.Licensing.SubscriptionStatusDto>.Ok(new()
+            {
+                State = NeedleBase.Application.Licensing.SubscriptionStates.Active,
+                PlanCode = NeedleBase.Application.Licensing.PlanCodes.Starter,
+                PlanDisplayName = "Starter",
+                CanOfficeTools = false
+            });
+            try
+            {
+                cache.Remove("nb-sub:u1");
+                var (starterStatus, starter) = await GetAsync("/Staff/Overview?view=finished", BusinessRole.Owner);
+                Assert.Equal(HttpStatusCode.OK, starterStatus);
+                var starterText = WebUtility.HtmlDecode(starter);
+                Assert.Contains("Office tools aren't on your plan", starterText);
+                Assert.DoesNotContain("Download CSV", starterText);
+
+                var (starterNowStatus, starterNow) = await GetAsync("/Staff/Overview", BusinessRole.Owner);
+                Assert.Equal(HttpStatusCode.OK, starterNowStatus);
+                Assert.Contains("nb-team-cards", starterNow);
+                Assert.DoesNotContain("nb-team-balance", starterNow);
+                Assert.DoesNotContain(">Workload<", starterNow);
+                Assert.DoesNotContain(">Reassign…<", starterNow);
+            }
+            finally
+            {
+                _factory.Api.Subscription = previousSub;
+                cache.Remove("nb-sub:u1");
+            }
+
+            var (tailorStatus, tailor) = await GetAsync("/Staff/Overview", BusinessRole.Tailor);
+            Assert.Equal(HttpStatusCode.OK, tailorStatus);
+            Assert.Contains("Only the owner or a manager can see the team overview.", tailor);
+            Assert.DoesNotContain("Who can do what", tailor);
+            Assert.DoesNotContain("nb-team-cards", tailor);
+        }
+        finally
+        {
+            _factory.Api.StaffNow = previousNow;
+        }
+    }
+
     [Theory]
     [InlineData("/Dashboard")]
     [InlineData("/Production")]
@@ -365,6 +667,77 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
+    public async Task Board_shows_pieces_and_fitting()
+    {
+        var previous = _factory.Api.Orders;
+        _factory.Api.Orders = _ => ApiResult<PaginatedResponse<OrderListItemDto>>.Ok(Data.Page<OrderListItemDto>(
+            [Data.Item("o1", "Sewing") with { Pieces = 2, FittingDate = new DateOnly(2026, 12, 8) }]));
+        try
+        {
+            var (_, html) = await GetAsync("/Production?show=all", BusinessRole.Owner);
+            Assert.Contains("2 pieces", html);
+            Assert.Contains("Fitting 08 Dec 2026", html);
+            Assert.Contains("New order", html);
+        }
+        finally
+        {
+            _factory.Api.Orders = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Calendar_upsell_workload_and_job_sheet()
+    {
+        var previous = _factory.Api.Calendar;
+        _factory.Api.Calendar = (_, _, _) => Data.Problem<NeedleBase.Application.Contracts.Production.ProductionCalendarDto>(
+            HttpStatusCode.Forbidden, NeedleBase.Application.Licensing.OfficeToolsRules.NotAllowedCode);
+        try
+        {
+            var (_, upsell) = await GetAsync("/Production/Calendar", BusinessRole.Owner);
+            Assert.Contains("Calendar, workload and job sheets come with the Workshop plan.", upsell);
+        }
+        finally
+        {
+            _factory.Api.Calendar = previous;
+        }
+
+        var (_, legend) = await GetAsync("/Production/Calendar", BusinessRole.Owner);
+        Assert.Contains("Due, Fitting, Overdue", legend);
+        Assert.Contains("This week's job sheets", legend);
+
+        var previousWorkload = _factory.Api.Workload;
+        var start = new DateOnly(2026, 12, 7);
+        _factory.Api.Workload = (_, days) => ApiResult<NeedleBase.Application.Contracts.Production.ProductionWorkloadDto>.Ok(
+            new(start, days, 5,
+            [
+                new("u1", "Kofi", [new(start, 2, 6, true)], 0, 0)
+            ]));
+        try
+        {
+            var (_, workload) = await GetAsync("/Production/Workload?from=2026-12-07", BusinessRole.Owner);
+            Assert.Contains("Busy", workload);
+            Assert.Contains("Kofi", workload);
+        }
+        finally
+        {
+            _factory.Api.Workload = previousWorkload;
+        }
+
+        var (_, tailor) = await GetAsync("/Production/Workload", BusinessRole.Tailor);
+        Assert.Contains("Only the owner or a manager can see the workload.", tailor);
+
+        var (_, sheet) = await GetAsync("/Orders/JobSheet/o1", BusinessRole.Owner);
+        var text = WebUtility.HtmlDecode(sheet);
+        Assert.Contains("Job sheet · Order #ABCD1234", text);
+        Assert.Contains("Customer: Efua", text);
+        Assert.Contains("Bust: 92 cm", text);
+        Assert.Contains("Measurements (cm)", text);
+        Assert.DoesNotContain("GH₵", text);
+        Assert.DoesNotContain("+233", text);
+        Assert.DoesNotContain("245550123", text);
+    }
+
+    [Fact]
     public async Task Customer_names_are_html_encoded()
     {
         _factory.Api.Orders = _ => ApiResult<PaginatedResponse<OrderListItemDto>>.Ok(Data.Page<OrderListItemDto>(
@@ -375,11 +748,11 @@ public class RenderTests : IClassFixture<RenderTests.WebFactory>
     }
 
     [Fact]
-    public async Task Details_shows_spaced_phone_but_searches_by_the_stored_number()
+    public async Task Details_shows_spaced_phone_and_opens_the_customer_page()
     {
         var (_, html) = await GetAsync("/Orders/Details/o1", BusinessRole.Owner);
         Assert.Contains("&#x2B;233 24 555 0123", html); // code-gaps G15b (Razor encodes "+")
-        Assert.Contains("search=%2B233245550123", html);
+        Assert.Contains("/Customers/Details/c1", html);
     }
 
     [Fact]

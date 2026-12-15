@@ -1,0 +1,31 @@
+@model (string Title, IReadOnlyList<NeedleBase.Application.Contracts.Production.ShopDisplayOrderDto> Rows, int Total, bool Truncated, bool Overdue)
+@using NeedleBase.Application.Production
+@{
+    var more = Model.Truncated ? ShopDisplayRules.AndMore(Model.Total - Model.Rows.Count) : "";
+}
+<section class="nb-display-section @(Model.Overdue ? "nb-display-section--overdue" : "")" aria-labelledby="sec-@Model.Title.Replace(' ', '-')">
+    <h2 id="sec-@Model.Title.Replace(' ', '-')" class="nb-display-section__title">@Model.Title (@Model.Total)</h2>
+    @if (Model.Total == 0)
+    {
+        <p class="nb-display-section__empty">@ShopDisplayRules.SectionEmpty</p>
+    }
+    else
+    {
+        <ul class="nb-display-list">
+            @foreach (var row in Model.Rows)
+            {
+                <li class="nb-display-list__item">
+                    <span class="nb-display-list__main">#@row.DisplayRef · @row.CustomerFirstName</span>
+                    @if (!string.IsNullOrEmpty(row.DueDateDisplay) && (Model.Overdue || Model.Title.StartsWith("Ready", StringComparison.Ordinal)))
+                    {
+                        <span class="nb-display-list__meta">@row.DueDateDisplay</span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (!string.IsNullOrEmpty(more))
+        {
+            <p class="nb-display-section__more">@more</p>
+        }
+    }
+</section>

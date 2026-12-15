@@ -4,9 +4,9 @@ using NeedleBase.Mobile.Services.Updates;
 namespace NeedleBase.Mobile.Views;
 
 /// <summary>
-/// Update prompt (modal). Optional: "Update now" or "Later" (no automatic prompt for that version again).
+/// Update prompt (modal). Optional: "Update now" / "Install now" or "Later" (no automatic prompt for that version again).
 /// Required (this build is below minSupportedVersionCode): no "Later", Back does nothing, but sync keeps running
-/// underneath and the update never deletes local data.
+/// underneath and the update never deletes local data. Metered networks show size + Wi‑Fi guidance; user can still confirm.
 /// </summary>
 public sealed class UpdatePage : ContentPage
 {
@@ -25,6 +25,9 @@ public sealed class UpdatePage : ContentPage
         _updates = updates;
         _manifest = result.Manifest!;
         _required = result.Kind == UpdateKind.Required;
+        var ready = _updates.IsReadyToInstall(_manifest);
+        var size = FormatSize(_manifest.Size);
+        var metered = _updates.IsMeteredNetwork;
 
         var body = new VerticalStackLayout { Spacing = 10 };
         body.Add(new Image
@@ -36,9 +39,39 @@ public sealed class UpdatePage : ContentPage
             Aspect = Aspect.AspectFit
         });
         body.Add(Ui.Heading(_required ? "Update required" : "Update available"));
-        body.Add(Ui.Body(_required
-            ? $"NeedleBase {_manifest.VersionName} is needed to keep working with your shop's data. Your saved work stays on this phone and keeps syncing."
-            : $"NeedleBase {_manifest.VersionName} is ready ({FormatSize(_manifest.Size)}).", muted: false));
+
+        if (_required)
+        {
+            body.Add(Ui.Body(
+                $"You must install NeedleBase {_manifest.VersionName} to keep using NeedleBase with your shop's data. Your saved work stays on this phone and keeps syncing.",
+                muted: false));
+            if (ready)
+            {
+                body.Add(Ui.Body($"About {size}.", muted: true));
+            }
+            else
+            {
+                body.Add(Ui.Body(
+                    metered
+                        ? $"About {size} — use Wi‑Fi if you can, or tap Update now to download on mobile data."
+                        : $"About {size}.",
+                    muted: !metered));
+            }
+        }
+        else if (ready)
+        {
+            body.Add(Ui.Body($"NeedleBase {_manifest.VersionName} is ready (about {size}).", muted: false));
+        }
+        else if (metered)
+        {
+            body.Add(Ui.Body(
+                $"NeedleBase {_manifest.VersionName} is ready. About {size} — use Wi‑Fi, or tap Update now to download on mobile data.",
+                muted: false));
+        }
+        else
+        {
+            body.Add(Ui.Body($"NeedleBase {_manifest.VersionName} is ready (about {size}).", muted: false));
+        }
 
         if (!string.IsNullOrWhiteSpace(_manifest.ReleaseNotes))
         {
@@ -50,9 +83,14 @@ public sealed class UpdatePage : ContentPage
         body.Add(_status);
         body.Add(_error);
 
+        if (ready)
+        {
+            _status.Text = "Download ready. Tap Install now to finish.";
+        }
+
         _update = new Button
         {
-            Text = "Update now",
+            Text = ready ? "Install now" : "Update now",
             BackgroundColor = Ui.C("PrimaryDark", Colors.DarkGreen),
             TextColor = Colors.White,
             FontAttributes = FontAttributes.Bold,
@@ -84,9 +122,19 @@ public sealed class UpdatePage : ContentPage
         base.OnAppearing();
         try
         {
+            if (_updates.IsReadyToInstall(_manifest))
+            {
+                _update.Text = "Install now";
+                if (string.IsNullOrEmpty(_status.Text))
+                {
+                    _status.Text = "Download ready. Tap Install now to finish.";
+                }
+            }
+
             if (_required && ServiceHelper.GetService<SyncService>() is { } sync && await sync.PendingCountAsync() is var pending and > 0)
             {
-                _status.Text = $"{pending} change(s) are waiting to sync. They are kept and sync before or after the update.";
+                var pendingNote = $"{pending} change(s) are waiting to sync. They are kept and sync before or after the update.";
+                _status.Text = string.IsNullOrEmpty(_status.Text) ? pendingNote : $"{_status.Text} {pendingNote}";
             }
         }
         catch (Exception ex)
@@ -110,12 +158,14 @@ public sealed class UpdatePage : ContentPage
     {
         _update.IsEnabled = false;
         _error.IsVisible = false;
-        _progress.IsVisible = true;
-        _progress.Progress = 0;
-        _status.Text = "Downloading…";
+        var ready = _updates.IsReadyToInstall(_manifest);
+        _progress.IsVisible = !ready;
+        _progress.Progress = ready ? 1 : 0;
+        _status.Text = ready ? "Preparing install…" : "Downloading…";
         _cts = new CancellationTokenSource();
         var progress = new Progress<double>(p =>
         {
+            _progress.IsVisible = true;
             _progress.Progress = p;
             _status.Text = p >= 1 ? "Checking the download…" : $"Downloading… {p:P0}";
         });
@@ -152,7 +202,7 @@ public sealed class UpdatePage : ContentPage
         finally
         {
             _update.IsEnabled = true;
-            _update.Text = "Update now";
+            _update.Text = _updates.IsReadyToInstall(_manifest) ? "Install now" : "Update now";
         }
     }
 

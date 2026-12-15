@@ -24,6 +24,7 @@ internal static class UpdatePrompter
                 var result = await updates.CheckAsync(manual: false);
                 if (result.Kind != UpdateKind.None && result.Manifest is not null)
                 {
+                    updates.PrefetchInBackground(result.Manifest);
                     await MainThread.InvokeOnMainThreadAsync(() => ShowAsync(updates, result));
                 }
             }
@@ -46,6 +47,8 @@ internal static class UpdatePrompter
             return;
         }
 
+        // Prefetch on unmetered when opening from More as well (no-op if already cached / metered / busy).
+        updates.PrefetchInBackground(result.Manifest);
         await navigation.PushModalAsync(new UpdatePage(updates, result));
     }
 }

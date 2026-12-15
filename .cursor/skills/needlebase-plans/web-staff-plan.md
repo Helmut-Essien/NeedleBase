@@ -1,6 +1,6 @@
 # Staff on the web: who does what, orders finished and workload
 
-**Status: plan written 1 Dec 2026, not started.** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can now also create orders and record payments, online-only (§5A, chunks WC1–WC7, built right after Owes); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 8th group. Orders created and payments recorded on the web are attributed to the signed-in user in the activity log, as on the phone; "finished" figures don't depend on which device made the order. Part of [web-plan.md](web-plan.md). Do not start until the user asks; clear [web-plan.md §11](web-plan.md) "Still to verify" first.
+**Status: plan written 1 Dec 2026; Team overview screen designed 8 Dec 2026; S1–S4 built 8 Dec 2026 (group complete; J12 not run).** **1 Dec 2026 decisions** (see [web-plan.md §11](web-plan.md)): the web can also create orders and record payments, online-only (§5A, WC1–WC7 built); all questions in this doc decided 1 Dec 2026 (§9). Order of work: 8th group after customers. Orders created and payments recorded on the web are attributed to the signed-in user in the activity log, as on the phone; "finished" figures don't depend on which device made the order. Part of [web-plan.md](web-plan.md). Screen design (no tabs — three links like Regulars) is in [web-screens.md § Team overview](../needlebase-uiux/web-screens.md#team-overview-designed-8-dec-2026).
 
 Why: the web Staff page (Owner) already does invite, role change, deactivate/reactivate and reassign orders — and the phone has the same in More → Staff. What's missing is the *overview*: who has what right now, who finished what, and whether work is spread fairly. That is review work, so it belongs on the big screen.
 
@@ -38,26 +38,48 @@ Why: the web Staff page (Owner) already does invite, role change, deactivate/rea
 - Indexes: `Orders (BusinessId, AssignedToUserId, Status)`, `(BusinessId, ReadyAtUtc)`.
 - Former staff (deactivated) appear in "Finished" for periods they worked, labelled "(no longer on the team)"; not in "Right now".
 
-## 5. Web UI
+## 5. Web UI (designed 8 Dec 2026 — no tabs)
 
-- Tabs "Right now", "Finished", "Who can do what".
-- Right now: cards per person ≥ 1024 px (3 per row), table on narrow screens; each card "Kofi Mensah · Tailor · 6 active orders · 11 pieces · 1 overdue · Next due 4 Dec 2026"; "Unassigned" card first when > 0.
-- Finished: period bar; table Person · Ready · Collected · Pieces · On time · Average days; CSV download (Workshop+); note under the table "Counts orders by the person they were assigned to when they became Ready."
-- Balance: horizontal bars with numbers; "Busy" text label.
-- States: no staff yet "It's just you for now. Invite staff from the Staff page."; Starter → Finished/Balance upsell; Tailor → no link (direct URL refused).
-- Accessibility: data tables with headers; bars have text values.
+Full write-up: [web-screens.md § Team overview](../needlebase-uiux/web-screens.md#team-overview-designed-8-dec-2026).
+
+- Route `/Staff/Overview`. Not a sidebar item. “Team overview” link beside the Staff title for Owner/Manager.
+- Three **links** (not tabs): Right now · Finished · Who can do what (`?view=now|finished|permissions`), same pattern as Regulars.
+- Right now: cards ≥ 1024 px (3 per row); table under that; cards under 768px. Unassigned first when > 0. Workload balance bars sit under Right now when `OfficeTools`.
+- Finished: period bar (this / last / last 3 months / custom ≤ 12 months); table; CSV (Workshop+); “Figures start from…” when history is partial.
+- Who can do what: static permissions table from role rules.
+- States: no staff yet “It's just you for now. Invite staff from the Staff page.”; Starter → Finished/balance upsell; Tailor → no link (direct URL refused).
+- Accessibility: data tables with headers; bars have text values; `aria-current` on the active section link.
+
+## 5A. Backfill check (dev DB, 8 Dec 2026)
+
+Measured on local Postgres `NeedleBase` before S1 code:
+
+| Fact | Count |
+|------|------:|
+| Orders | 90,887 |
+| Status = Ready | 1,198 |
+| Status = Collected | 2,252 |
+| Ready/Collected with a Ready `order.status_changed` audit | 2,327 |
+| Collected with a Collected audit | 2,085 of 2,252 |
+| First Ready status audit | 22 Oct 2026 12:23 UTC |
+
+About two thirds of Ready/Collected rows have a Ready event to backfill; Collected coverage is high. Orders without history stay null and drop out of Finished, with “Figures start from 22 Oct 2026” (Accra display) once the migration runs. Production copy should be re-checked the same way before release.
 
 ## 6. Copy
 
 | Key | Text |
 |-----|------|
 | Title | "Team overview" · subtitle "Who is working on what, and what has been finished." |
-| Tabs | "Right now", "Finished", "Who can do what" |
+| Section links | "Right now", "Finished", "Who can do what" |
 | Card | "{n} active orders · {m} pieces · {o} overdue · Next due {dd MMM yyyy}" |
 | Finished columns | "Ready", "Collected", "Pieces", "On time", "Average days" |
 | Note | "Counts orders by the person they were assigned to when they became Ready." · "Figures start from {dd MMM yyyy}." |
 | Busy | "Busy" · help "More than one and a half times the team's average." |
 | Former | "(no longer on the team)" |
+| Tailor | "Only the owner or a manager can see the team overview." |
+| Empty Right now | "It's just you for now. Invite staff from the Staff page." |
+| Empty Finished | "Nobody finished an order in this period." |
+| Back | "Back to staff" |
 
 ## 7. Tests
 
@@ -67,10 +89,10 @@ Why: the web Staff page (Owner) already does invite, role change, deactivate/rea
 
 ## 8. Chunks
 
-1. **S1 Completion timestamps + backfill** (M). *Accept:* domain/API/sync tests; backfill verified on the dev DB copy.
-2. **S2 Overview "Right now" + permissions table** (S).
-3. **S3 "Finished" + CSV** (M, needs D1).
-4. **S4 Balance + reassign link, docs, J12** (S).
+1. **S1 Completion timestamps + backfill** (M). **Built 8 Dec 2026.** `Order.ReadyAtUtc` / `CollectedAtUtc` / `ReadyByUserId` on `SetStatus`; migration `OrderCompletionTimes` + audit backfill; sync pull optional fields (phone ignores); morning ready list sorts by `ReadyAtUtc`; range reports use `CollectedAtUtc` for collected count and average days. Domain + `OrderCompletionApiTests` + RangeReport tests. Dev DB backfill: ~2,329 ReadyAtUtc, ~2,086 CollectedAtUtc; first Ready 22 Oct 2026; ~1,123 Ready/Collected still null (no audit).
+2. **S2 Overview "Right now" + permissions table** (S). **Built 8 Dec 2026.** `GET api/staff/overview/now`, `GET api/staff/permissions`; `/Staff/Overview` (Right now + Who can do what; Finished link shows Workshop upsell or a short stub until S3); "Team overview" beside Staff title; Orders list accepts `assigned=unassigned`.
+3. **S3 "Finished" + CSV** (M, needs D1). **Built 8 Dec 2026.** `GET api/staff/overview/finished?from&to` + `GET api/staff/overview/finished.csv` (Workshop+ `OfficeTools`, Owner/Manager); period presets this/last/last 3 months/custom ≤12 months; table Person · Ready · Collected · Pieces · On time · Average days; former staff labelled; “Figures start from…”; UTF-8 BOM CSV. Tests: `StaffApiTests.Overview` finished cases, `StaffTeamRulesTests` period helpers, `RenderTests.Team_overview…` Finished.
+4. **S4 Balance + reassign link, docs, J12** (S). **Built 8 Dec 2026.** Right now (Workshop+ `OfficeTools`) shows Workload bars of active pieces vs the shop average (`AveragePieces` / `IsBusy` on `StaffNowOverviewDto`, Busy above 1.5×); SVG bars (CSP-safe); “Reassign…” → `/Orders` filtered to that person (`assigned` + open). Starter: Right now without the balance block. Tests: `StaffTeamRulesTests` balance helpers, `StaffApiTests.Overview` Busy, `RenderTests` balance/Reassign + Starter gate. J12 not run.
 
 *Likely files:* `Domain/Entities/Order.cs`, `Application/Orders/OrderService.cs`, sync apply path, `Infrastructure/Persistence/Migrations/*_OrderCompletionTimes.cs`, `Api/Controllers/StaffController.cs`, `Web/Pages/Staff/Overview.cshtml(.cs)`.
 

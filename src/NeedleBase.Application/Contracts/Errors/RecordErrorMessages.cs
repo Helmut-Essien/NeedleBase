@@ -94,7 +94,7 @@ public static class RecordErrorMessages
         RecordError.ExpenseForbidden => NeedleBase.Application.Expenses.ExpenseRules.ForbiddenMessage,
         RecordError.ExpensesNotAllowed => NeedleBase.Application.Expenses.ExpenseRules.NotAllowedMessage,
         RecordError.ExpenseOrderInvalid => "That order isn't in your shop. Pick another order or leave it blank.",
-        RecordError.ExpenseFilterInvalid => "Check the month and category.",
+        RecordError.ExpenseFilterInvalid => "Check the dates, month and category.",
         RecordError.MoneyForbidden => NeedleBase.Application.Owed.OwedRules.ForbiddenMessage,
         RecordError.MoneyFilterInvalid => "Check the age, amount, status or sort.",
         RecordError.PdfReceiptsNotAllowed => "PDF receipts come with the Workshop and Production plans.",

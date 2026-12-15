@@ -81,6 +81,13 @@ public class PlanEmailTemplateTests
         Assert.Equal("weekly_summary", weekly.Kind);
         Assert.Contains("Balances owed: GH₵ 500.00 across 2 orders", weekly.TextBody);
         Assert.Contains("23 Nov – 29 Nov 2026", weekly.TextBody);
+        Assert.DoesNotContain("See next week's workload", weekly.TextBody);
+
+        var weeklyLink = EmailTemplates.WeeklySummary(
+            "ama@shop.gh", "Ama", "Ama Stitches", new DateOnly(2026, 11, 23),
+            10, 1, 3, 500m, 2, 200m, "https://app.needlebase.test");
+        Assert.Contains("See next week's workload: https://app.needlebase.test/Production/Workload", weeklyLink.TextBody);
+        Assert.Contains(">See next week's workload</a>", weeklyLink.HtmlBody);
 
         var assigned = EmailTemplates.OrderAssigned(
             "esi@shop.gh", "Esi", "Ama Stitches", "ABCD1234", "Kofi <script>", new DateOnly(2026, 11, 26),

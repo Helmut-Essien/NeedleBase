@@ -4583,3 +4583,961 @@ Postgres (started by this run for the Api tests) stopped again, port 5435 verifi
 
 ### Status
 **COMPLETE** — build/test PASS, no findings. This re-verify record committed separately. Not pushed (branch ahead 3). Next chunk: O3 (bulk endpoints + web bulk bar), only when the user asks.
+
+## Ralph Balanced — O3 slice (bulk status and assign) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `3c1e868` at start; working tree was the uncommitted O3 slice (15 modified + 9 untracked). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (up to 100 sequential `OrderService` writes per request, by design so email and per-order audit stay one path). No benchmark project (`*Bench*` search empty), so the perf gate is N/A.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:34) |
+| Lint | PASS | No separate formatter (`dotnet format` is not enforced). The enforced warning gate is `-warnaserror` on that build: 0 warnings. No shell scripts in the slice. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,992 tests, 0 failed (Domain 116, Application 577, Web 396, Mobile 466, Api 437) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS after F1 | Read `Index.cshtml`, `print.css`, `BulkOrderService`, `OrderService.UpdateStatusAsync` | F1 print | Double-submit attribute is covered by the global guard |
+| 2 Edge cases | PASS | Read `BulkOrderRules.Normalize`, `Order.SetStatus`, email outbox dedupe | — | Cap counts duplicates; terminal and same-status skip before a write; race lock maps to skipped |
+| 3 Security | PASS | Read controller `MapBulk`, `FilterQuery.Path`, render-test token assert | — | Role then plan then ids; other shop is not found; confirm text is encoded; redirect path is `/Orders` plus escaped query |
+| 4 Senior | PASS | Read DTOs, DI registration, audit action prefix | — | Additive POST routes, no migration; `order.bulk_changed` matches the `order.` activity group |
+| 5 UI | PASS after F1 | Read `order-bulk.js`, `_OrdersTable.cshtml`, print rule | F1 | Confirm is a second post; labels and the token are in the rendered page. A live browser click was not run |
+
+### Findings
+- **Fixed F1 (P1, High):** `Index.cshtml` put `class="nb-no-print"` on `<form id="order-bulk">`, and the orders table is inside that form. `print.css:14` sets `.nb-no-print { display: none !important }` inside `@media print`, so Print (the O2 button, shown to the same Workshop owners) hid the list. The class now sits only on the toolbar (`Index.cshtml:164`). `RenderTests.Orders_page_renders_the_o2_filter_controls` asserts the form tag has no `nb-no-print`, the toolbar does, and `nb-print-clean` is still inside the form. That test passed in the full Web run (396 passed).
+- **Dismissed:** `data-nb-once-submit` on the buttons does nothing by itself (`site.js:163` only binds `form[data-nb-once]`, used by account deletion). Every form is already guarded by the submit listener at `site.js:6-18`, which ignores a second submit and disables the clicked button after the request is built.
+- **Dismissed:** A summary audit is written even when every item is skipped or not found (`BulkOrderService.cs:145-154`). That matches the service contract: one `order.bulk_changed` when the call is allowed to run, and no summary on a whole-request refusal.
+- **Recorded (P3):** an unexpected per-item `OrderError` becomes Failed with a null reason, so the sentence says "couldn't be changed" (`BulkOrderCopy.cs:47`).
+- **Recorded (P3):** a crafted post from a Manager on Starter gets "This comes with the Workshop plan." The bar is not shown, and the on-page upsell stays role-aware.
+
+### Teardown
+No temporary files, no `.cursor/ralph/` sentinel, and this run did not start or stop Postgres (the Api tests used the database that was already available). `git status --porcelain` after the slice commit `b35253f`: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the confirm post was not clicked in a browser. Slice committed `b35253f` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: O4 (Orders CSV), only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed O3 commits — 7 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`, ahead 2; working tree clean. Unpushed range `origin/PlanNameCatalogue..HEAD` = `b35253f` (O3 slice, 24 files) + `53d07fd` (review record). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (unchanged: up to 100 sequential `OrderService` writes). `*Bench*` search still empty.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:25) |
+| Lint | PASS | Same build, `-warnaserror`, 0 warnings. No shell scripts in the range. `dotnet format` is not enforced. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,992 tests, 0 failed (Domain 116, Application 577, Web 396, Mobile 466, Api 437) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs | PASS | `Index.cshtml:159` form has no `nb-no-print`; the toolbar at `:164` does; the table partial stays inside the form. `RenderTests.cs:194-198` asserts that split. F1 from the slice review remains fixed |
+| 2 Edge cases | PASS | `BulkOrderRules.Normalize` still counts duplicates toward 100 and returns before any write; terminal and same-status skips are unchanged |
+| 3 Security | PASS | Web `CanEditOrders` and `OrderEditor.CanEdit` both call `PaymentRules.CanManage` (`Owner` or `Manager`, `PaymentRules.cs:79`). Diff secrets scan hit only the test double `Email:Password` = `not-a-real-password` in `OrderBulkApiTests`. Web JSON uses `JsonSerializerDefaults.Web` (camelCase) |
+| 4 Senior | PASS | `order.bulk_changed` still has display "Changed several orders" and sits under the `order.` group (`AuditActions.cs:24`, `:107`, `:190`). No migration |
+| 5 UI | PASS | Print fix still in the committed view. Confirm remains a second post. A live browser click was not run |
+
+### Findings
+- None new. Slice-review dismissals and the two P3 notes stand.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 2 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the confirm post was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: O4 (Orders CSV), only when the user asks.
+
+## Ralph Balanced — O4 slice (orders CSV) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `4f99374` at start; working tree was the uncommitted O4 slice (14 modified + 2 untracked, then the review fixes). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (one download reads up to 10,000 orders plus payment sums). No benchmark project (`*Bench*` search empty), so the perf gate is N/A.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:16) |
+| Lint | PASS | No separate formatter (`dotnet format` is not enforced). The enforced warning gate is `-warnaserror` on that build: 0 warnings. No shell scripts in the slice. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,998 tests, 0 failed (Domain 116, Application 577, Web 400, Mobile 466, Api 439) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS after F1 | Read `OrderService.OrdersCsvAsync`, API CSV test | F1 balance | Columns for a paid-in-full order already added up |
+| 2 Edge cases | PASS after F2, F3 | Read `DownloadedDocument.IsSafeApiPath`; two full-suite runs | F2 search `..`; F3 10,000-row insert | Cap, formula guard, tailor money columns, and a bad date are covered by `OrderCsvApiTests` |
+| 3 Security | PASS | `git diff` secrets scan; read `SubscriptionWriteGuard`, `FilterQuery.Path` | — | No secret hits. GET is allowed while read-only. Redirect stays on `/Orders` |
+| 4 Senior | PASS | Read controller route, DI, audit throttle assertion | — | Additive `GET /api/orders.csv`, no migration. `export.csv_downloaded` is throttled |
+| 5 UI | PASS | Read `Index.cshtml`, `print.css` | — | Download sits beside Print inside `nb-no-print`. The orders form does not have that class. A live browser click was not run |
+
+### Findings
+- **Fixed F1 (P2, High):** a cancelled order with money still unpaid was written as Balance `0.00`, so Total, Paid and Balance did not add up (`OrderService.cs:157` now uses total minus non-voided payments). `OrderCsvApiTests` expects `90.00,40.00,50.00`. The "Has a balance" filter still skips cancelled orders.
+- **Fixed F2 (P2, High):** `DownloadedDocument.IsSafeApiPath` rejected any `..` in the whole string, so a search such as `a..b` threw before the download (`DownloadedDocument.cs:60` checks only the path before `?`). `DocumentDownloadTests` allows `api/orders.csv?search=a..b` and still rejects `api/../admin` and `api/%2e%2e/admin`. The page test requests `document:api/orders.csv?search=a..b`.
+- **Fixed F3 (P2, High):** the cap test inserted 10,001 orders. Two full Api runs then failed tests that were not part of this slice (`WhatsApp_PhoneStatusChange_ViaSync_QueuesOnce_EvenWhenPushedAgain`: "order not in pull"; `FailingMessage_DoesNotHoldUpTheNext`: "good mail took 265 ms"). The same WhatsApp test passed on its own. The cap test now lowers `OrdersController.CsvMaxRows` to 2 (`OrdersController.cs:25`) and creates three orders. The following full suite passed (Api 439).
+- **Dismissed:** Print still shows the table. The download link is inside `<div class="nb-no-print">` at `Index.cshtml:128`. `<form id="order-bulk">` at line 160 has no `nb-no-print`. `print.css:14` hides `.nb-no-print` and `.btn`. The render test still asserts that split and passed.
+- **Dismissed:** `FilterQuery.Path` (`FilterQuery.cs:37`) always starts with the caller path and escapes query values, so the CSV failure redirect cannot leave `/Orders`.
+- **Dismissed:** a lapsed shop can download. `SubscriptionWriteGuard.cs:23` allows GET, and `OrderCsvApiTests` got 200 after lapse.
+- **Dismissed:** secrets scan of the slice diff printed `NO_SECRET_HITS`.
+- **Recorded (P3):** the website returns the file and does not show `DocumentFiles.TruncatedMessage` when the cap is hit. The Api sets `X-NeedleBase-Truncated`. Who owes me does the same.
+- **Recorded (P3):** Download CSV is only rendered when the current page has rows. The handler itself is not limited to that page.
+
+### Teardown
+No temporary files and no `.cursor/ralph/` sentinel. Postgres on port 5435 was already running; this run did not start or stop it. `git status --porcelain` after the slice commit `9398a73`: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the download was not clicked in a browser. Slice committed `9398a73` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: morning view M1–M2, only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed O4 commits — 7 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`, ahead 2; working tree clean. Unpushed range `origin/PlanNameCatalogue..HEAD` = `9398a73` (O4 slice) + `db0914b` (review record). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (unchanged: one download reads up to 10,000 orders plus payment sums). `*Bench*` search still empty.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:16.76). Ended 2026-12-07T09:45:40Z |
+| Lint | PASS | Same build, `-warnaserror`, 0 warnings. No shell scripts in the range. `dotnet format` is not enforced. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 1,998 tests, 0 failed (Domain 116, Application 577, Web 400, Mobile 466, Api 439) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs | PASS | `OrderService.cs:115-123` checks Office tools before `FilteredOrders`. Balance at `:159` is total minus non-voided payments, including a cancelled order. F1 from the slice review remains fixed |
+| 2 Edge cases | PASS | `DownloadedDocument.cs:60-67` checks only the path before `?`, including after up to four unescapes (`:29-53`). `OrdersController.CsvMaxRows` at `:25` still defaults to 10,000; the cap test lowers it to 2. F2 and F3 remain fixed |
+| 3 Security | PASS | Diff scan of `origin/PlanNameCatalogue..HEAD` matched only the fixture name "Yaw Secret" and this log's earlier "NO_SECRET_HITS" sentence. `SubscriptionWriteGuard.cs:23` allows GET. `TokenService.cs:63` puts the role on `ClaimTypes.Role`. `FilterQuery.cs:37` starts from the caller path |
+| 4 Senior | PASS | `GET /api/orders.csv` stays an absolute route (`OrdersController.cs:73`). No migration. Audit action remains `export.csv_downloaded` |
+| 5 UI | PASS | Download CSV is inside `<div class="nb-no-print">` at `Index.cshtml:128`. `<form id="order-bulk">` at `:160` has no `nb-no-print`. `print.css:14` hides `.nb-no-print` and `.btn`. A live browser click was not run |
+
+### Findings
+- None new. Slice-review dismissals and the two P3 notes stand (the page does not show the truncation sentence; Download CSV is rendered when the current page has rows).
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the download was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: morning view M1–M2, only when the user asks.
+
+## Ralph Balanced — M1–M2 slice (morning view) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `4129442` at start; working tree was the uncommitted M1–M2 slice (24 modified + untracked `_MorningList.cshtml`). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (one dashboard summary runs several capped queries plus the existing who-owes aggregate). No benchmark project (`*Bench*` search empty), so the perf gate is N/A. The review made no code changes.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:32.34). Ended 2026-12-07T10:43:22Z |
+| Lint | PASS | No separate formatter (`dotnet format` is not enforced). The enforced warning gate is `-warnaserror` on that build: 0 warnings. No shell scripts in the slice. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,005 tests, 0 failed (Domain 116, Application 577, Web 403, Mobile 466, Api 443) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `DashboardService.TakeAsync`, `OwnWork`, `Index.cshtml.cs` URLs | — | Lists order on columns, then `Take(5)`, then map in memory. Fittings stay shop-wide. Ready is Owner/Manager and OfficeTools |
+| 2 Edge cases | PASS | Read null-vs-empty gating; `DashboardApiTests` morning facts | P3 owing-fail, P3 tailor count | Cap, other shop, collected-today, ready sort, lapse, and bad fitting dates are covered |
+| 3 Security | PASS | `git diff` secrets scan; read see-all URL builders | — | Scan matched only the fixture name "Yaw Secret". See-all paths are fixed `/Orders` URLs plus an invariant date |
+| 4 Senior | PASS | Read DTO, DI, fitting binder | — | Additive summary fields, no migration. `FittingFrom`/`FittingTo` sit at the end of `OrderQuery` |
+| 5 UI | PASS | Read `Index.cshtml`, `_MorningList.cshtml`, `site.css:537-544` | P3 grid, P3 ready sort | Empty copy and the Workshop note are covered by render tests. A live browser click was not run |
+
+### Findings
+- No P0, P1, or P2. No code change in this review.
+- **Dismissed:** fittings today and ready-not-collected are null when `OfficeTools` is false (`DashboardService.cs:105-117`), so the page shows "More on the Workshop plan" (`Index.cshtml.cs:40-51`) rather than an empty list. Top owing stays for Owner/Manager on Starter (`:119-124`); web-plan §6 keeps it because Who owes me already shipped on Starter.
+- **Dismissed:** a tailor's due-today and overdue rows use `OwnWork` (`DashboardService.cs:97-101`, `:142-153`). Fittings use the open query, shop-wide. See all adds `assigned=me` only for due today and overdue (`Index.cshtml.cs:59-62`, `:111-115`).
+- **Dismissed:** fitting from/to is a list filter on the shared binder. A reversed pair is 400 (`OrdersController.cs:181-183`). The orders page drops a reversed pair the same way it drops reversed created dates. Starter can use the filter; only the dashboard block is the office extra.
+- **Dismissed:** a lapsed shop can still GET the summary, and `OfficeTools` stays true because entitlements come from the stored plan. `Morning_workshop_blocks_follow_the_plan_and_stay_visible_when_lapsed` covers it.
+- **Dismissed:** Due next and recent payments stay their own HTTP calls. The one new call is the morning lists plus top owing. The phone app is unchanged. No new POST, so antiforgery does not apply.
+- **Dismissed:** secrets scan of the slice diff matched only the fixture name "Yaw Secret". Test doubles use the existing fixture password and `licenses.Protect("NB-TEST-KEY")`.
+- **Recorded (P3):** Ready "See all" is `/Orders?status=Ready` (`Index.cshtml.cs:62`). The orders list has no oldest-modified sort, so that page is not the same order as the dashboard list. `ReadyAtUtc` is still the later staff-plan field (`DashboardService.cs:113`).
+- **Recorded (P3):** the Overdue count stays shop-wide (`DashboardService.cs:96`) while a tailor's list is their own orders, so the number and the list can disagree.
+- **Recorded (P3):** from 1200px a tailor has two columns in the three-column `.nb-morning` grid (`site.css:542-544`), so those tracks use two thirds of the width.
+- **Recorded (P3):** a failed `TopOwingAsync` is stored as an empty list (`DashboardService.cs:123`), which the page renders as "No one owes you money right now." The only Fail for a manager is role-forbidden, and this path runs only when the caller can manage money. A throw inside the owing aggregate fails the whole summary.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after the slice commit `ffa7869`: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: class B was not measured (no harness), and the dashboard was not clicked in a browser. Slice committed `ffa7869` (authorized by the Ralph prompt); this log committed separately. Not pushed. Next chunk: reports R1–R6, only when the user asks.
+
+## Ralph Balanced — re-verify of unpushed M1–M2 commits — 7 Dec 2026
+Iteration 1 (re-run). Snapshot: branch `PlanNameCatalogue`, ahead 2; working tree clean. Unpushed range `origin/PlanNameCatalogue..HEAD` = `ffa7869` (M1–M2 slice) + `5d998cd` (review record). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (unchanged: one dashboard summary runs several capped queries plus the existing who-owes aggregate). `*Bench*` search still empty. No code change in this re-verify.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:18.03). Ended 2026-12-07T10:51:30Z |
+| Lint | PASS | Same build, `-warnaserror`, 0 warnings. No shell scripts in the range. `dotnet format` is not enforced. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,005 tests, 0 failed (Domain 116, Application 577, Web 403, Mobile 466, Api 443) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger (re-read of committed blobs)
+| Pass | State | Evidence |
+|---|---|---|
+| 1 Bugs | PASS | `TakeAsync` orders columns, then `Take(ListCap)`, then maps in memory (`DashboardService.cs:155-171`). `OwnWork` is only the due-today and overdue queries (`:97-101`, `:142-153`). Fittings use the open query (`:109-110`). Ready runs only when `officeTools` and `canManage` (`:107-116`) |
+| 2 Edge cases | PASS | Starter gets null fittings and ready (`:105-106`, `:135-136`). Cap is `ListCap` 5 (`:23`, `:169`). A blank tailor id matches nothing (`:150-151`). Reversed fitting dates are 400 (`OrdersController.cs:181-183`). The orders page drops a reversed pair (`Index.cshtml.cs:389-394`). `FilteredOrders` applies the fitting window (`OrderService.cs:245-252`) |
+| 3 Security | PASS | Diff scan of `origin/PlanNameCatalogue..HEAD` matched only the fixture name "Yaw Secret". See-all URLs are fixed `/Orders` paths plus an invariant date (`Index.cshtml.cs:59-62`, `:111-115`). `SubscriptionWriteGuard.cs:23` allows GET, so a lapsed shop can still load the summary. No migration in the range |
+| 4 Senior | PASS | `GET api/dashboard/summary` is unchanged as a route (`DashboardController.cs:21-24`). `FittingFrom` and `FittingTo` are the last optional fields on `OrderQuery`. No new POST |
+| 5 UI | PASS | `.nb-morning` is one column, two from 768px, three from 1200px (`site.css:537-544`). Empty copy and the Workshop note are in `Index.cshtml.cs:40-57` and `Index.cshtml:69-73`. A live browser click was not run |
+
+### Findings
+- None new. Slice-review dismissals and the four P3 notes stand (Ready see-all is not oldest-modified; the overdue count stays shop-wide for a tailor; a tailor's two columns sit in the three-column grid; a failed who-owes result is an empty list).
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. `git status --porcelain` after this commit: clean.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no new findings. Notes carried forward: class B was not measured, and the dashboard was not clicked in a browser. This re-verify record committed separately. Not pushed. Next chunk: reports R1–R6, only when the user asks.
+
+## Ralph Balanced — R1–R6 slice (any-period reports) — 7 Dec 2026
+Iteration 1. Snapshot: branch `PlanNameCatalogue`, HEAD `93078eb` at start; working tree was the uncommitted R1–R6 slice (23 modified + 9 untracked). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (`RangeReportService.LoadAsync` reads every order and payment up to the end date, then the calculator walks them in memory). No benchmark project (`find *Bench*` empty; no migration in the slice), so the perf gate is N/A. One P2 fix, then the gates.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:38.13). Ended 2026-12-07T11:30:51Z |
+| Lint | PASS | No separate formatter. `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. The enforced warning gate is `-warnaserror` on that build: 0 warnings. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,023 tests, 0 failed (Domain 116, Application 585, Web 410, Mobile 466, Api 446). Ended 2026-12-07T11:32:18Z |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `RangeReportService.cs`, `ReportsController.cs`, `RangeReportCalculator` via the new tests | — | One formula. Monthly still owed stays `PaidToDate`. Range still owed uses payment dates. Pack rows are filtered to the range after that read |
+| 2 Edge cases | PASS | Read `ReportRules.TryResolveRange`, `FilterDates.TryParse`, `RangeReportTests` | — | Reversed, over 24 months, and before 2020 fail closed. A payment one tick before the Accra day is excluded. Collected stays null |
+| 3 Security | PASS | `git diff` secrets scan; read `IsSafeApiPath`, `CsvCell` guard, tenant filters | — | The only `connectionString` hit is unchanged context in `DependencyInjection.cs` next to the new registration. Downloads use `yyyy-MM-dd` after `TryResolveRange` |
+| 4 Senior | PASS | Read indexes in `ApplicationDbContext.cs:596`, `:628`, `:653`, `:685` | — | No new migration. `GET` routes, so a lapsed shop can still download. Phone monthly path is unchanged |
+| 5 UI | PASS | Read `Range.cshtml:80`, `Range.cshtml.cs:163-169`, `site.css:892-906` | P2 chart scale, fixed | Tiles: 1 column, 2 from 768px, 5 from 1200px. Charts side by side from 768px. No inline style. A live browser click was not run |
+
+### Findings
+- **Fixed (P2):** the default chart is one month, view box `0 0 56 200`, and the SVG used the default meet rule inside a full-width 11rem box, so the drawing was about 49px wide. `preserveAspectRatio="none"` (`Range.cshtml:80`) stretches it to the card. The profit stroke uses `vector-effect: non-scaling-stroke` (`site.css:899`) so the line stays 2px. One point draws no line, so a single month spans `8,y` to `48,y` (`Range.cshtml.cs:163-169`). `Any_period_shows_the_chart_the_garment_and_the_pack_link` asserts both.
+- **Dismissed:** money, spent, orders, methods and categories for a full month come from `RangeReportCalculator.Of`, which `MonthlyReportCalculator.Build` calls. `RangeReportTests.One_full_month_matches_the_monthly_calculator` keeps the monthly still-owed figure (`PaidToDate`) and shows the range figure is the balance at 31 Oct. Existing `MonthlyReportTests` passed in the 585 Application tests.
+- **Dismissed:** garment lines are orders created in the range (`RangeReportService.cs:109-114`) with `order.BusinessId == businessId` plus the tenant filter. Cancelled orders are dropped in `RangeReportCalculator.Garments`. Payments have no recorded-by user, so that CSV column is blank (`AccountantPack.cs:51`).
+- **Dismissed:** `FilterDates.TryParse` accepts only `yyyy-MM-dd` (`FilterDates.cs:25-29`). The download audit stores that query text after the range has resolved (`ReportsController.cs:157-161`). The web download path is built from invariant `yyyy-MM-dd` (`Range.cshtml.cs:88-90`) and `DownloadedDocument.IsSafeApiPath` rejects `..`.
+- **Dismissed:** secrets scan of the slice diff matched only the pre-existing `var connectionString = DatabaseConnection.Build(configuration);` context line in `DependencyInjection.cs`. No new migration file. Indexes already present: Orders `(BusinessId, CreatedAtUtc)` at `ApplicationDbContext.cs:596`, OrderLines `(BusinessId, OrderId)` at `:628`, Payments `(BusinessId, RecordedAtUtc)` at `:653`, Expenses `(BusinessId, SpentOn)` at `:685`.
+- **Dismissed:** the period form is GET, so it has no antiforgery token. Starter uses the existing `UpsellModel.Reports`. A tailor returns before the API call (`Range.cshtml.cs:35-39`).
+- **Recorded (P3):** `DownloadedDocument.cs:9` still says only CSV and PDF are passed through. The switch at `:17` does pass `application/zip`.
+- **Recorded (P3):** a tailor still sees the period form. The forbidden sentence is above it, and no report is loaded.
+- **Recorded (P3):** the compare sentence uses `Months.Count` (`ReportDtos.cs` `Change`), so a 15-day range says "the previous 1 month" while the previous window is the same number of days.
+- **[UNVERIFIED]:** an accountant pack for a period with no orders and no payments builds `customerIds` as an empty list and calls `Contains`. That path was not given its own test. The pack test always has an order.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 4 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel. Slice committed `27884e3`. `git status --porcelain` after that commit: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. The chart-scale P2 is fixed in `27884e3`. Notes: class B was not measured (no harness), journey J9 was not clicked in a browser, print preview was not opened, and the ZIP was not opened in a spreadsheet. This log committed separately. Not pushed. Next chunk: production P1–P5, only when the user asks.
+
+## Ralph Balanced — P1–P5 slice (production calendar, workload, job sheets) — 7 Dec 2026
+Iteration 1. Snapshot at start: branch `PlanNameCatalogue`, HEAD `40e3ed8`; working tree was the uncommitted P1–P5 slice (28 modified, plus untracked production controller, planner, PDF, calendar, workload, job-sheet pages, `FittingDateIndex`, and the new tests). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (calendar and workload read open orders in a 7–62 day window; not a stated hot path). `*Bench*` search returned no files, so the perf gate is N/A. Three P2 fixes, then the gates.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:53.52). The clock read 2026-12-07T13:03:14Z after the test run that followed this build |
+| Lint | PASS | No separate formatter. `format\|lint` search of `.github/workflows/ci.yml` returned no matches. The enforced warning gate is `-warnaserror` on that build: 0 warnings. |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,039 tests, 0 failed (Domain 116, Application 589, Web 418, Mobile 466, Api 450) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `ProductionService.LoadSheets`, both `OnGetSheets`, `JobSheet.OnGetPdf` | Empty-week copy and line-query scope, both fixed | Due today stays Due. Same-day fitting is a second entry. Comfort is 5 (`ProductionRules.cs:9`) |
+| 2 Edge cases | PASS | Read `ProductionRules`, `PageModelTests` empty-week and traversal tests | — | Span cap 62 (`ProductionRules.cs:6`). Batch cap 50 (`:10`). A blank tailor id matches nothing (`ProductionService.cs:325`) |
+| 3 Security | PASS | Read `ProductionController` auth, `JobSheetDto`, `JobSheet.OnGetPdf`, `EmailTemplates` | Traversal id, fixed | `[Authorize(Policy = "RequireStaff")]` (`ProductionController.cs:22`). Workload checks `CanManage` before the plan (`ProductionService.cs:115-117`). `JobSheetDto` has first name, due, fitting, notes, lines (`ProductionDtos.cs:67-81`) and no phone or money fields |
+| 4 Senior | PASS | Read `20261207120230_FittingDateIndex.cs` | — | Migration `Up` only creates `IX_Orders_BusinessId_FittingDate` (`:13-16`). Weekly email adds the workload link only when the URL is set (`EmailTemplates.cs:149`, `:160`) |
+| 5 UI | PASS | Read `Calendar.cshtml`, `site.css` calendar rules, `order-bulk.js` | — | Legend text "Due, Fitting, Overdue" (`Calendar.cshtml:24`). "+n more" opens the week agenda of that day (`:97`). Month grid is hidden until 1024px (`site.css:913-916`). Busy is `#fde8e8` plus the word Busy (`:919`). A live browser click was not run |
+
+### Findings
+- **Fixed (P2):** a failed "this week's job sheets" download, including a plan refusal, redirected with `sheets=none`, and the page then said nothing was due. Only `ORDER_NOT_FOUND` sets that flag (`Calendar.cshtml.cs:99-100`, `Workload.cshtml.cs:92-93`). `Empty_week_is_not_the_message_for_a_plan_refusal` (`PageModelTests.cs:442`).
+- **Fixed (P2):** job-sheet lines were queried for every requested id, including orders a tailor must not see. The line query now uses the ids that survived the tenant and tailor filter, and returns before that query when none did (`ProductionService.cs:264-273`).
+- **Fixed (P2):** `DownloadDocumentAsync` throws on `..` in the path. The single job-sheet PDF checks `DownloadedDocument.IsSafeApiPath` first and redirects (`JobSheet.cshtml.cs:53-57`). `Job_sheet_pdf_with_a_traversal_id_does_not_call_the_api` (`PageModelTests.cs:462`).
+- **Dismissed:** the board stays Starter+. `ColumnSize` is 25 and `ShowMoreSize` is 50 (`Index.cshtml.cs:17-18`). `who=me` is not itself an assignee: it falls through to `MineOnly` (`:43-46`).
+- **Dismissed:** `+n more` goes to the week view of that day (`Calendar.cshtml:97`), and the week agenda is not capped at four, so the hidden month-cell entries are on that page.
+- **Recorded (P3):** a hand-built `?who=me&show=all` makes `ListAssignee` null (`Index.cshtml.cs:43-46`), so the board shows everyone. The See all link still uses `assigned=me`.
+- **Recorded (P3):** the bulk job-sheets button returns without a message when nothing is ticked (`order-bulk.js:44-46`). With script off, the button does nothing.
+- **Recorded (P3):** calendar and workload can load every overdue open order when today is inside the window. Class B, no harness, not measured.
+- **Recorded:** former members who still have open work get a workload row, named "Former team member" when the name map has no entry. That is extra to the active-staff roster so the work stays visible.
+
+### Teardown
+This run did not start or stop Postgres. API tests passed, so the existing database was reachable. No temporary files and no `.cursor/ralph/` sentinel were created. Slice committed `9e7b41a`. `git status --porcelain` after that commit: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. The three P2 items are fixed in `9e7b41a`. Notes: class B was not measured (no harness), journey J10 was not clicked in a browser, print preview was not opened, and the PDF was not opened in a viewer. Shop display (P6) was not built. This log committed separately. Not pushed. Next chunk: shop display P6, only when the user asks.
+
+## Ralph Balanced — C1 slice (customer list figures and summary) — 7 Dec 2026
+Iteration 1. Snapshot at start: branch `PlanNameCatalogue`, HEAD `b760982`; working tree was the uncommitted C1 slice (16 modified, plus untracked `CustomerVisitIndexes` migration and `CustomerSummaryApiTests`). Commit authorization: granted by the Ralph prompt. Performance classification: **B** (a name-sorted page fills figures for that page; sorting or filtering by visit, spend, owes or an active order loads the matching customers and their order rows in memory). `*Bench*` search returned no files, so the perf gate is N/A. No code change in this review.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:56.56) |
+| Lint | PASS | No separate formatter. `format\|lint` search of `.github/workflows/ci.yml` matched only `dotnet build` / `dotnet test` lines, not a format or lint step. The enforced warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,041 tests, 0 failed (Domain 116, Application 589, Web 418, Mobile 466, Api 452) |
+| Perf | N/A (class B, no harness) | See classification above |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `CustomerService.ListAsync`, `GetSummaryAsync`, `LoadFiguresAsync` | — | Per-order clamp. Voided payments stay out of spend and balance. Cancelled orders stay out of the balance. A missing payment is null-safe (`pay?.`) |
+| 2 Edge cases | PASS | Read `Pagination.Normalize`, `CustomerListRules.TryNormalize`, the summary test | — | Page size is capped at 100 and a huge page cannot overflow Skip (`Pagination.cs:37-64`). An unknown sort is 400. A customer with no visit sorts last |
+| 3 Security | PASS | `git diff` secret scan; read `CustomersController` and the order/payment query filters | — | `[Authorize(Policy = "RequireStaff")]` (`CustomersController.cs:13`). Orders and payments stay on the business filter (`ApplicationDbContext.cs:613`, `:671`). New methods do not call `IgnoreQueryFilters`. A tailor's `owes` flag is forced off (`CustomerService.cs:57-59`) |
+| 4 Senior | PASS | Read `20261207154456_CustomerVisitIndexes.cs`, the list DTO constructor | — | Migration `Up` only creates the two indexes (`:13-21`). New list fields are optional and trailing, so existing `new CustomerListItemDto(...)` calls still compile. GET only |
+| 5 UI | N/A | `git diff --name-only` | — | The slice has no `.cshtml` or `.css`. The customer pages are designed in the skills and are not in the markup |
+
+### Findings
+- **Dismissed:** list balance and summary balance use the same rule. Each non-cancelled order contributes `max(0, total − non-voided payments)` (`CustomerService.cs:405-414`, `:532-542`). A voided payment is excluded (`:494`, `:401-403`). `List_and_summary_match_orders_and_payments` keeps Ama at 150 after a voided 10, and Yaa at 0 owed with 15 spent after the order is cancelled.
+- **Dismissed:** a tailor does not learn who owes by sorting or filtering. `sort=spend` and `sort=owes` become name (`CustomerService.cs:45-48`), and `owes=true` is ignored (`:57-59`). Money on the row and on the summary is null (`:571-580`, `:430`, `:466-476`). The same test asserts the tailor row and an empty payment list.
+- **Dismissed:** another shop's summary is 404. `GetSummaryAsync` reads through the tenant filter (`ApplicationDbContext.cs:613` for orders, `:671` for payments; customers use the same filter). The test calls the summary with the other shop's token and expects NotFound.
+- **Dismissed:** sort is a closed set (`CustomerListRules` in `CustomerService.cs:623-639`). Spend sort without office tools is 403 (`:51-54`). `Spend_sort_needs_office_tools` expects `OFFICE_TOOLS_NOT_ALLOWED`.
+- **Dismissed:** the secret scan of the tracked diff hit the existing skill sentence about email passwords, not a new credential. The new test uses the same fixture password as the other API tests.
+- **Recorded (P3):** sorting by last visit, spend or owes, or filtering, loads every matching customer and then the open orders for that set (`CustomerService.cs:85-98`, `:516-530`). Class B, no harness, not measured.
+- **Recorded (P3):** the summary returns the first 20 orders and the first 20 payments (`CustomerService.cs:422-423`, `:434-435`). `OrderTotal` is the full count. There is no page 2.
+- **Recorded (P3):** phone match still constructs the list row without the new figures (`CustomerService.cs:199`). `LastVisitDisplay` says that null means the row was not filled (`CustomerDtos.cs:25`). The duplicate warning uses the name.
+
+### Teardown
+Postgres on port 5435 was already up (`needlebase-postgres-1`, up 10 hours); this run did not start or stop it. No temporary files and no `.cursor/ralph/` sentinel were created. Slice committed `711c4ef`. `git status --porcelain` after that commit: clean, before this log.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. No code change in the review. Notes: class B was not measured (no harness), and there was no browser check because the slice does not change a page. The customer list and the customer page stay the current screens until C2. This log committed separately. Not pushed. Next chunk: C2, only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C2 customer page)
+
+### Snapshot
+Branch `PlanNameCatalogue`. Working tree at the start of the review was the uncommitted C2 slice (customer list, customer page, links from orders / Who owes me / payments, web tests, skill status). `.vscode/api-mobile-preflight.sh` was already dirty and was left untouched. Postgres `needlebase-postgres-1` was already listening on port 5435. Commit authorized by this Ralph prompt.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:28.84) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format or lint step. The warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,053 tests, 0 failed (Domain 116, Application 589, Web 430, Mobile 466, Api 452) |
+| Perf | N/A (class B, no harness) | No `*Bench*` project. The page adds one list call, or five parallel reads on the customer page |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Details.cshtml.cs`, `Index.cshtml.cs`, `CustomerService.GetSummaryAsync`, `Record.cshtml.cs` | P2: Record payment stayed visible when the shop is read-only (`Details.cshtml.cs:79`, fixed) | One owing order opens the payment form. Several open Who owes me by name. None owing uses the newest order. Cancelled orders contribute 0 (`CustomerService.cs:431`) |
+| 2 Edge cases | PASS | Read `CustomerPageTests`, `FilterQuery.Of`, `WriteAccess.CanWrite` | P2: summary fixture always said GH₵ 150.00 (`TestSupport.cs:377`, fixed) | A bad sort becomes name and is omitted. A tailor's owes filter and spend sort are not sent. A missing summary is an error with CanRetry false. Unknown licence status still shows write actions; the Api decides (`WriteAccess.cs:19`) |
+| 3 Security | PASS | Grep `Html.Raw` / `javascript:` on the customer pages; read `CustomersController`, `CustomerEmailController`, `WhatsAppController` | — | No raw HTML. Customer ids are escaped on the API path (`NeedleBaseApi.cs:134-137`). Email and WhatsApp consent reads are `RequireStaff`; changes stay Owner/Manager. Money stays behind `SeeMoney` |
+| 4 Senior | PASS | Read `ListCustomersAsync` signature and `Orders/New.cshtml.cs:472` | — | New list arguments sit after `CancellationToken`, so the new-order search call still compiles. Web still has no SQL |
+| 5 UI | PASS | Read `Index.cshtml`, `Details.cshtml`, `site.css:608-611`, `print.css` | — | Two columns from 1024px. Last visit, Orders and Owes use the same card classes as the orders table. Print hides buttons, filters, payments and measurements. A tailor render has no statement, email address or GH₵ |
+
+### Findings
+- **Fixed (P2):** a read-only shop still showed Record payment. Order details and Who owes me already hide it (`Orders/Details.cshtml.cs:395-396`, `Owed/Index.cshtml.cs:104`). The customer page now requires `CanEdit` (`Details.cshtml.cs:79`). `Details_shows_the_customer_and_hides_edit_when_read_only` asserts the link is null (`CustomerFormTests.cs:248`).
+- **Fixed (P2):** `Data.CustomerSummary` printed "Owes GH₵ 150.00" for every non-zero balance. It now uses `Money.Format` (`TestSupport.cs:377`), the same sentence as `CustomerService.cs:476`.
+- **Dismissed:** a tailor sees the consent sentences and not the email address. The screen says no amounts, payments, statement or notes (`web-screens.md` customer page). Consent reads are allowed for any staff (`CustomerEmailController.cs:25`, `WhatsAppController.cs:52`). The owner render contains "Email updates: not agreed"; the tailor render does not contain `efua@example.test` (`RenderTests.cs`).
+- **Dismissed:** fully paid orders still offer Record payment on the newest order. That is the C2 rule in `Details.cshtml.cs:72-73`. The Record page then refuses a zero balance (`Record.cshtml.cs:77`).
+- **Dismissed:** several owing orders open `/Money/Owed?customer={name}`. Who owes me searches name or phone (`OwedDtos.cs:18`).
+- **Dismissed:** "See all" searches orders by the stored phone. Order search matches phone keys (`Orders/Index.cshtml.cs:14`).
+- **Recorded (P3):** the order page link "See the customer's current measurements" now opens this page, which lists garment and date and says "Taken in the app." The centimetre values stay on the phone, as the customer plan says.
+- **Recorded (P3):** the customer grid is not collapsed in print. Tables still print as tables (`print.css:86-118`). Not checked on paper.
+- **Out of scope:** `.vscode/api-mobile-preflight.sh` was already modified (emulator `setsid`). Not staged.
+
+### Teardown
+No `.cursor/ralph/` directory and no sentinel files were created. Postgres was already running; this run did not start or stop it. Backup of the three edited files: `~/.cache/needlebase-ci/backups/c2-review-20261208-083837`. Slice committed `4dd9bd8`. After that commit, `git status --porcelain` showed only `.vscode/api-mobile-preflight.sh`.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Two P2 fixes are in `4dd9bd8`. Notes: class B was not measured, and the pages were not clicked through in a browser. This log committed separately. Not pushed. `.vscode/api-mobile-preflight.sh` stays uncommitted. Next chunk: C3, only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C3 regulars)
+
+### Snapshot
+Branch `PlanNameCatalogue` at `36f274a`. Working tree at the start was the uncommitted C3 slice (insights API and CSV, `/Customers/Insights`, the Regular mark, tests, skill status). `.vscode` was clean. Postgres `needlebase-postgres-1` was already listening on port 5435. Commit authorized by this Ralph prompt. No code change in the review.
+
+```
+ M .cursor/skills/needlebase-api/SKILL.md
+ M .cursor/skills/needlebase-phases/phases.md
+ M .cursor/skills/needlebase-plans/SKILL.md
+ M .cursor/skills/needlebase-plans/web-customers-plan.md
+ M .cursor/skills/needlebase-plans/web-plan.md
+ M .cursor/skills/needlebase-uiux/content-and-states.md
+ M .cursor/skills/needlebase-uiux/web-screens.md
+ M .cursor/skills/needlebase-web/SKILL.md
+ M src/NeedleBase.Api/Controllers/CustomersController.cs
+ M src/NeedleBase.Api/Http/ApiProblems.cs
+ M src/NeedleBase.Application/Abstractions/ICustomerService.cs
+ M src/NeedleBase.Application/Contracts/Customers/CustomerDtos.cs
+ M src/NeedleBase.Application/Customers/CustomerService.cs
+ M src/NeedleBase.Web/Pages/Customers/Details.cshtml
+ M src/NeedleBase.Web/Pages/Customers/Index.cshtml
+ M src/NeedleBase.Web/Pages/Customers/Index.cshtml.cs
+ M src/NeedleBase.Web/Services/INeedleBaseApi.cs
+ M src/NeedleBase.Web/Services/NeedleBaseApi.cs
+ M tests/NeedleBase.Web.Tests/ApiClientTests.cs
+ M tests/NeedleBase.Web.Tests/CustomerPageTests.cs
+ M tests/NeedleBase.Web.Tests/RenderTests.cs
+ M tests/NeedleBase.Web.Tests/TestSupport.cs
+?? src/NeedleBase.Application/Customers/CustomerInsightRules.cs
+?? src/NeedleBase.Web/Pages/Customers/Insights.cshtml
+?? src/NeedleBase.Web/Pages/Customers/Insights.cshtml.cs
+?? tests/NeedleBase.Api.Tests/CustomerInsightsApiTests.cs
+?? tests/NeedleBase.Application.Tests/CustomerInsightRulesTests.cs
+?? tests/NeedleBase.Web.Tests/CustomerInsightsPageTests.cs
+```
+
+`git diff --stat` on the tracked files: 22 files changed, 542 insertions, 33 deletions.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:31.39) |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. The warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; 2,078 tests, 0 failed (Domain 116, Application 606, Web 434, Mobile 466, Api 456) |
+| Perf | N/A (class B, no harness) | `find . -iname '*Bench*'` returned nothing. Insights groups orders and payments, then filters in memory (`CustomerService.cs:652-674`) |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `CustomerService` insights, `CustomersController` insights, `Insights.cshtml.cs` | — | Role is checked before the plan (`CustomerService.cs:600-607`). A visit on the cutoff day is not lapsed (`CustomerInsightRules.cs:70-72`). Summary `IsRegular` counts every loaded order (`CustomerService.cs:382-388`, `467-468`) |
+| 2 Edge cases | PASS | Read `Pagination.cs:37-65`, `CustomerInsightRules.TryKind` / `TryDays`, `FindByPhoneAsync` | — | A huge page is clamped before Skip. A bad kind on the page becomes regulars (`Insights.cshtml.cs:139`). Phone-match rows leave `IsRegular` at its default (`CustomerService.cs:200`) |
+| 3 Security | PASS | Grep `Html.Raw` on customer pages; read `WhatsAppLinks.Url`, `CsvWriter.NeedsFormulaGuard`, query filters | — | No raw HTML. WhatsApp is `https://wa.me/` only when `WhatsAppAgreed` (`Insights.cshtml.cs:60-66`). Orders, payments and consent use the business filter (`ApplicationDbContext.cs:613`, `671`, `800`). Another shop's regulars test does not see Efua |
+| 4 Senior | PASS | Read `ICustomerService`, `DocumentResponses.WriteCsvAsync`, `DownloadedDocument.IsSafeApiPath` | — | `IsRegular` is an optional field at the end of the list and summary DTOs. The CSV path is `api/customers/insights.csv` and stays inside `IsSafeApiPath`. Web still has no SQL |
+| 5 UI | PASS | Read `Insights.cshtml`, `Index.cshtml`, `print.css:13-15`, `site.css:610` | P3: the Regulars / Not seen lately links are not `nb-no-print` (`Insights.cshtml:23-25`) | Title row wraps with a gap. Download CSV uses `btn` and `nb-no-print`, so print hides it. The day control is a GET form with a label. Empty copy comes from the rules |
+
+### Findings
+- **Fixed:** none. No P0 or P1. No P2 met the bar to change code.
+- **Dismissed:** a failed subscription read shows the Workshop note. The page says an unknown plan is that note (`Insights.cshtml.cs:28-29`, `90`). The insights call is skipped.
+- **Dismissed:** a truncated CSV is downloaded with no sentence on the page. Who owes me and the orders CSV do the same (`Owed/Index.cshtml.cs:166`, `Orders/Index.cshtml.cs` returns the file the same way). The API still sets `X-NeedleBase-Truncated`.
+- **Dismissed:** the page title stays Regulars on Not seen lately. The screen says the page title is Regulars (`web-screens.md` Regulars paragraph).
+- **Recorded (P3):** the two view links can appear on a printed page. Print already hides `.btn`, `.nb-filters`, `.nb-no-print` and `nav` (`print.css:13-15`). The links sit in a paragraph, so they are outside those rules. Not checked on paper.
+- **Recorded (P3):** a Ghana phone in the CSV starts with an apostrophe. `FormatPhone` returns `+233 …` (`CustomerSearchKeys.cs:105`) and the formula guard prefixes `+` (`CsvWriter.cs:134-135`).
+
+### Teardown
+No `.cursor/ralph/` directory and no sentinel files were created. Postgres was already running; this run did not start or stop it. Backup of this log before the append: `~/.cache/needlebase-ci/backups/c3-review-20261208-093558`. Slice committed `4100450`. No code files were edited in the review.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. No code change in the review. Notes: class B was not measured (no harness), and the pages were rendered in the web test host, not clicked in a live browser. Slice committed `4100450`. This log committed separately. Not pushed. Next chunk: C4 (spreadsheet import), only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C4 import API)
+
+### Snapshot
+Branch `PlanNameCatalogue` at `cbf7b03` when the review started. Working tree was the uncommitted C4 slice (import entity, parser, service, controller, migration, Application/Api tests, skill rules and status). `.vscode` was clean. Postgres `needlebase-postgres-1` was already listening on port 5435. Commit authorized by this Ralph prompt.
+
+```
+ M .cursor/skills/needlebase-plans/web-customers-plan.md
+ M .cursor/skills/needlebase-plans/web-plan.md
+ M .cursor/skills/needlebase-uiux/content-and-states.md
+ M src/NeedleBase.Api/Http/ApiProblems.cs
+ M src/NeedleBase.Application/Abstractions/IApplicationDbContext.cs
+ M src/NeedleBase.Application/Audit/AuditActions.cs
+ M src/NeedleBase.Infrastructure/DependencyInjection.cs
+ M src/NeedleBase.Infrastructure/Persistence/ApplicationDbContext.cs
+?? CustomerImport* service/rules/file/DTOs/controller/entity/tests/migration
+```
+
+After finishing the migration and tests, and fixing the audit action codes, the slice was committed as `d138698`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:27.69) after the audit fix |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. The warning gate is `-warnaserror` on that build: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; Domain 116, Application 636, Web 434, Mobile 466, Api 465 (2,117). Import slice: Application 30 + Api 9 |
+| Perf | PASS (class A, measured in Api test) | `Five_thousand_row_commit_finishes_under_thirty_seconds` passed inside the Api suite (full import filter suite 7 s). `find . -iname '*Bench*'` empty |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `CustomerImportService` commit/undo/validate; ran Api import tests | P1: audit codes `customers.*` failed `AuditMaskTests` | One transaction for commit; second commit returns stored result (`CustomerImportService.cs:189-197`). Undo twice is idempotent (Api test) |
+| 2 Edge cases | PASS | Application CSV/xlsx/1252/ɛ tests; size codes | — | Empty → `IMPORT_EMPTY`; >5,000 → `IMPORT_TOO_BIG`; `.xls` → `IMPORT_FILE_TYPE` (`CustomerImportRulesTests`) |
+| 3 Security | PASS | Grep sync stamp + AuditCapture; Api tailor/other-shop/read-only tests; `CleanFileName` | — | `CustomerImport` not in sync list (`ApplicationDbContext.cs:737`). No AuditCapture case for imports. `Path.GetFileName` strips paths (`CustomerImportRules.cs:197`). Consent rows stay null (Api round-trip test) |
+| 4 Senior | PASS | Migration `20261208100506_CustomerImports`; DI registration; status skills | P1 fixed as above | Migration creates `CustomerImports` with tenant FK and index. No new NuGet package |
+| 5 UI | N/A | `git diff` / file list — no Razor or MAUI files in the slice | — | Import page remains C5 (`web-screens.md:71` still "not built") |
+
+### Findings
+- **Fixed (P1):** `customers.imported` / `customers.import_undone` did not match Activity group prefix `customer.` (`AuditMaskTests.EveryActionHasAGroup_AndADisplayName`). Renamed to `customer.imported` / `customer.import_undone` (`AuditActions.cs`) and updated the customers plan. Evidence: Application tests then PASS (636).
+- **Fixed (test integrity):** read-only test lapsed a keyless shop (never locks). Attach a licence before lapse (`CustomerImportApiTests.AttachPlanAsync`). Undo keep-test scoped Ama by `BusinessId`.
+- **Dismissed:** zip/xlsx reader only covers the first sheet with shared/inline/cached values. Documented in Import rules; formulas are not run. Corrupt files use `IMPORT_FILE_TYPE`.
+- **Recorded (P3):** no live browser — C4 has no new page. Wizard is C5.
+- **Out of scope:** Import wizard UI (C5), legal wording (C6), shop display P6, photos.
+
+### Teardown
+No `.cursor/ralph/` directory and no sentinel files were created. Postgres was already running; this run did not start or stop it. Backups: `~/.cache/needlebase-ci/backups/c4-import-20261208-095333`, `c4-import-fix-20261208-101408`, `c4-review-20261208-101941`. Slice committed `d138698`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Perf class A measured by the 5,000-row Api test. Notes: no browser (no page in C4); xlsx reader is first-sheet only by design. Next chunk: C5 (import wizard), only when the user asks.
+
+## Iteration 1 — 8 Dec 2026 (C4 unpushed re-verify)
+
+### Snapshot
+Branch `PlanNameCatalogue` at `ee161b9`, ahead of `origin/PlanNameCatalogue` by 2: `d138698` Add customer spreadsheet import API; `ee161b9` Record Ralph Balanced review of the C4 slice. Working tree clean. Postgres `needlebase-postgres-1` Up on 5435. Commit authorized by the re-run loop. No product code change in this re-verify.
+
+```
+git log --oneline origin/PlanNameCatalogue..HEAD
+ee161b9 Record Ralph Balanced review of the C4 slice.
+d138698 Add customer spreadsheet import API.
+```
+
+`git diff --stat origin/PlanNameCatalogue...HEAD`: 23 files, +4874 / −17 (includes this log's prior C4 entry in the range after that commit).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:13.67) |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. Warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Second full run `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; Domain 116, Application 636, Web 434, Mobile 466, Api 465 (2,117). First full run had 1 Api flake outside the slice (see below); isolated retry and second full suite passed |
+| Perf | PASS (class A) | Import Api tests include `Five_thousand_row_commit_finishes_under_thirty_seconds`; import filter suite passed in the re-run. `find . -iname '*Bench*'` empty |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read commit/undo idempotency (`CustomerImportService.cs:189-197`); Grep `InTransactionAsync` / `LockCustomerImport` / `BatchSize` | — | Second commit returns stored result; commit/undo use one transaction + advisory lock |
+| 2 Edge cases | PASS | Application import rules tests in full suite (636) | — | Empty/too-big/file-type covered in `CustomerImportRulesTests` (suite green) |
+| 3 Security | PASS | Grep sync stamp, AuditCapture, consent; Api tailor/other-shop/read-only paths in suite | — | `CustomerImport` not in sync list (`ApplicationDbContext.cs:737`). No AuditCapture case. No consent writes in import service. `Path.GetFileName` (`CustomerImportRules.cs:197`). Role via `PaymentRules.CanManage` (`CustomerImportService.cs:704`) |
+| 4 Senior | PASS | Migration present; audit codes `customer.imported` / `customer.import_undone` (`AuditActions.cs:16-19`); no UI files in `d138698` | — | Activity group prefix matches. Wizard remains C5 |
+| 5 UI | N/A | `git diff cbf7b03..d138698 --name-only` → no `.cshtml`/`.xaml`/`.razor` | — | API-only slice |
+
+### Findings
+- **Fixed:** none. No P0/P1 in the unpushed C4 range.
+- **Dismissed:** first-suite failure `StaffApiTests.TailorOfflineCreate_PastNew_ForSomeoneElse_IsSavedAsNew_AndReportedAsConflict` ("order not in pull", `QueryCountTests.cs:193`). Outside C4. Isolated re-run with import tests: 10/10 PASS. Second full suite: Api 465/465 PASS. Treated as flake, not a C4 defect.
+- **Recorded (P3):** no live browser — still no import page (C5).
+- **Out of scope:** C5 wizard, C6 legal, photos, P6; the sync/staff flake above.
+
+### Teardown
+No `.cursor/ralph/` directory. Postgres left running. Backup of this log before append: `~/.cache/needlebase-ci/backups/c4-reverify-20261208-102754`. No product files edited. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS on the unpushed C4 commits; no open P0/P1; no code change. Note: one out-of-slice Api flake on the first suite run, cleared on retry. Next chunk: C5, only when the user asks.
+
+
+## Iteration 1 — 8 Dec 2026 (C5 import wizard)
+
+### Snapshot
+Branch `PlanNameCatalogue`. Working tree was the uncommitted C5 wizard (Import page, API client, Index link, Web tests, skills). Commit authorized by this Ralph Balanced prompt. Postgres `needlebase-postgres-1` Up (not started by this run). Backup: `~/.cache/needlebase-ci/backups/c5-ralph-20261208-104500`.
+
+```
+git status --porcelain (start)
+ M .cursor/skills/... (status docs)
+ M src/NeedleBase.Application/Customers/CustomerImportRules.cs
+ M src/NeedleBase.Web/Pages/Customers/Index.cshtml(.cs)
+ M src/NeedleBase.Web/Services/INeedleBaseApi.cs
+ M src/NeedleBase.Web/Services/NeedleBaseApi.cs
+ M tests/NeedleBase.Web.Tests/...
+?? src/NeedleBase.Web/Pages/Customers/Import.cshtml(.cs)
+?? tests/NeedleBase.Web.Tests/CustomerImportPageTests.cs
+```
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:16.16) after Session/401 fixes |
+| Lint | PASS | `grep -ciE 'format\|lint' .github/workflows/ci.yml` → 0. Warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → exit 0; Domain 116, Application 636, Web 446, Mobile 466, Api 465 (2,129). Import page filter: 9/9 PASS |
+| Perf | N/A (class B) | Wizard posts one multipart/JSON call per step; no *Bench* harness (`find . -iname '*Bench*'` empty). Api 5,000-row commit budget remains covered by C4 |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Import.cshtml.cs`, `NeedleBaseApi.PreviewCustomerImportAsync`; ran CustomerImport page tests | P1: Cookie TempData cannot hold full check DTO (~549KB for 5,000 New rows). P1: FailUpload/Match/Check omitted 401→login | Session bags + `SlimCheck`/`SlimPreview`. Fail* now call `Fail(result)` on Unauthorized |
+| 2 Edge cases | PASS | `Check_bag_keeps_problem_rows_only`; empty upload; missing bag; read-only; tailor | — | Empty file → FileTypeMessage. Missing bag → NotFound flash. Read-only POST blocked with plan sentence |
+| 3 Security | PASS | Grep antiforgery RenderTests; role `CanSeePayments`; path EscapeDataString on problems; no secrets in diff | — | Tailor Forbid on template/problems. `RenderTests.Every_post_form` includes `/Customers/Import`. ImportId path-escaped |
+| 4 Senior | PASS | Session already in Program.cs; skills status; Web FakeApi + MemorySession in Pages.With | — | No new package. Import UI rules updated for Session + slim bags |
+| 5 UI | PASS | Read Import.cshtml; RenderTests Import_page_renders… | — | Step heading, labels above fields, alert role, table headers, nb-card. Chrome J11 still C6 |
+
+### Findings
+- **Fixed (P1):** Check bag in Cookie TempData would overflow (~549KB estimated for 5,000 rows). Moved bags to Session; store problem rows only (`Import.cshtml.cs` `SlimCheck` / `WriteBag`). Evidence: `Check_bag_keeps_problem_rows_only` asserts slim JSON < 2KB vs full > 100KB; 9 import tests PASS.
+- **Fixed (P1):** Upload/match/commit/undo failures ignored 401 (`FailUpload` without `Fail`). Now redirect via `AppPageModel.Fail`. Evidence: `Expired_session_on_upload_sends_the_owner_to_sign_in`.
+- **Dismissed:** StreamContent disposes the upload stream; page also `await using` — double dispose is safe for FormFile streams (no failure in upload tests).
+- **Recorded (P3):** Chrome J11 with a real spreadsheet not run (C6). HttpClient timeout remains 30s for a large commit through the web.
+- **Out of scope:** C6 legal/docs/J11, photos, P6, staff/expenses extras.
+
+### Teardown
+No `.cursor/ralph/` directory created. Postgres left running. Slice committed `b377698`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build, lint, and test PASS; no open P0/P1. Notes: no live Chrome J11 (C6); perf class B without a web harness.
+
+## Ralph Balanced — C6 slice (docs, legal flag, J11) — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): 11 modified docs/skills on branch `PlanNameCatalogue` (HEAD `548de5c`). Slice: mark customers C1–C6 complete; flag import Privacy/Terms as PROPOSED in `docs/legal/README.md` (published three copies untouched); record J11 Chrome 33/33. No `src/` or test code. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/c6-docs-j11-20261208-105805/`, `c6-ralph-20261208-111757/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:45.39) |
+| Lint | PASS | `.github/workflows/ci.yml` has 0 format/lint matches; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | `dotnet test` Domain 116, Application 636, Web 446, Mobile 466, Api 465 (2,129) — all PASS |
+| Perf | N/A (class C) | Docs/skills only; no Bench harness (`find . -iname '*Bench*'` empty). No hot path |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | `git diff`; grep stale C5/C6 phrasing across skills | P2: §9 said "Do not edit `docs/legal/`" while C6 correctly edits internal README | Fixed wording to published three copies only (`web-customers-plan.md` §9) |
+| 2 Edge cases | PASS | Confirm published privacy/terms unchanged; J11 leftover customer query | — | `git status` only `docs/legal/README.md`; privacy-policy.md / terms-and-conditions.md clean. J11 phone UI not clicked (disclosed in journeys.md) |
+| 3 Security | PASS | Diff secrets scan; legal apply check | — | No secrets in diff. Import Privacy/Terms remain PROPOSED; published pages not rewritten |
+| 4 Senior | PASS | Status consistency across plans/phases/web/api skills; code-gaps P-4/P-10 | — | Status lines agree C1–C6 complete. Perf class C |
+| 5 UI | N/A | Diff is markdown skills/docs only (`git diff --name-only` — no cshtml/xaml/css) | — | No UI files in slice |
+
+### Findings
+- **Fixed (P2):** `web-customers-plan.md` §9 over-broad "Do not edit `docs/legal/`" contradicted the intentional README flag. Now: flag in README; do not edit published three copies until sign-off.
+- **Dismissed:** Stale "C6 not started" / "J11 not run" — none remain after slice (`grep` empty across skill set).
+- **Recorded (P3):** Dev shop still has `J11 Client 002` (+233555722401) with 1 order from the journey keep-leg (`api/customers?q=J11`). Named smoke data; not product code.
+- **Out of scope:** Photos, P6, staff/expenses extras; pre-existing code-gaps rows that still say Planned for already-built D1/OW/WC items.
+
+### Teardown
+No `.cursor/ralph/` directory created. Journey scripts remain under `/tmp/c6-j11/` (outside repo). Pre-existing Api on :5036 left running; Web from the slice run was already stopped. Postgres left running.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: J11 phone UI not clicked (sync pull + API order/undo instead); Unlimited stands in for Starter; import legal stays PROPOSED until sign-off; one named J11 customer left in dev DB.
+
+## Ralph Balanced — S1 completion timestamps — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S1 working tree on `PlanNameCatalogue` (HEAD was `4edaba3`): Domain Order completion fields, migration `OrderCompletionTimes`, sync/dashboard/range report wiring, Team overview screen design in UI skills, tests. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s1-team-overview-design-20261208-112500/`, `s1-completion-times-20261208-113000/`, `s1-ralph-20261208-113700/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:20.77) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 637, Web 446, Mobile 466, Api 468 (2,138) — all PASS |
+| Perf | N/A (class B) | Morning `TakeAsync` OrderBy column change and SetStatus write path; no `*Bench*` harness (`find` empty historically). No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Order.SetStatus` / `ApplyCompletionTimes`; SyncService apply path; backfill SQL + psql invariants | P2: dashboard comment claimed null ReadyAt rows sort after stamped ones; code uses `ReadyAtUtc ?? DateModifiedUtc` | Sync push never writes ReadyAt from DTO (only `UpdateStatusAsync` → SetStatus). Backfill: 0 ReadyAt on non-Ready/Collected; 0 CollectedAt on non-Collected |
+| 2 Edge cases | PASS | Domain tests; RangeReport average-days; psql backfill counts | P2: average days could go negative if CollectedAtUtc < CreatedAtUtc | Jump New→Collected leaves ReadyAt null (plan). Same-status Ready does not re-stamp. Cancel clears |
+| 3 Security | PASS | `git diff` secrets grep; migration SQL static; tenancy on status API tests | — | Match was only test password fixture pattern (`Passw0rd!`). No injection in static backfill SQL. ReadyByUserId is assignee id string |
+| 4 Senior | PASS | Migration Up/Down; SyncOrderDto optional trailing; LocalDbContext Ignore; skills/P-7 | — | Additive API/sync fields. Phone ignores columns. Perf class B, no harness → N/A |
+| 5 UI | N/A | `git diff --name-only` — no cshtml/xaml/css; web-screens.md design docs only | — | S1 is data layer; overview page is S2–S4 |
+
+### Findings
+- **Fixed (P2):** `DashboardService.cs` ReadyAt comment aligned with `OrderBy(ReadyAtUtc ?? DateModifiedUtc)` (not “nulls after stamped”).
+- **Fixed (P2):** `RangeReportCalculator.cs` clamps day delta with `Math.Max(0, …)` before averaging.
+- **Dismissed:** Sync clients forging ReadyAtUtc — ApplyOrder only calls `UpdateStatusAsync` with Status; completion derived server-side (`SyncService.cs` statusChanged path).
+- **Recorded (P3):** Backfill `ReadyByUserId` = current assignee (best effort); most Ready/Collected rows remain null assignee. ~1,123 Ready/Collected still null ReadyAt (no audit) — “Figures start from 22 Oct 2026”.
+- **Out of scope:** S2–S4 Team overview page, P6, photos, E1; Range.cshtml does not yet surface Collected/AverageDays tiles.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `077287a`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; ReadyByUserId backfill approximate; overview UI remains S2+.
+
+## Ralph Balanced — S2 Team overview Right now + permissions — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S2 working tree on `PlanNameCatalogue` (HEAD was `3906d66`): Application `StaffTeamOverviewService`/`StaffTeamRules`, API `overview/now` + `permissions`, Web `/Staff/Overview`, Staff title link, Orders `assigned=unassigned`, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s2-team-overview-20261208-114500/`, `s2-docs-20261208-115500/`, `s2-ralph-20261208-121300/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:13.66 after fixes) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 644, Web 447, Mobile 466, Api 471 (2,149) — all PASS |
+| Perf | N/A (class B) | Right now loads open orders + line sums per shop (same shape as production workload); no `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `StaffTeamOverviewService`, Overview page model, StaffController routes | — | `justYou` clears people when solo; Unassigned first when count>0; Tailor 403 via policy + page `CanSeeStaff` |
+| 2 Edge cases | PASS | Api Overview tests; deactivated staff; Starter Finished path | — | Deactivated omitted from Right now (by design); orders still assigned to leavers stay off Unassigned until reassigned (Staff page still shows open counts) |
+| 3 Security | PASS | `git diff` secrets grep; Authorize policies; Razor `@` encoding | — | No secrets. `RequireManagerOrOwner` on both endpoints; `AllowWhenReadOnly` kept. Names rendered encoded |
+| 4 Senior | PASS | DI registration; FakeApi stubs; route `permissions` vs `{userId}`; skills mark S2 | P2: no RenderTests for `/Staff/Overview` | Fixed: `Team_overview_renders_for_owner_and_refuses_a_tailor`. Perf class B → N/A |
+| 5 UI | PASS | Read Overview.cshtml + site.css team cards; compare Insights table cells | P2: Person was `<th data-label>` but `.nb-table--cards` only labels `td::before` | Fixed: Person (and cells) use `td role="cell" data-label=…` (`Overview.cshtml:71`) |
+
+### Findings
+- **Fixed (P2):** Mobile card table Person column used `th` so `data-label` never showed (`Overview.cshtml:71` now `td role="cell"`).
+- **Fixed (P2):** Added `RenderTests.Team_overview_renders_for_owner_and_refuses_a_tailor` — owner Right now + permissions + Finished stub, Starter Finished upsell, Tailor forbidden, Staff title link.
+- **Dismissed:** Work stuck on deactivated assignees missing from Right now — design: "Deactivated people are not on Right now"; Staff list still shows open assigned counts.
+- **Dismissed:** `NextDue` earliest including overdue — covered by Api test (`today.AddDays(-2)`); card still shows overdue count separately.
+- **Recorded (P3):** Right now materialises all open orders in memory (mirrors Production workload); large shops unmeasured.
+- **Out of scope:** S3 Finished + CSV, S4 balance bars, P6, photos, E1.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `7deca24`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; Finished is stub/upsell until S3; orphaned leaver assignments stay off Right now by design.
+
+## Ralph Balanced — S3 Team overview Finished + CSV — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S3 working tree on `PlanNameCatalogue` (HEAD was `de73e55`): Application Finished DTOs/rules/service, API `overview/finished` + `finished.csv`, Web Finished period UI + CSV handler, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s3-finished-20261208-135553/`, `s3-ralph-20261208-141031/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:03:03.92) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 646, Web 447, Mobile 466, Api 475 (2,155) — all PASS |
+| Perf | N/A (class B) | Finished loads Ready/Collected rows in the Accra window + line sums; no `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `StaffTeamOverviewService.GetFinishedAsync`, Overview page model, StaffController CSV | P2: CSV fail-redirect used unset `FinishedPreset` (`Overview.cshtml.cs` OnGetCsvAsync) | Named presets correctly win over stale from/to; credit via `ReadyByUserId`; former = inactive/missing membership |
+| 2 Edge cases | PASS | Api finished tests; `TryResolveFinishedPeriod` unit tests; malformed date check | P2: non-blank malformed `from`/`to` previously became nulls → silent this-month on API | Empty period empty copy; ≤12 months rejected; Tailor 403 before deactivate |
+| 3 Security | PASS | `git diff` secrets grep; `RequireManagerOrOwner` + `OfficeTools`; Razor encoding | — | No secrets (CancellationToken noise only). Starter `OFFICE_TOOLS_NOT_ALLOWED`. CSV audited. Staff names are expected Owner/Manager PII |
+| 4 Senior | PASS | DI already registered; DocumentResponses BOM CSV; FakeApi + skills S3 | P2 High UX: period only in `nb-no-print` form so print lacked dates | Fixed print period + `nb-print-clean`. Perf class B → N/A |
+| 5 UI | PASS | Read Overview.cshtml vs web-screens Finished; compare Orders `nb-print-clean` | P2: print period + plain table; assert period title + print-clean in RenderTests | Upsell path unchanged; `FinishedOnTime` naming avoids Razor `On*` handler trap |
+
+### Findings
+- **Fixed (P2):** Print-visible period via `StaffTeamRules.PeriodLabel` / `nb-section-title` and `nb-print-clean` on Finished table (`Overview.cshtml`).
+- **Fixed (P2):** `OnGetCsvAsync` sets `FinishedPreset` from `TryResolveFinishedDates` before redirect (`Overview.cshtml.cs`).
+- **Fixed (P2):** API rejects non-blank malformed dates with `STAFF_FINISHED_RANGE_INVALID` (`StaffController.TryParseFinishedDates`); test `Overview_finished_rejects_malformed_dates`.
+- **Dismissed:** Always showing “Figures start from…” when any Ready exists — informative for partial backfill; design allows the note when history is incomplete.
+- **Recorded (P3):** Finished materialises Ready/Collected rows for the window in memory (same class as Right now / Production); large shops unmeasured.
+- **Out of scope:** S4 balance bars, P6, photos, E1; Privacy PROPOSED staff-performance line unchanged.
+
+### Teardown
+Removed `.cursor/ralph/` session artifact created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `82ccb35`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; Figures-start note shown whenever earliest Ready exists; S4 balance still open.
+
+## Ralph Balanced — S4 Team overview workload balance — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): S4 working tree on `PlanNameCatalogue` (HEAD was `3c184c5`): Application `AveragePieces`/`IsBusy`/`BarPercent`, DTO fields, Web Workload section + `ShowBalance` OfficeTools gate, SVG bars, Reassign links, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/s4-balance-20261208-142548/`, `s4-docs-20261208-142740/`, `s4-ralph-20261208-143854/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (00:02:30.10) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 647, Web 447, Mobile 466, Api 476 (2,157) — all PASS |
+| Perf | N/A (class B) | Right now already loads open orders + piece sums; S4 adds O(n) Busy stamps + one cached subscription read for `ShowBalance`. No `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `StaffTeamOverviewService.GetNowAsync`, `StaffTeamRules` Busy/Bar, Overview model | — | `JustYou` returns empty + AveragePieces 0; Busy stamped after average; `ShowBalance` fail-closed when status null (`Overview.cshtml.cs:147-150`) |
+| 2 Edge cases | PASS | `StaffTeamRulesTests.Balance_average_busy_and_bar_percent`; Api Busy test; zero/exact-1.5× checks | — | Exactly 1.5× is not Busy (`pieces > avg * 1.5`); BarPercent 0 when pieces≤0 or max≤0; Unassigned included in mean (by design) |
+| 3 Security | PASS | `git diff` secrets grep; OfficeTools gate; Razor `@` + SVG width from int | — | No secrets (CancellationToken/AccessToken noise only). Balance UI Workshop+ only; API Busy flag is derived from pieces Owner/Manager already see. CSP-safe SVG (no inline width styles) |
+| 4 Senior | PASS | Additive DTO defaults; FakeApi stub; RenderTests Starter/Workshop; skills mark S4 | — | Perf class B → N/A. Helpers not named `On*` (Razor handler trap). Status via cached `ExpenseWeb.StatusAsync` |
+| 5 UI | PASS | Read Overview.cshtml balance block vs web-screens; print.css `.nb-no-print` | P3: bars scale to max person, average is text + Busy | Design: bars + Busy + Reassign; print keeps piece counts, hides bars/links (`Overview.cshtml:182-187`) |
+
+### Findings
+- **Fixed:** none this iteration (slice already green under gates; no P0/P1/P2 High).
+- **Dismissed:** API returns `IsBusy`/`AveragePieces` on Starter — web hides balance without OfficeTools; flag adds no new PII beyond Right now pieces.
+- **Dismissed:** Owner with 0 pieces dilutes average — Right now lists all active members; Busy uses that shop mean (plan: "shop average").
+- **Recorded (P3):** Horizontal bars are relative to the busiest person (`BarPercent`); "vs average" is conveyed by the Team average note and Busy (>1.5×), not a bar marker at the mean (`StaffTeamRules.cs:160-179`).
+- **Recorded (P3):** Journey J12 (staff review) not run.
+- **Out of scope:** P6 shop display, photos, E1 expenses extras; Privacy PROPOSED staff-performance line unchanged.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `eff0e21`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; bars vs max (Busy vs average); J12 not run.
+
+## Ralph Balanced — E1 Expenses extras (range + CSV + print) — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): E1 working tree on `PlanNameCatalogue` (HEAD was `e4bd988`): Application From/To + ByMonth + CsvAsync, API `api/expenses.csv` + range bind, Web custom dates / Print / CSV / Spent by month, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/e1-ralph-20261208-150723/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (post-fix 00:02:28.27) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 647, Web 450, Mobile 466, Api 477 (2,161) — all PASS |
+| Perf | N/A (class B) | List/CSV/ByMonth are filtered reads; ByMonth materialises window rows then groups in memory. No `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read ExpenseService TryFilter/Csv/ByMonth, ExpensesController, Index model | P2: ForExpense fell through ExpenseFilterInvalid to save title (`ApiProblems.cs:146`) | Custom from/to wins over month; voided excluded from totals/ByMonth; CSV uses same filter not one page |
+| 2 Edge cases | PASS | Api range/CSV test; web bad-range RangeError; ReportRules.TryResolveRange | — | >24 months → 400; malformed/partial dates fail; ByMonth caps custom ranges at 12 months ending at `to` |
+| 3 Security | PASS | `git diff` secrets grep; RequireStaff + AccessAsync + OfficeTools; CsvCell formula guard | — | No secrets. Starter CSV → `EXPENSES_NOT_ALLOWED` (plan before OfficeTools). Notes only on Owner/Manager path. BOM + formula guard via DocumentResponses/CsvWriter |
+| 4 Senior | PASS | Additive ExpenseListResponse fields; DocumentAudit; FakeApi DownloadDocument; skills E1 | Perf class B → N/A | Lapsed shop may GET CSV; accountant-pack expenses.csv unchanged |
+| 5 UI | PASS | Read Index.cshtml vs web-screens Expenses extras; RenderTests print/CSV/by-month | P3: button label "Custom dates" vs design table "Apply" | Print/CSV when rows + OfficeTools (same as Orders); `nb-no-print` / `nb-print-clean`; Spent by month in `<details>` |
+
+### Findings
+- **Fixed (P2):** `ExpenseFilterInvalid` → title "Check the filter" and default detail mentions dates (`ApiProblems.cs`, `RecordErrorMessages.cs`); Api + Application tests assert title/detail.
+- **Dismissed:** Print/CSV hidden when current page has 0 rows — matches Orders (`Index.cshtml:11`) and design "when there are rows".
+- **Dismissed:** Starter CSV code is `EXPENSES_NOT_ALLOWED` not `OFFICE_TOOLS_NOT_ALLOWED` — AccessAsync runs first by design (web-screens / web-plan E1).
+- **Recorded (P3):** ByMonth loads matching window rows into memory before grouping (`ExpenseService.ByMonthAsync`); large shops unmeasured.
+- **Recorded (P3):** Custom-range submit button copy is "Custom dates"; design table also lists "Apply".
+- **Out of scope:** P6 shop display, photos, Privacy PROPOSED download line unchanged.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Removed `/tmp/e1-ralph-backup-path.txt` pointer only. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `59b1c9f`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; ByMonth in-memory group; Custom dates vs Apply wording.
+
+## Ralph Balanced — P6 Shop display — 8 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): P6 working tree on `PlanNameCatalogue` (HEAD was `946b1d4`): Domain `DisplayToken`, Application `ShopDisplayService`/`Rules`/DTOs, Api display-tokens + anonymous board + rate limit, Web Settings + TV page + `shop-display.js`, migration `DisplayTokens`, tests + skill status. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/p6-ralph-20261208-154744/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → exit 0, `Build succeeded. 0 Warning(s) 0 Error(s)` (post-fix 00:02:23.70) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 651, Web 454, Mobile 466, Api 481 (2,173) — all PASS |
+| Perf | N/A (class B) | Board: three counts + capped joins; each poll `Touch` SaveChanges. No `*Bench*` harness. No measurement |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `ShopDisplayService`, `ProductionController`, `shop-display.js`, WriteGuard | P1: revoke POST blocked when read-only (`SubscriptionWriteGuard`) vs design “list and revoke still work”; P2: poll kept running after switched-off | Create uses tenancy filter; board uses `IgnoreQueryFilters` + `BusinessId` predicate; empty `UserId` would throw on Create (authenticated path always has id) |
+| 2 Edge cases | PASS | Api create/revoke/plan/isolation/bad-token + new read-only test; Rules hash/cap tests | — | Cap 5; Workshop → `SHOP_DISPLAY_NOT_ALLOWED`; Ready can also appear in Due/Overdue when due matches (by design sections) |
+| 3 Security | PASS | `git diff` secrets grep; AllowAnonymous board; hash-only storage; Razor `@` + JS `escapeHtml` | — | No secret literals. Token in query string is the designed secret. FakeApi/`AccessToken` noise only. Cross-shop revoke → 404 |
+| 4 Senior | PASS | Additive migration + unique `TokenHash`; FakeApi stubs; skills mark P6 built; Protect in SetPlanAsync for lapse | Perf class B → N/A | Create stays write-guarded; revoke `[AllowWhenReadOnly]`; audit create/revoke via `IAuditLog` (Touch not change-captured) |
+| 5 UI | PASS | Read Settings/Display cshtml vs web-screens; RenderTests antiforgery/`data-nb-confirm`/no inline style | — | Upsell Workshop; one-time URL panel; TV `_DisplayLayout` no sidebar; CSP-safe script file |
+
+### Findings
+- **Fixed (P1):** `[AllowWhenReadOnly]` on `RevokeDisplayToken` (`ProductionController.cs`) so a lapsed Production shop can switch off a TV; Api test `ReadOnly_shop_can_revoke_but_not_create`.
+- **Fixed (P2):** `shop-display.js` `clearInterval` in `showOff` so polling stops after switched-off (design: stop polling).
+- **Dismissed:** Anonymous Display vs `AuthorizeFolder("/")` — `[AllowAnonymous]` on `DisplayModel` + `ShopDisplayRenderTests` GetAnonymousAsync returned 200 with board HTML.
+- **Dismissed:** TokenRefreshHandler without cookie — skips bearer when unauthenticated (`TokenRefreshHandler.cs:50-52`); Api board is AllowAnonymous.
+- **Recorded (P3):** Board GET writes `LastUsedAt` every poll (60s); unmeasured write amplification.
+- **Recorded (P3):** Concurrent create can race past the active-count cap (no transactional serialisation).
+- **Out of scope:** Order photos; Privacy PROPOSED shop-display line unchanged (not published).
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres `needlebase-postgres-1` left running (not started by this review). Slice committed `334e037`. This log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; LastUsed Touch on poll; create-cap race.
+
+
+## Ralph Balanced — Landing polish + Sideload OTA — 9 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): mixed working tree on `PlanNameCatalogue` (HEAD `c4c3a90`): (A) landing Index/css/js + LandingPageTests; (B) OTA UpdateNetwork/Rollout/Manifest/Policy/AppUpdateService/UpdatePage/Prompter, Api MobileUpdateFeed+Metrics, update-manifest.sh, android-release.md, AppUpdateTests/MobileUpdateFeedTests. Commit authorization: granted by the Ralph prompt. Backups: `~/.cache/needlebase-ci/backups/ota-ralph-20261209-084849/` (+ prior implement backup `ota-improvements-20261209-083445/`). Postgres `needlebase-postgres-1` already on 5435 (not started/stopped by this review). Split into two product commits (landing, then OTA) then this log.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (~2m34s; one transient NETSDK1047 until Mobile restore settled) |
+| Lint | PASS | `.github/workflows/ci.yml` has no format/lint step; warning gate is `-warnaserror`: 0 warnings |
+| Test | PASS | Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181) — all PASS; `test-scripts.sh` 84 passed |
+| Perf | N/A (class B) | OTA check/prefetch not a measured hot path; landing scroll reveal is client-only. No `*Bench*` harness |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read AppUpdateService/UpdatePolicy/MobileUpdateFeed/UpdatePage; `dotnet test` AppUpdate+Feed | P2: UpdatePage metered “download on mobile data” when APK already ready | Gate acquire/release on check vs prefetch WaitAsync(0); Required ignores rollout |
+| 2 Edge cases | PASS | AppUpdateTests network/rollout/prefetch/last_error; Feed metrics stale/unavailable; script `--rollout` | — | rollout 0/100; empty ConnectionProfiles → metered; IsReadyToInstall size-only (install re-hashes) |
+| 3 Security | PASS | `git diff` secrets grep; landing.js no innerHTML/eval; feed asset URL still requires `https://api.github.com/` | — | Fixture “token” in Feed tests only; anonymous update feed unchanged (by design); SHA-256 rollout bucket not a secret |
+| 4 Senior | PASS | DI metrics singleton; schema unchanged + optional rolloutPercent; docs/scripts/tests aligned | P2: IsReadyToInstall XML said “hash-verified” but only size | Perf class B → N/A; LogInformation on every cache hit (P3 noise) |
+| 5 UI | PASS | UpdatePage copy paths; landing reveal/focusin/reduced-motion tests | P2 metered copy when ready (fixed) | Landing: no hero `data-lp-reveal`; CSP-safe external landing.js |
+
+### Findings
+- **Fixed (P2):** `UpdatePage.cs` — skip metered “download on mobile data” copy when `IsReadyToInstall` (ready → size / Install now only).
+- **Fixed (P2):** `AppUpdateService.cs` — `IsReadyToInstall` docs match size-on-disk behaviour; install path still verifies hash/signers.
+- **Dismissed:** Prefetch + ShowAsync double PrefetchInBackground — second WaitAsync(0) no-ops while gate held; silent failures by design.
+- **Dismissed:** Landing `innerHTML` XSS — grep found no innerHTML/eval/document.write in `landing.js`.
+- **Recorded (P3):** MobileUpdateFeed `LogInformation` on every fresh cache hit may be chatty under many devices.
+- **Recorded (P3):** `IsReadyToInstall` does not hash; wrong-size-matching corrupt file could briefly show Install now until DownloadAndInstall rejects.
+- **Out of scope:** Google Play IAU; delta/split APKs.
+
+### Teardown
+No `.cursor/ralph/` directory created this run. Postgres left running. Slice commits: landing then OTA; this log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: perf class B unmeasured; feed cache-hit log volume; size-only ready check.
+
+## Ralph Balanced — Re-verify unpushed landing + OTA — 9 Dec 2026
+Iteration 1 (re-verify). Snapshot: clean working tree on `PlanNameCatalogue`; unpushed `3e2e94e` (landing), `77069ad` (OTA), `af3ad83` (prior REVIEW_LOG). Commit authorization: re-verify may commit REVIEW_LOG only; product code left unchanged (slice clean). Backup: `~/.cache/needlebase-ci/backups/ota-reverify-20261209-085844/`. Postgres `needlebase-postgres-1` already on 5435 (not started/stopped).
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (~2m32s) |
+| Lint | PASS | `-warnaserror` warning gate; no separate CI lint → 0 warnings |
+| Test | PASS | Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181); `test-scripts.sh` 84 passed |
+| Perf | N/A (class B) | No `*Bench*` harness; OTA/landing not measured |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | `git show 77069ad` AppUpdateService/UpdatePolicy; UpdatePage ready/metered paths | none new | Prior P2 ready/metered + IsReadyToInstall docs present in committed tree |
+| 2 Edge cases | PASS | Read UpdatePolicy rollout/Required; Feed stale/unavailable path | none new | Prior P3 size-only ready still recorded |
+| 3 Security | PASS | secrets grep on `origin/PlanNameCatalogue...HEAD`; landing.js sink grep | none | Fixture token params; no innerHTML/eval |
+| 4 Senior | PASS | Feed metrics + DI still wired; tests green | none new | Prior P3 cache-hit LogInformation noise |
+| 5 UI | PASS | UpdatePage ready vs metered branches; landing reveal (committed) | none new | — |
+
+### Findings
+- **Fixed:** none (product code unchanged this re-verify).
+- **Dismissed / carried:** same as prior landing+OTA review; no new P0/P1.
+- **Open (P3 residual):** feed cache-hit log volume; size-only `IsReadyToInstall`.
+- **Out of scope:** Play IAU; delta APKs.
+
+### Teardown
+No `.cursor/ralph/` created. Postgres left running. Product commits untouched; this log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; no open P0/P1; residuals unchanged from prior review.
+
+## Ralph Balanced — Production SMTP deploy wiring — 15 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): mixed working tree on `PlanNameCatalogue` (HEAD `78a60da`). Slice: `.github/scripts/iis-deploy/WebDeploy.psm1`, `.github/scripts/test-iis-deploy.ps1`, `.github/workflows/release.yml`, `docs/ci-cd.md` (write `Email__*` from `EMAIL_HOST`/`EMAIL_USERNAME`/`EMAIL_PASSWORD` into the site package). Out of slice (left unstaged): `NeedleBase.Infrastructure.csproj` Identity 10.0.15→10.0.16, `NeedleBase.Web.Tests.csproj` +`Microsoft.Bcl.Cryptography` 11.0.0-rc.3, untracked `scripts/load/`. Commit authorization: granted by the Ralph prompt; **commit withheld** (build gate FAIL). Backup: `~/.cache/needlebase-ci/backups/ralph-email-deploy-20261215-091730/`. Postgres `needlebase-postgres-1` was Exited; this review started it (5432 accepting). No `.cursor/ralph/` directory.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | FAIL | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build FAILED. 0 Warning(s) 4 Error(s)` (~3.45s). All four `NU1903` on transitive `Microsoft.Bcl.Cryptography` 10.0.2, GHSA-jhxf-6qff-p2jg, in Web, Api, Infrastructure, Api.Tests — not in the slice files |
+| Lint | FAIL | Same command is the warning gate; NU1903 treated as errors. No separate CI format step |
+| Test | BLOCKED | No `--no-build` suite after a failed restore. In-slice: `docker … powershell:latest` → `iis-deploy: 76 passed, 0 failed`. `.github/scripts/test-scripts.sh` → `84 passed, 0 failed` (local WARN: pwsh missing, iis-deploy skipped there) |
+| Perf | N/A (class C) | Deploy-time PowerShell writes env into `web.config`. No `*Bench*` harness; not a request hot path |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Get-ApiServerEnvironment` WebDeploy.psm1:154-208; release.yml:555-586; docker iis-deploy tests | none in slice | All-or-none email matches Api `EmailOptions.IsConfigured`; empty GitHub secret → omit (test `email omitted by default`) |
+| 2 Edge cases | PASS | test-iis-deploy.ps1:127-135 (spaces stripped, default 587, half-set, port 99999, From fields) | none blocking | Password groups `abcd efgh ijkl mnop` → `abcdefghijklmnop` (line 187 `-replace '\s'`) |
+| 3 Security | PASS | Grep mask/write; GHSA lookup; csproj diffs | Out-of-slice NU1903 / dirty RC pin | Password written to `web.config` same allow-list pattern as JWT/DB; `::add-mask::` on `Email__Password` and `Email__Username` (release.yml:576-577); log prints **keys** only (line 586) |
+| 4 Senior | PASS | ci-cd.md secrets table; PackageEnvironmentAllowList; detect-changes maps iis-deploy → web | P2 docs said “production” only | Perf class C; WhatsApp still unwired (documented) |
+| 5 UI | N/A | `git diff --stat` — no cshtml/xaml/css/js | — | Portal Forgot password already built; this slice is deploy config |
+
+### Findings
+- **Fixed (P2):** `docs/ci-cd.md:66` — EMAIL secrets “Where” is `repo or production` (repository Actions secrets work; `production` environment secrets also work). Deploy reads `secrets.EMAIL_*`.
+- **Dismissed:** XML injection via App Password — `SetAttribute('value', …)` on `XmlElement` (WebDeploy.psm1 Set-PackageEnvironment).
+- **Dismissed:** Half-configured SMTP starting the Api — deploy throws `Set all of EMAIL_HOST, EMAIL_USERNAME and EMAIL_PASSWORD, or none.` (`WebDeploy.psm1:191-193`); tests `half email refused`.
+- **Open (out of slice, blocks gates):** `NU1903` / GHSA-jhxf-6qff-p2jg on `Microsoft.Bcl.Cryptography` 10.0.2 (affected ≤10.0.15, patched **10.0.16**). Dirty `Web.Tests` pin of `11.0.0-rc.3` is in the 11.0.0 affected range (patched 11.0.1) and must not be committed. Dirty Identity `10.0.16` bump is also out of this slice.
+- **Open (P3):** EMAIL_HOST is not hostname-validated (operator already has GitHub secret write).
+- **Out of scope:** `scripts/load/`; MonsterASP outbound SMTP; live `emailEnabled` until this ships to `main`.
+
+### Teardown
+No `.cursor/ralph/` created or left. Postgres `needlebase-postgres-1` left running (started by this review). Slice **not committed**. REVIEW_LOG appended only. Not pushed. Unrelated dirty csproj and `scripts/load/` untouched.
+
+### Status
+**BLOCKED** — mandatory build/lint FAIL on NU1903 (CVE-2026-128145) outside the slice; no P0/P1 in the SMTP wiring; commit withheld until the Bcl.Cryptography pin (10.0.16, not the 11 RC) is a separate change and the Release build is green.
+
+## Ralph Balanced — Package pin + production SMTP deploy — 15 Dec 2026
+Iteration 1 (second loop). Snapshot (`git status --porcelain` / `git diff --stat`): mixed tree on `PlanNameCatalogue` (HEAD was `78a60da`). Dirty: pin csprojs (Bcl 10.0.16 + Identity.EF 10.0.16), SMTP deploy files, this REVIEW_LOG, untracked `scripts/load/`. Commit authorization: granted by the Ralph prompt. Backup: `~/.cache/needlebase-ci/backups/ralph-smtp-pin-20261215-093000/`. Postgres `needlebase-postgres-1` Up (left running; this loop did not start/stop it). No `.cursor/ralph/`. Split: pin commit then SMTP then this log.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (`Time Elapsed 00:02:25.34`) |
+| Lint | PASS | Same warning gate; no separate CI format step; 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181). `docker … powershell:latest` `test-iis-deploy.ps1` → `iis-deploy: 76 passed, 0 failed`. `.github/scripts/test-scripts.sh` → `84 passed, 0 failed` (WARN: local pwsh missing; iis-deploy skipped in that wrapper) |
+| Perf | N/A | Pin: class C (restore/audit, not request hot path). SMTP: class C (deploy-time `web.config` write). No `*Bench*` files (`Glob **/*Bench*` → 0) |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read `Get-ApiServerEnvironment` WebDeploy.psm1:184-207; release.yml:563-584; docker iis-deploy 76 passed | none blocking | All-or-none email (`:192`); omitted when secrets empty |
+| 2 Edge cases | PASS | test-iis-deploy email tests (spaces, default 587, half-set, port 99999, From) | none blocking | `$emailPass = ($EmailPassword -replace '\s', '').Trim()` `:187` |
+| 3 Security | PASS | `dotnet list … package --vulnerable --include-transitive` Infrastructure: none; mask keys in release.yml:576-577; no `11.0.0-rc` in csproj | P3 mixed Identity 10.0.16 vs JwtBearer/EF 10.0.15 | Password to `web.config` same allow-list as JWT; log prints keys not values |
+| 4 Senior | PASS | ci-cd.md EMAIL table; PackageEnvironmentAllowList `:233`; Identity bump with Bcl pin so gates stay green | P3 mixed 10.0.15 remaining | Stay on net10 line (not 11 RC) |
+| 5 UI | N/A | `git diff --stat` — csproj + deploy scripts + docs; no cshtml/xaml/css/js | — | Portal Forgot password already built |
+
+### Findings
+- **Fixed (P1/P2, pin `7d69c64`):** `NeedleBase.Infrastructure.csproj:14` `Microsoft.Bcl.Cryptography` `10.0.16` (and Api, Web, Api.Tests, Web.Tests) — NU1903 GHSA-jhxf-6qff-p2jg on transitive 10.0.2. `:16` `Microsoft.AspNetCore.Identity.EntityFrameworkCore` `10.0.16` — NU1902/NU1903 GHSA-47j5-f64q-w7xc / GHSA-fq9x-gv3c-8fxr. Did not commit 11.0.0-rc.3 (grep `11.0.0-rc` → no matches).
+- **Fixed (P2, SMTP `ca535f4`):** `WebDeploy.psm1:184-207` + allow-list `:233`; `release.yml:563-584` `secrets.EMAIL_*` + `::add-mask::` on `Email__Password`/`Email__Username`; `docs/ci-cd.md` “repo or production”. Tests: `email env written`, `email on with default port`, `half email refused`.
+- **Dismissed:** XML injection via App Password — `SetAttribute('value', …)` on `XmlElement`. Half SMTP config starting Api — deploy throws `:192`.
+- **Open (P3):** `JwtBearer` still `10.0.15` (`Infrastructure.csproj:15`) while Identity.EF is 10.0.16; EF Design still 10.0.15. EMAIL_HOST is not hostname-validated (operator has GitHub secret write).
+- **Out of scope:** untracked `scripts/load/`; MonsterASP outbound 587; live `emailEnabled` until merge to `main` + Release.
+
+### Teardown
+No `.cursor/ralph/` created or left. Postgres left running. `scripts/load/` left untracked. Slice commits `7d69c64` then `ca535f4`; this log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: mixed 10.0.15 remaining packages; EMAIL_HOST not hostname-validated; production Forgot password still off until deploy.
+
+## Ralph Balanced — JwtBearer/EF Design 10.0.16 + EMAIL_HOST check — 15 Dec 2026
+Iteration 1. Snapshot (`git status --porcelain` / `git diff --stat`): `PlanNameCatalogue` HEAD `5958191`. Dirty: Infrastructure/Api csproj (JwtBearer + EF Design 10.0.16), `WebDeploy.psm1` hostname regex, `test-iis-deploy.ps1` (+2 checks). Untracked `scripts/load/` left out. Commit authorization: granted. Backup: `~/.cache/needlebase-ci/backups/ralph-p3-align-20261215-104000/`. Postgres `needlebase-postgres-1` Up About an hour (not started/stopped). No `.cursor/ralph/`. Split: pin `c218bad` then host `043db89` then this log.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)` (`Time Elapsed 00:02:44.81`) |
+| Lint | PASS | Same warning gate; no separate CI format step; 0 warnings |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` Domain 121, Application 651, Web 454, Mobile 473, Api 482 (2,181). `docker … powershell:latest` `test-iis-deploy.ps1` → `iis-deploy: 78 passed, 0 failed` |
+| Perf | N/A (class C) | Package patch + deploy-time host regex. No `*Bench*` (`Glob **/*Bench*` → 0) |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | Read WebDeploy.psm1:194-198; git diff; iis-deploy 78 | none blocking | Host check only after all-or-none; `smtp.gmail.com` still accepted |
+| 2 Edge cases | PASS | Tests scheme `smtp://…` and `smtp.gmail.com:587`; regex vs `h` single-label | P3 IPv6/IDN/trailing-dot refused | Consecutive dots fail the regex (no extra test) |
+| 3 Security | PASS | git diff; NuGet 10.0.16 exists for JwtBearer and EF Design | none in slice | Operator still chooses the host; check blocks scheme/port/path/userinfo |
+| 4 Senior | PASS | sln -warnaserror; Identity.EF already 10.0.16 | P3 remaining 10.0.15 OpenApi/Mvc.Testing/Application EF | Stay on net10 line |
+| 5 UI | N/A | `git diff --stat` — csproj + psm1 + tests; no cshtml/xaml/css/js | — | — |
+
+### Findings
+- **Fixed (P3, `c218bad`):** `Infrastructure.csproj:15` JwtBearer `10.0.16`; `:17` EF Design `10.0.16`; Api `NeedleBase.Api.csproj` EF Design `10.0.16`.
+- **Fixed (P3, `043db89`):** `WebDeploy.psm1:196-198` hostname regex; tests `email host with scheme refused`, `email host with port refused`.
+- **Dismissed:** Path/userinfo separately — `:` `/` `@` fail the same regex (`^[A-Za-z0-9]…$`).
+- **Open (P3):** OpenApi, Mvc.Testing, Application EF, Mobile Sqlite still 10.0.15. IPv6 SMTP hosts and raw IDN refused.
+- **Out of scope:** `scripts/load/`; live `emailEnabled` until merge to `main` + Release.
+
+### Teardown
+No `.cursor/ralph/` created or left. Postgres left running. `scripts/load/` left untracked. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — gates PASS; no open P0/P1. Notes: remaining 10.0.15 packages; IPv6/IDN hosts refused.

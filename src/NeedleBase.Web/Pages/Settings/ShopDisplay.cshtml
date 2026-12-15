@@ -1,0 +1,93 @@
+@page
+@model NeedleBase.Web.Pages.Settings.ShopDisplayModel
+@using NeedleBase.Application.Production
+@using NeedleBase.Domain.Entities
+@using NeedleBase.Web.Pages
+@using NeedleBase.Web.Services
+@{
+    ViewData["Title"] = "Shop display";
+}
+<h1 class="nb-page-title">Shop display</h1>
+<p class="nb-meta">@ShopDisplayRules.SetupWarning</p>
+<partial name="_PageState" model="Model" />
+
+@if (Model.FlashMessage is { } flash)
+{
+    <div class="alert alert-success nb-no-print" role="status">@flash</div>
+}
+@if (Model.ActionError is { } err)
+{
+    <div class="alert alert-danger nb-no-print" role="alert">@err</div>
+}
+
+@if (Model.NeedsUpgrade)
+{
+    <partial name="_ShowUpsell" model="UpsellModel.ShopDisplay(User.Role())" />
+}
+else if (Model.Loaded)
+{
+    @if (Model.IsReadOnly)
+    {
+        <div class="alert alert-warning nb-no-print" role="status">@NeedleBase.Application.Licensing.LicenseErrors.ReadOnlyMessageFor(User.Role()) Existing display links keep working.</div>
+    }
+
+    @if (Model.OneTimeUrl is { } once)
+    {
+        <section class="nb-card nb-section" aria-labelledby="once-heading">
+            <h2 id="once-heading" class="nb-section-title">@ShopDisplayRules.OneTimeTitle</h2>
+            <p class="nb-meta">@(Model.OneTimeName ?? DisplayToken.DefaultName)</p>
+            <label class="form-label" for="display-url">Link</label>
+            <input class="form-control" type="text" id="display-url" readonly value="@once" data-nb-select-on-focus />
+            <p class="nb-meta mt-2 mb-0">@ShopDisplayRules.OneTimeHint</p>
+        </section>
+    }
+
+    @if (Model.CanCreate)
+    {
+        <section class="nb-card nb-section" aria-labelledby="create-heading">
+            <h2 id="create-heading" class="nb-section-title">New link</h2>
+            <form method="post" asp-page-handler="Create" class="d-flex flex-wrap align-items-end gap-2">
+                <div>
+                    <label class="form-label" for="Name">Name</label>
+                    <input class="form-control" type="text" id="Name" name="Name" maxlength="@DisplayToken.NameMax" placeholder="@DisplayToken.DefaultName" value="@Model.Name" />
+                </div>
+                <button type="submit" class="btn nb-btn-primary" data-pending-text="Creating…">@ShopDisplayRules.CreateButton</button>
+            </form>
+        </section>
+    }
+    else if (Model.AtCap && !Model.IsReadOnly)
+    {
+        <p class="nb-meta">You already have @DisplayToken.MaxActivePerShop display links. Switch one off to make another.</p>
+    }
+
+    <section class="nb-section" aria-labelledby="list-heading">
+        <h2 id="list-heading" class="nb-section-title">Your displays</h2>
+        @if (Model.Tokens.Count == 0)
+        {
+            <p class="nb-empty">@ShopDisplayRules.EmptySettings</p>
+        }
+        else
+        {
+            <table class="table nb-table nb-table--cards" role="table">
+                <caption class="visually-hidden">Active shop display links</caption>
+                <thead><tr><th scope="col">Name</th><th scope="col">Created</th><th scope="col">Last used</th><th scope="col"> </th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Tokens)
+                    {
+                        <tr>
+                            <td data-label="Name">@t.Name</td>
+                            <td data-label="Created">@t.CreatedDisplay</td>
+                            <td data-label="Last used">@t.LastUsedDisplay</td>
+                            <td data-label="Actions">
+                                <form method="post" asp-page-handler="Revoke" class="d-inline" data-nb-confirm="@ShopDisplayRules.RevokeConfirm(t.Name)">
+                                    <input type="hidden" name="id" value="@t.Id" />
+                                    <button type="submit" class="btn btn-sm nb-btn-outline" data-pending-text="Switching off…">Switch off</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}

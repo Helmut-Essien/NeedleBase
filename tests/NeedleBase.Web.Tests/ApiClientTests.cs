@@ -58,11 +58,13 @@ public class ApiClientTests
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, EmptyPage));
         await api.ListOrdersAsync(new OrderQuery(1, 20, null, "New,Sewing", "total", null,
-            "2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", 100.5m, 900m, HasBalance: true, Overdue: true));
+            "2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", 100.5m, 900m, HasBalance: true, Overdue: true,
+            FittingFrom: "2026-12-11", FittingTo: "2026-12-11"));
         var uri = handler.Requests.Single().RequestUri!.AbsoluteUri;
         Assert.Contains("&status=New%2CSewing&sort=total", uri);
         Assert.Contains("&dueFrom=2026-12-01&dueTo=2026-12-03&createdFrom=2026-11-01&createdTo=2026-11-30", uri);
         Assert.Contains("&minTotal=100.5&maxTotal=900&hasBalance=true&overdue=true", uri);
+        Assert.Contains("&fittingFrom=2026-12-11&fittingTo=2026-12-11", uri);
     }
 
     [Fact]
@@ -284,12 +286,58 @@ public class ApiClientTests
     {
         var (api, handler, _) = Make(_ => Json(HttpStatusCode.OK, "null"));
         await api.GetCustomerAsync("c/1");
+        await api.GetCustomerSummaryAsync("c/1");
         await api.FindCustomersByPhoneAsync(" 024 555 0123 ", "c9");
         await api.GetEmailConsentAsync("c1");
+        await api.ListCustomersAsync("Ama", 1, 20, default, "lastVisit", owes: true, activeOrder: true);
+        await api.CustomerInsightsAsync("lapsed", 180, 2, 20);
 
         Assert.EndsWith("api/customers/c%2F1", handler.Requests[0].RequestUri!.AbsoluteUri);
-        Assert.EndsWith("api/customers/phone-matches?phone=024%20555%200123&excludeId=c9", handler.Requests[1].RequestUri!.AbsoluteUri);
-        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/c%2F1/summary", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/phone-matches?phone=024%20555%200123&excludeId=c9", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/c1/email-consent", handler.Requests[3].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers?page=1&pageSize=20&search=Ama&sort=lastVisit&owes=true&activeOrder=true", handler.Requests[4].RequestUri!.AbsoluteUri);
+        Assert.EndsWith("api/customers/insights?page=2&pageSize=20&kind=lapsed&days=180", handler.Requests[5].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task Customer_import_posts_multipart_and_json_steps()
+    {
+        const string preview = """{"importId":"imp1","fileName":"book.csv","columns":["Name","Phone"],"suggested":{"name":0,"phone":1,"email":null,"notes":null},"rows":[],"stats":{"rowCount":1,"columnCount":2}}""";
+        const string check = """{"importId":"imp1","newCount":1,"alreadyCount":0,"problemCount":0,"rows":[]}""";
+        const string done = """{"importId":"imp1","added":1,"skipped":0,"filled":0,"problems":0,"summary":"1 customer added. 0 skipped (already in NeedleBase). 0 not added (problems)."}""";
+        const string undo = """{"importId":"imp1","removed":1,"kept":0,"summary":"1 customer removed. 0 kept because they already have orders or measurements."}""";
+        var n = 0;
+        var (api, handler, _) = Make(_ =>
+        {
+            n++;
+            return n switch
+            {
+                1 => Json(HttpStatusCode.OK, preview),
+                2 => Json(HttpStatusCode.OK, check),
+                3 => Json(HttpStatusCode.OK, done),
+                _ => Json(HttpStatusCode.OK, undo)
+            };
+        });
+
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("Name,Phone\nAma,024\n"));
+        var previewed = await api.PreviewCustomerImportAsync(stream, "book.csv");
+        Assert.True(previewed.IsSuccess);
+        Assert.Equal("imp1", previewed.Value!.ImportId);
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("api/customers/imports", handler.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Contains("multipart/form-data", handler.Requests[0].Content!.Headers.ContentType!.MediaType);
+
+        await api.ValidateCustomerImportAsync("imp/1", new NeedleBase.Application.Contracts.Customers.ImportMappingRequest { Name = 0, Phone = 1 });
+        Assert.EndsWith("api/customers/imports/imp%2F1/validate", handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"name\":0", handler.Bodies[1]);
+
+        await api.CommitCustomerImportAsync("imp1", "fill");
+        Assert.EndsWith("api/customers/imports/imp1/commit", handler.Requests[2].RequestUri!.AbsoluteUri);
+        Assert.Contains("\"duplicates\":\"fill\"", handler.Bodies[2]);
+
+        await api.UndoCustomerImportAsync("imp1");
+        Assert.EndsWith("api/customers/imports/imp1/undo", handler.Requests[3].RequestUri!.AbsoluteUri);
     }
 
     [Fact]

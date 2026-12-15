@@ -8,6 +8,7 @@ public static class DocumentFiles
 {
     public const string CsvContentType = "text/csv; charset=utf-8";
     public const string PdfContentType = "application/pdf";
+    public const string ZipContentType = "application/zip";
 
     /// <summary>Response header set to "true" when a CSV hit its row cap, so the web page can say the file is not complete.</summary>
     public const string TruncatedHeader = "X-NeedleBase-Truncated";

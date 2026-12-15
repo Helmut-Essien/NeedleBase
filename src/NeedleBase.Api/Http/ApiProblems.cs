@@ -141,7 +141,9 @@ public static class ApiProblems
             NeedleBase.Application.Common.RecordError.Stale => (StatusCodes.Status409Conflict, "Changed by someone else"),
             NeedleBase.Application.Common.RecordError.ExpenseForbidden => (StatusCodes.Status403Forbidden, "No access to expenses"),
             NeedleBase.Application.Common.RecordError.ExpensesNotAllowed => (StatusCodes.Status403Forbidden, "Expenses aren't on this plan"),
+            NeedleBase.Application.Common.RecordError.OfficeToolsNotAllowed => (StatusCodes.Status403Forbidden, "Office tools not on this plan"),
             NeedleBase.Application.Common.RecordError.SubscriptionReadOnly => (StatusCodes.Status403Forbidden, "Changes are paused"),
+            NeedleBase.Application.Common.RecordError.ExpenseFilterInvalid => (StatusCodes.Status400BadRequest, "Check the filter"),
             _ => (StatusCodes.Status400BadRequest, "Couldn't save the expense")
         };
         return Create(ctx, status, RecordErrorMessages.Code(error), title,
@@ -231,6 +233,29 @@ public static class ApiProblems
     public static ObjectResult BusinessNotFound(HttpContext ctx) =>
         Create(ctx, StatusCodes.Status404NotFound, "BUSINESS_MISSING", "Business not found",
             "We couldn't find your business. Please sign in again.");
+
+    /// <summary>403 when a Tailor (or anyone who is not Owner/Manager) tries a bulk order change (web-plan O3).</summary>
+    public static ObjectResult OrderBulkForbidden(HttpContext ctx) =>
+        Create(ctx, StatusCodes.Status403Forbidden, BulkOrderRules.ForbiddenCode,
+            "Not allowed", BulkOrderRules.ForbiddenMessage);
+
+    /// <summary>400 for an empty selection or more than 100 orders (web-plan O3).</summary>
+    public static ObjectResult BulkSelectionInvalid(HttpContext ctx, string detail) =>
+        Create(ctx, StatusCodes.Status400BadRequest, OrderErrorMessages.Validation, "Check the selection", detail);
+
+    /// <summary>403 when a tailor (or anyone who is not Owner/Manager) imports customers (web-customers-plan C4).</summary>
+    public static ObjectResult ImportForbidden(HttpContext ctx) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Customers.CustomerImportRules.ForbiddenCode,
+            "Not allowed",
+            NeedleBase.Application.Customers.CustomerImportRules.ForbiddenMessage);
+
+    /// <summary>403 when a tailor (or anyone who is not Owner/Manager) opens regulars (web-customers-plan C3).</summary>
+    public static ObjectResult InsightsForbidden(HttpContext ctx) =>
+        Create(ctx, StatusCodes.Status403Forbidden,
+            NeedleBase.Application.Customers.CustomerInsightRules.ForbiddenCode,
+            "Not allowed",
+            NeedleBase.Application.Customers.CustomerInsightRules.ForbiddenMessage);
 
     /// <summary>403 when the shop's plan lacks Workshop office extras (web-plan D3).</summary>
     public static ObjectResult OfficeToolsNotAllowed(HttpContext ctx, string? role = null) =>

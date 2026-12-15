@@ -105,8 +105,8 @@ Sidebar **[code]**: Dashboard · Production · Orders · Customers · Payments* 
 
 | Nav item | Purpose |
 |----------|---------|
-| **Dashboard** | Active/overdue, deadlines, balances, recent payments, workload by status, activity, quick actions |
-| **Customers** | Table + detail (tabs: Overview, Measurements, Orders, Payments, Notes). No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders. Web customer detail page built (WC2) |
+| **Dashboard** | Morning lists (due today, overdue, ready to collect), Left to collect full width, by status. No fittings. The summary cards come off ([web-screens.md § Dashboard](web-screens.md#dashboard-decided-7-dec-2026)). `site.css` still shows the cards |
+| **Customers** | List, then one customer page (no tabs). Designed 7 Dec 2026 in [web-screens.md § Customers](web-screens.md#customers-designed-7-dec-2026): title row, short filter bar, Last visit and Orders, Owes for an owner or manager. The page is two columns from 1024px. What is built is the search list and the contact card. No customer photo (decided 1 Dec 2026, [photos-plan.md](../needlebase-plans/photos-plan.md)); order photos are planned on orders |
 | **Measurements** | Cross-customer measurement work + templates; deep link from customer |
 | **Orders** | Filterable table; detail; bulk useful actions |
 | **Production** | Board grouped by status; assignment; fitting/delivery calendar |
@@ -124,22 +124,24 @@ From [web-plan.md](../needlebase-plans/web-plan.md). **Built and planned mix** �
 |--------------|-------|-----|------|-----|
 | **Who owes me** (`/Money/Owed`) — **built** (list, reminder drafts, statement at `/Customers/Statement/{id}`, statement PDF, owed CSV, dashboard Top owing, phone owed line) | Sidebar under Payments | Owner/Manager | List Starter+ (Print needs `OfficeTools`); reminder drafts Starter+; statement/CSV `OfficeTools` | [web-owes-plan.md](../needlebase-plans/web-owes-plan.md) |
 | **New order** (`/Orders/New`), **New/Edit customer** (`/Customers/New`, `/Customers/Edit/{id}`), **Record payment**, void payment, cancel order — **built (WC1–WC7; journey J8b run 2 Dec 2026)** | Buttons on Orders, Customers, Order details, Who owes me, customer page | Payments: Owner/Manager; orders/customers per API role rules (to verify vs phone) | Every paid plan | [web-plan.md §5A](../needlebase-plans/web-plan.md) |
-| **Customer details** (`/Customers/Details/{id}`), Regulars / Not seen lately (`/Customers/Insights`), **Import** (`/Customers/Import`) | Customers | Details: all (money for Owner/Manager); insights + import Owner/Manager | Details + import Starter+; insights `OfficeTools` | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) |
+| **Customer details** (`/Customers/Details/{id}`), Regulars / Not seen lately (`/Customers/Insights`), **Import** (`/Customers/Import`). Screen design 7 Dec 2026. Not tabs. Regulars and Import are not sidebar items | Customers | Details: all (money for Owner/Manager); insights + import Owner/Manager | Details + import Starter+; insights `OfficeTools` | [web-customers-plan.md](../needlebase-plans/web-customers-plan.md) · [web-screens.md § Customers](web-screens.md#customers-designed-7-dec-2026) |
 | Orders filters, bulk status/assign, Orders CSV | Orders | Bulk Owner/Manager | Filters Starter+; bulk/CSV `OfficeTools` | web-plan §5 |
-| Morning view (Dashboard: due today, overdue, fittings today, ready not collected, top owing) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; full `OfficeTools` | web-plan §6 |
+| Morning view (Dashboard: due today, overdue, ready not collected, top owing; fittings removed 7 Dec 2026) | Dashboard | All (money blocks Owner/Manager) | Basic Starter; ready list `OfficeTools` | web-plan §6 |
 | **Reports — Any period** tab, charts, report PDF, accountant pack | Reports | Owner/Manager | `CanReports` (Workshop+) | [web-reports-plan.md](../needlebase-plans/web-reports-plan.md) |
 | **Production calendar** (`/Production/Calendar`), **Workload** (`/Production/Workload`), job sheets, board improvements | Production | Workload Owner/Manager | Board basics Starter; calendar/workload/job sheets `OfficeTools` | [web-production-plan.md](../needlebase-plans/web-production-plan.md) |
-| **Shop display** (token link on a TV) | Settings → Shop display | Owner creates/revokes | `ShopDisplay` (Production), built last | web-production-plan |
-| **Team overview** (`/Staff/Overview`: Right now, Finished, Who can do what) | Staff | Owner/Manager | Right now + permissions Starter+; Finished/balance `OfficeTools` | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) |
-| Expenses date range + CSV + print | Expenses | Owner/Manager | Workshop+ | web-plan §7 |
+| **Shop display** (token link on a TV) — **built 8 Dec 2026** | Sidebar **Shop display** → `/Settings/ShopDisplay`; TV opens `/Production/Display?token=` (no sidebar) | Owner/Manager create & revoke; TV is anonymous with the link | `ShopDisplay` (Production); upsell otherwise | [web-production-plan.md](../needlebase-plans/web-production-plan.md) · [web-screens.md § Shop display](web-screens.md#shop-display-designed-8-dec-2026) |
+| **Team overview** (`/Staff/Overview`). Screen design 8 Dec 2026. Not tabs — three links (Right now, Finished, Who can do what). Not a sidebar item; link beside Staff title | Staff | Owner/Manager | Right now + permissions Starter+; Finished/balance `OfficeTools` | [web-staff-plan.md](../needlebase-plans/web-staff-plan.md) · [web-screens.md § Team overview](web-screens.md#team-overview-designed-8-dec-2026) |
+| Expenses date range + CSV + print (E1 built 8 Dec 2026) | Expenses | Owner/Manager | Workshop+ (`CanReports` + CSV/Print `OfficeTools`) | web-plan §7.1 · web-screens Expenses |
 
 ### Web responsive nav
 
-| Breakpoint | Behaviour |
+The sidebar breakpoint stays 768px. `.nb-main` fills the area beside the sidebar, with 2rem side padding from 1200px, and column counts for the morning lists, the board and the report tiles follow that column (in `site.css`). See [design-system.md § Desktop layout](design-system.md#desktop-layout-decided-7-dec-2026).
+
+| Width | Behaviour |
 |------------|-----------|
-| ≥1200px | Persistent left sidebar (272px), full tables |
-| 768–1199px | Persistent sidebar (240px), tighter padding, 2-column metric grid |
-| <768px | Top app bar + collapsible off-canvas drawer (hamburger) + stacked cards instead of wide tables (no bottom nav on web; bottom nav is the mobile app's) |
+| `.nb-main` content from 75rem | Sidebar 17rem. Two morning columns. Board up to five columns, each at least 14rem. Report tiles in one row. Main column fills the rest of the window, 2rem padding each side |
+| `.nb-main` content under 75rem, window at least 768px | Sidebar 15rem until the window is 1200px, then 17rem. Two morning columns. Board in three columns. Report tiles two across |
+| Window under 768px | Top app bar + off-canvas drawer. Stacked lists. Tables become cards. No bottom nav on the web |
 
 **Current code:** web `_Layout` has the left sidebar from `md` (768) up (Dashboard, Production, Orders, Customers, Payments, Activity) and below 768 a top app bar whose hamburger opens the same sidebar as an off-canvas drawer (see web-screens.md § App shell); footer links Terms/Privacy. Remaining sidebar items are planned.
 

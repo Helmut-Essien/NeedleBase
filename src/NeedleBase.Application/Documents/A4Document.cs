@@ -23,7 +23,7 @@ public sealed record DocumentHeader(string ShopName, string? ShopPhone, string T
 /// A4 portrait document (statements, reports, lists) on the hand-written <see cref="PdfDocumentWriter"/> with the
 /// embedded Noto Sans subset, so "GH₵" and Ghanaian letters (Ɛ ɛ Ɔ ɔ) print. Receipts stay A5 (<c>ReceiptPdf</c>).
 /// Page 1 has the full header (shop name, phone, title, period, printed date); later pages a short header.
-/// Tables repeat their header row on each new page; every page ends with "Page i of N" and "Made with NeedleBase".
+/// Tables repeat their header row on each new page; every page ends with "Page i of N", "HelmutCode Solutions" and https://helmutcode.com.
 /// Black text on white with a thin green accent, so it prints clearly in black and white.
 /// </summary>
 public sealed class A4Document
@@ -176,13 +176,15 @@ public sealed class A4Document
                 break;
             }
 
-            if (_y + RowH > Bottom)
+            var lines = WrapCells(columns, edges, row, _regular, 9);
+            var height = CellBlockHeight(lines);
+            if (_y + height > Bottom && _y > 80)
             {
                 NewPage();
                 TableHeader(columns, edges);
             }
 
-            DrawRow(columns, edges, row, _regular, Ink);
+            PaintCells(columns, edges, lines, _regular, Ink, 9);
             _page.Line(Left, _y, Right, _y, RuleLight, 0.5);
             count++;
         }
@@ -202,14 +204,15 @@ public sealed class A4Document
                 throw new ArgumentException($"The totals row needs {columns.Count} cells.", nameof(totals));
             }
 
-            if (_y + RowH + 4 > Bottom)
+            var totalLines = WrapCells(columns, edges, totals, _bold, 9);
+            if (_y + CellBlockHeight(totalLines) + 4 > Bottom && _y > 80)
             {
                 NewPage();
                 TableHeader(columns, edges);
             }
 
             _page.Line(Left, _y, Right, _y, Ink, 0.75);
-            DrawRow(columns, edges, totals, _bold, Ink);
+            PaintCells(columns, edges, totalLines, _bold, Ink, 9);
         }
 
         if (!complete)
@@ -235,7 +238,7 @@ public sealed class A4Document
         {
             var p = pages[i];
             p.Line(Left, FooterTop, Right, FooterTop, Rule);
-            p.Text(_regular, 7.5, Left, FooterTop + 14, "Made with NeedleBase", Faint);
+            p.Text(_regular, 7.5, Left, FooterTop + 14, "HelmutCode Solutions · https://helmutcode.com", Faint);
             p.TextRight(_regular, 8, Right, FooterTop + 14,
                 $"Page {(i + 1).ToString(Ghana)} of {pages.Count.ToString(Ghana)}", Muted);
         }
@@ -317,31 +320,63 @@ public sealed class A4Document
 
     private void TableHeader(IReadOnlyList<DocumentColumn> columns, double[] edges)
     {
+        var lines = WrapCells(columns, edges, columns.Select(c => c.Heading).ToList(), _bold, 8);
+        var height = CellBlockHeight(lines);
         _y += 4;
-        _page.Box(Left, _y, ContentW, RowH, Neutral);
-        DrawRow(columns, edges, columns.Select(c => c.Heading).ToList(), _bold, Muted, size: 8);
+        _page.Box(Left, _y, ContentW, height, Neutral);
+        PaintCells(columns, edges, lines, _bold, Muted, 8);
         _page.Line(Left, _y, Right, _y, Rule);
     }
 
-    private void DrawRow(IReadOnlyList<DocumentColumn> columns, double[] edges, IReadOnlyList<string> cells, PdfFontUse font, PdfColour colour, double size = 9)
+    /// <summary>Words stay whole and wrap onto the next line. A single word wider than the cell is shortened.</summary>
+    private static List<string>[] WrapCells(
+        IReadOnlyList<DocumentColumn> columns, double[] edges, IReadOnlyList<string> cells, PdfFontUse font, double size)
+    {
+        var result = new List<string>[columns.Count];
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var (left, right) = CellEdges(columns.Count, edges, i);
+            var lines = Wrap(font, size, cells[i] ?? string.Empty, Math.Max(right - left, 4))
+                .Where(line => line.Length > 0)
+                .ToList();
+            result[i] = lines.Count == 0 ? [string.Empty] : lines;
+        }
+
+        return result;
+    }
+
+    private static (double Left, double Right) CellEdges(int count, double[] edges, int i)
+    {
+        var left = edges[i] + (i == 0 ? 0 : 4);
+        var right = edges[i + 1] - (i == count - 1 ? 0 : 4);
+        return (left, right);
+    }
+
+    private static double CellBlockHeight(IReadOnlyList<List<string>> lines) =>
+        5 + lines.Max(line => line.Count) * 12;
+
+    private void PaintCells(
+        IReadOnlyList<DocumentColumn> columns, double[] edges, IReadOnlyList<List<string>> lines, PdfFontUse font, PdfColour colour, double size)
     {
         var baseline = _y + 12;
         for (var i = 0; i < columns.Count; i++)
         {
-            var cellLeft = edges[i] + (i == 0 ? 0 : 4);
-            var cellRight = edges[i + 1] - (i == columns.Count - 1 ? 0 : 4);
-            var text = Fit(font, size, cells[i] ?? string.Empty, Math.Max(cellRight - cellLeft, 4));
-            if (columns[i].Align == DocumentAlign.Right)
+            var (left, right) = CellEdges(columns.Count, edges, i);
+            for (var n = 0; n < lines[i].Count; n++)
             {
-                _page.TextRight(font, size, cellRight, baseline, text, colour);
-            }
-            else
-            {
-                _page.Text(font, size, cellLeft, baseline, text, colour);
+                var y = baseline + n * 12;
+                if (columns[i].Align == DocumentAlign.Right)
+                {
+                    _page.TextRight(font, size, right, y, lines[i][n], colour);
+                }
+                else
+                {
+                    _page.Text(font, size, left, y, lines[i][n], colour);
+                }
             }
         }
 
-        _y += RowH;
+        _y += CellBlockHeight(lines);
     }
 
     private static string Fit(PdfFontUse font, double size, string text, double maxWidth) => ReceiptPdf.Fit(font, size, text, maxWidth);

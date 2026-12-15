@@ -139,12 +139,15 @@ public static class EmailTemplates
             : $"Balances owed: {FormatMoney(outstanding)} across {ordersWithBalance} order{(ordersWithBalance == 1 ? "" : "s")}";
         var received = $"Received in the last 7 days: {FormatMoney(receivedLast7Days)}";
         var home = Link(appBaseUrl, "/");
+        var workload = Link(appBaseUrl, "/Production/Workload");
         var text =
             $"{greet},\n\nHere's your week for {businessName} ({range}).\n\n" +
             $"Open orders: {activeOrders}\nOverdue: {overdue}\nDue in the next 7 days: {dueNext7Days}\n\n" +
             $"{balances}\n{received}\n\n" +
             "Open NeedleBase on the web or your phone to see the details" +
-            (home is null ? "" : $" ({home})") + ".\n\nNeedleBase";
+            (home is null ? "" : $" ({home})") + "." +
+            (workload is null ? "" : $"\nSee next week's workload: {workload}") +
+            "\n\nNeedleBase";
         var html = Wrap(
             $"<p>{H(greet)},</p><p>Here's your week for <strong>{H(businessName)}</strong> ({H(range)}).</p>" +
             "<ul>" +
@@ -153,7 +156,9 @@ public static class EmailTemplates
             "</ul>" +
             $"<p>{H(balances)}<br/>{H(received)}</p>" +
             "<p>Open NeedleBase on the web or your phone to see the details" +
-            (home is null ? "" : $" (<a href=\"{H(home)}\">{H(home)}</a>)") + ".</p>");
+            (home is null ? "" : $" (<a href=\"{H(home)}\">{H(home)}</a>)") + "." +
+            (workload is null ? "" : $"<br/><a href=\"{H(workload)}\">See next week's workload</a>") +
+            "</p>");
         return new EmailMessage(toEmail, toName, $"{businessName}: week of {weekStart.ToString("d MMM", CultureInfo.GetCultureInfo("en-GB"))}", text, html, "weekly_summary");
     }
 

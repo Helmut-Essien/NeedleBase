@@ -1,0 +1,5 @@
+@model string
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Reports">
+    <a class="btn btn-sm nb-btn-outline" asp-page="/Reports/Index" aria-current="@(Model == "month" ? "page" : null)">Month</a>
+    <a class="btn btn-sm nb-btn-outline" asp-page="/Reports/Range" aria-current="@(Model == "range" ? "page" : null)">Any period</a>
+</nav>

@@ -1,4 +1,5 @@
 using NeedleBase.Application.Licensing;
+using NeedleBase.Application.Production;
 using NeedleBase.Application.Reports;
 using NeedleBase.Domain.Enums;
 
@@ -26,6 +27,12 @@ public sealed class UpsellModel
         title: "Shop display isn't on your plan",
         body: OfficeToolsRules.ShopDisplayNotAllowedMessage + " Show today's work on a shop TV or computer.",
         askOwner: OfficeToolsRules.AskOwnerProduction,
+        role: role);
+
+    public static UpsellModel Production(string? role) => For(
+        title: ProductionRules.UpsellTitle,
+        body: OfficeToolsRules.NotAllowedMessage,
+        askOwner: OfficeToolsRules.AskOwnerWorkshop,
         role: role);
 
     public static UpsellModel Reports(string? role) => For(

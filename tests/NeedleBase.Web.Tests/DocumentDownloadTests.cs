@@ -19,6 +19,8 @@ public class DocumentDownloadTests
     [InlineData("api/money/owed.csv?age=90", true)]
     [InlineData("api/customers/c1/statement.pdf", true)]
     [InlineData("api/orders?search=Kaba%20slit", true)]
+    [InlineData("api/orders.csv?search=a..b", true)]
+    [InlineData("api/orders.csv?search=http://example.test", true)]
     [InlineData("https://evil.example/api/x", false)]
     [InlineData("/api/money/owed.csv", false)]
     [InlineData("api/../admin", false)]
