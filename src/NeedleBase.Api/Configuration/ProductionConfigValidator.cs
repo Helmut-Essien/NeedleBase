@@ -68,7 +68,7 @@ public static class ProductionConfigValidator
             RequireHttpsUrl(platformUrl, "Platform__BaseUrl", "the Platform licensing address", errors);
             if (string.IsNullOrWhiteSpace(platformKey))
             {
-                errors.Add("Platform__IntegrationKey is missing (from Platform, for the NEEDLEBASE service).");
+                errors.Add("Platform__IntegrationKey is missing (from Platform, for the NB service).");
             }
         }
         else

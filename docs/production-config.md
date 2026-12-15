@@ -39,10 +39,11 @@ So every setting below, Api and Web, goes into the one site.
 | `GitHub__Owner` / `GitHub__Repository` | no | Defaults `Helmut-Essien` / `NeedleBase` (appsettings.json): where `GET /api/mobile/update` reads the Android `update.json`, and where the public `/download` page looks up the latest Stable and Beta APKs. |
 | `GitHub__Token` | no | Only for a private repository or if the 60-calls-an-hour anonymous GitHub limit is ever hit (the Api caches update answers for 5 minutes; `/download` caches for 12 minutes and keeps a last-good answer for up to an hour). A read-only fine-grained token (Contents: read). Set it on the panel; never commit it. |
 | `Platform__BaseUrl` | **yes**\* | https Platform licensing address (release: `PLATFORM_BASE_URL` variable). |
-| `Platform__IntegrationKey` | **yes**\* | Secret from Platform for the `NEEDLEBASE` service (release: `PLATFORM_INTEGRATION_KEY` secret; without both, the release writes `Platform__RequireLicenseKey=false`). |
+| `Platform__IntegrationKey` | **yes**\* | Secret from Platform for the `NB` product (release: `PLATFORM_INTEGRATION_KEY` secret; without both, the release writes `Platform__RequireLicenseKey=false`). |
 | `Platform__TokenIssuer` | recommended | Expected licence-token issuer; empty = not checked (warning). |
 | `Platform__RequireLicenseKey` | no | `true`/`false` (anything else is a start-up error). Default `true`. `false` = shops register without a key and are never locked (warning). \*Platform settings are only required while this is `true`. |
-| `Platform__ServiceCode`, `LockGraceDays`, `TimeoutSeconds`, `RecheckPollMinutes` | no | See [platform-licensing.md](platform-licensing.md). |
+| `Platform__ServiceCode` | no | Product **Code** in Platform (default `NB`). Release writes `NB` when licensing is on, or `PLATFORM_SERVICE_CODE` if that variable is set. |
+| `Platform__LockGraceDays`, `TimeoutSeconds`, `RecheckPollMinutes` | no | See [platform-licensing.md](platform-licensing.md). |
 | `Email__Host`, `Email__Port`, `Email__Username`, `Email__Password` | optional, all or none | SMTP. Off when none set (invite/reset codes are shared by hand, Forgot password hidden). Half-set = start-up error. Gmail caps ~500 mails/day; use a real provider for launch. |
 | `Email__FromAddress`, `Email__FromName`, `Email__AppBaseUrl` | no | From defaults to the username; links default to `FrontendBaseUrl`. |
 | `WhatsApp__AccessToken`, `WhatsApp__PhoneNumberId` | optional, both or neither | Meta Cloud API. With them, at least one `WhatsApp__Templates__<Status>` is required. |

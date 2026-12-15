@@ -15,7 +15,7 @@ public sealed class PlatformOptions
     public string? IntegrationKey { get; set; }
 
     /// <summary>NeedleBase's service product code in Platform; also the token audience.</summary>
-    public string ServiceCode { get; set; } = "NEEDLEBASE";
+    public string ServiceCode { get; set; } = "NB";
 
     /// <summary>Expected token issuer (Platform's Licensing:TokenIssuer). Empty = not checked.</summary>
     public string? TokenIssuer { get; set; }

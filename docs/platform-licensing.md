@@ -40,7 +40,7 @@ Set with user-secrets in development or environment variables in production (`Pl
 |-----|---------|
 | `Platform:BaseUrl` | Platform's https base URL (http allowed only for localhost). |
 | `Platform:IntegrationKey` | Sent as `X-Integration-Key`. Secret. |
-| `Platform:ServiceCode` | NeedleBase's product code in Platform (default `NEEDLEBASE`); also the token audience. |
+| `Platform:ServiceCode` | NeedleBase's product code in Platform (default `NB`); also the token audience. |
 | `Platform:TokenIssuer` | Expected token issuer; empty = not checked. |
 | `Platform:RequireLicenseKey` | Default `true`. Development may set `false` to register without a key (unlicensed, never-locked shop). |
 | `Platform:LockGraceDays` | Days before read-only after the first "not valid" (default 7). |

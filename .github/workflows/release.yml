@@ -561,6 +561,7 @@ jobs:
           PLATFORM_INTEGRATION_KEY: ${{ secrets.PLATFORM_INTEGRATION_KEY }}
           PLATFORM_BASE_URL: ${{ vars.PLATFORM_BASE_URL }}
           PLATFORM_TOKEN_ISSUER: ${{ vars.PLATFORM_TOKEN_ISSUER }}
+          PLATFORM_SERVICE_CODE: ${{ vars.PLATFORM_SERVICE_CODE }}
           EMAIL_HOST: ${{ secrets.EMAIL_HOST }}
           EMAIL_PORT: ${{ vars.EMAIL_PORT }}
           EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
@@ -571,7 +572,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:DB_URL)) { throw 'PROD_DB_MIGRATION_CONNECTION_STRING is not set (docs/ci-cd.md).' }
           Import-Module ./.github/scripts/iis-deploy/WebDeploy.psm1
           $vars = Get-ApiServerEnvironment -DbConnection $env:DB_URL -JwtKey $env:JWT_SECURITY_KEY `
-            -PlatformBaseUrl $env:PLATFORM_BASE_URL -PlatformKey $env:PLATFORM_INTEGRATION_KEY -PlatformIssuer $env:PLATFORM_TOKEN_ISSUER `
+            -PlatformBaseUrl $env:PLATFORM_BASE_URL -PlatformKey $env:PLATFORM_INTEGRATION_KEY -PlatformIssuer $env:PLATFORM_TOKEN_ISSUER -PlatformServiceCode $env:PLATFORM_SERVICE_CODE `
             -EmailHost $env:EMAIL_HOST -EmailPort $env:EMAIL_PORT -EmailUsername $env:EMAIL_USERNAME -EmailPassword $env:EMAIL_PASSWORD `
             -EmailFromAddress $env:EMAIL_FROM_ADDRESS -EmailFromName $env:EMAIL_FROM_NAME
           foreach ($n in 'ConnectionStrings__DefaultConnection', 'JwtSettings__SecurityKey', 'Platform__IntegrationKey', 'Email__Password', 'Email__Username') {

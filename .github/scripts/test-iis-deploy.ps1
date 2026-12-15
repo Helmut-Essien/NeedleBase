@@ -121,7 +121,9 @@ $k1 = Get-DerivedJwtKey 'Host=h;Database=d;Username=u;Password=p'
 Check 'derived jwt stable and long' { $k1 -ceq (Get-DerivedJwtKey ' Host=h;Database=d;Username=u;Password=p ') -and $k1.Length -ge 32 }
 Check 'derived jwt depends on secret' { $k1 -cne (Get-DerivedJwtKey 'Host=h;Database=d;Username=u;Password=q') }
 $se = Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey ('k' * 40) -PlatformBaseUrl 'https://p.example/' -PlatformKey 'pk' -PlatformIssuer 'iss'
-Check 'explicit jwt + platform' { $se['JwtSettings__SecurityKey'] -eq ('k' * 40) -and $se['Platform__RequireLicenseKey'] -eq 'true' -and $se['Platform__BaseUrl'] -eq 'https://p.example/' -and $se['Platform__IntegrationKey'] -eq 'pk' -and $se['Platform__TokenIssuer'] -eq 'iss' }
+Check 'explicit jwt + platform' { $se['JwtSettings__SecurityKey'] -eq ('k' * 40) -and $se['Platform__RequireLicenseKey'] -eq 'true' -and $se['Platform__BaseUrl'] -eq 'https://p.example/' -and $se['Platform__IntegrationKey'] -eq 'pk' -and $se['Platform__TokenIssuer'] -eq 'iss' -and $se['Platform__ServiceCode'] -eq 'NB' }
+$seCode = Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey ('k' * 40) -PlatformBaseUrl 'https://p.example/' -PlatformKey 'pk' -PlatformServiceCode 'OTHER'
+Check 'platform service code override' { $seCode['Platform__ServiceCode'] -eq 'OTHER' }
 Check 'short jwt refused' { Throws { Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -JwtKey 'short' } }
 Check 'half platform refused' { Throws { Get-ApiServerEnvironment -DbConnection 'Host=h;Database=d;Username=u' -PlatformKey 'pk' } }
 Check 'email omitted by default' { -not $se.Contains('Email__Host') }
