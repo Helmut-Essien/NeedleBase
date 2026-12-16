@@ -5625,3 +5625,36 @@ No `.cursor/ralph/` created or left. Temp backup `/tmp/opencode/ralph-embeddedap
 
 ### Status
 **COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: P3 stale comment in new test; perf class C (no material impact, no benchmark harness).
+
+## Ralph Balanced — Re-verify unpushed HttpContext isolation commits — 16 Dec 2026
+Iteration 1 (re-verify unpushed). Snapshot (`git branch -vv` / `git status --porcelain` / `git diff --stat origin/PlanNameCatalogue..HEAD`): branch `PlanNameCatalogue`, ahead 2 of `origin/PlanNameCatalogue`: `145fe11` (slice) and `98d48c7` (log). Unpushed diff: `EmbeddedApi.cs` +6, `IsolatedHttpContextAccessor.cs` 38, `InProcessHttpContextIsolationTests.cs` 93, `REVIEW_LOG.md` +33. Working tree only `?? scripts/load/` (out of slice, untouched). Commit authorization: granted (re-verify commits log only; product code unchanged). Runtime: `needlebase-postgres-1` Up on 5435 (left running); JBR present. No `.cursor/ralph/`.
+
+### Gate state
+| Gate | State | Evidence |
+|---|---|---|
+| Build | PASS | `JAVA_HOME=/opt/android-studio/jbr dotnet build NeedleBase.sln -c Release --no-incremental -warnaserror` → `Build succeeded. 0 Warning(s) 0 Error(s)`, `Time Elapsed 00:02:19.52` |
+| Lint | PASS | Same `-warnaserror` warning gate; no separate CI format/lint command; `git diff --check` exit 0 |
+| Test | PASS | `dotnet test NeedleBase.sln -c Release --no-build` → Domain 121, Application 652, Web 456, Mobile 474, Api 484 (2,187), 0 failed. Disabled-registration repro: targeted `InProcessHttpContextIsolationTests` FAIL (`Expected: OK / Actual: InternalServerError`); restored full Web suite 456/456 includes the test PASS |
+| Perf | N/A (class C) | Same per-request AsyncLocal get/set and holder allocation as built-in accessor (`IsolatedHttpContextAccessor.cs:14-36`); singleton registration once at startup (`EmbeddedApi.cs:65`); `find ... -iname '*Bench*'` empty |
+
+### Pass ledger
+| Pass | State | Tools | Findings | Dismissals |
+|---|---|---|---|---|
+| 1 Bugs | PASS | `git diff origin/PlanNameCatalogue..HEAD -- src tests`; read `EmbeddedApi.cs:53-68`, `IsolatedHttpContextAccessor.cs:12-37`, `InProcessHttpContextIsolationTests.cs:48-91`, `TokenRefreshHandler.cs:49-63`; disabled-accessor repro | none new; existing slice still closes P1 401 chain | Registration wins over `AddHttpContextAccessor` TryAdd (`DependencyInjection.cs:28`); repro fail/pass proves |
+| 2 Edge | PASS | `InProcessHttpContextIsolationTests.cs:58-64` (4 parallel nested calls); setter null/clear `IsolatedHttpContextAccessor.cs:21-30` | P3 stale test comment carried at `InProcessHttpContextIsolationTests.cs:27` | Null/clear semantics match built-in holder; request lifecycle covered by passing test |
+| 3 Security | PASS | `git diff --stat origin/PlanNameCatalogue..HEAD`; secret grep (`password|secret|api[_-]?key`) on slice sources/tests | none | No secrets/tokens stored; no auth/JWT policy or dependency changes; removes cross-host context bleed |
+| 4 Senior | PASS | Release build `-warnaserror`; full sln tests; no csproj/DTO/schema changes; bench find | none | Perf class C; no new dependencies/config; regression test is hosting-local |
+| 5 UI/UX | N/A | `git diff --stat` / status: only `.cs` hosting + test + log | — | No cshtml/xaml/css/js touched |
+
+### Findings
+- **Fixed:** none new this iteration; verified existing P1 fix in unpushed `145fe11` (`EmbeddedApi.cs:65`, `IsolatedHttpContextAccessor.cs:12-37`, `InProcessHttpContextIsolationTests.cs:86`).
+- **Dismissed:** missing `AddHttpContextAccessor` override — TryAdd at `DependencyInjection.cs:28`; test fails with line 65 disabled and passes restored.
+- **Dismissed:** setter clears child-flow holder — per-instance `AsyncLocal` bounds mutation to Api host (`IsolatedHttpContextAccessor.cs:19-31`).
+- **Open (P3):** `tests/NeedleBase.Web.Tests/InProcessHttpContextIsolationTests.cs:27` comment mentions sign-in page although test only calls health endpoint; cosmetic.
+- **Out of scope:** untracked `scripts/load/` left untouched.
+
+### Teardown
+No `.cursor/ralph/` created or left. Temp backup `/tmp/opencode/ralph-reverify.bak` removed by trap (`backup removed` verified). `needlebase-postgres-1` left running on 5435. `scripts/load/` left untracked. Product commits `145fe11` untouched; this re-verify log committed separately. Not pushed.
+
+### Status
+**COMPLETE WITH NOTES** — build/lint/test PASS; no open P0/P1. Notes: P3 stale test comment; perf class C.
