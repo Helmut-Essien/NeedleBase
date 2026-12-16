@@ -58,6 +58,12 @@ public sealed class EmbeddedApi : IAsyncDisposable
         builder.Services.AddSingleton<IHostLifetime, OuterHostLifetime>();
         RemoveIisStartupFilters(builder.Services);
 
+        // ASP.NET Core's HttpContextAccessor uses a static AsyncLocal shared by both hosts. Because the Api runs nested
+        // inside a Web request, its host setting/clearing HttpContext would overwrite the Web request's HttpContext,
+        // so later parallel Web→Api calls lost the signed-in user and sent no bearer token (401 → redirect to Login).
+        // AddHttpContextAccessor (called by AddInfrastructure) uses TryAddSingleton, so this registration wins.
+        builder.Services.AddSingleton<IHttpContextAccessor, IsolatedHttpContextAccessor>();
+
         return new EmbeddedApi(ApiApplication.Build(builder), server);
     }
 
